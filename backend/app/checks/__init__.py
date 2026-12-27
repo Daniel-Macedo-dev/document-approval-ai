@@ -110,5 +110,10 @@ class CheckOutput(BaseModel):
     findings: list[Finding] = Field(min_length=1)
 
 
+# The modules of the checks use the shapes above, so they are imported after them
+from app.checks.k1 import check_k1  # noqa: E402
+
 # One line for each check that exists
-BUILT: dict[Rule, Callable[[Facts], CheckOutput]] = {}
+BUILT: dict[Rule, Callable[[Facts], CheckOutput]] = {
+    Rule.K1: check_k1,
+}
