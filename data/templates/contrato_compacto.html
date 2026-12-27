@@ -1,0 +1,12 @@
+{% extends "contrato_base.html" %}
+{% set prices = "text" %}
+{% set buyer_first = false %}
+{% block style %}
+  body { font: 9pt "DejaVu Sans", sans-serif; }
+  .top { display: flex; justify-content: space-between; border-top: 6px solid #0f6b5c; padding-top: 6px; font-size: 8pt; color: #0f6b5c; }
+  h1 { font-size: 12pt; border-bottom: 1px solid #0f6b5c; padding-bottom: 5px; }
+  h2 { color: #0f6b5c; }
+{% endblock %}
+{% block head %}
+<div class="top"><strong>{{ supplier.name }}</strong><span>{{ supplier.place[2] }}/{{ supplier.place[3] }} · CEP {{ supplier.place[4] }}</span></div>
+{% endblock %}

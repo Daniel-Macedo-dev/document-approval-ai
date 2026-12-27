@@ -6,12 +6,14 @@ import pkgutil
 from pathlib import Path
 
 import pypdfium2
+from weasyprint import HTML
 
 from generator import common, types
+from generator.types import delivery_sheets
 
 
 def pictures(out: Path) -> None:
-    """A PNG and a text file per page, to look at and to compare two runs."""
+    """A PNG and a text file per page, and a PNG per tab of a spreadsheet."""
     for folder in ("pictures", "text"):
         (out / folder).mkdir(parents=True, exist_ok=True)
     for pdf in sorted(out.glob("*/pdf/*.pdf")):
@@ -20,6 +22,11 @@ def pictures(out: Path) -> None:
             page.render(scale=1.3).to_pil().save(out / "pictures" / f"{name}.png")
             text = page.get_textpage().get_text_bounded()
             (out / "text" / f"{name}.txt").write_text(text, encoding="utf-8")
+    for xlsx in sorted(out.glob("*/xlsx/*.xlsx")):
+        for number, grid in enumerate(delivery_sheets.preview(xlsx), start=1):
+            page = pypdfium2.PdfDocument(HTML(string=grid).write_pdf())[0]
+            name = f"{xlsx.stem}-t{number}"
+            page.render(scale=1.3).to_pil().save(out / "pictures" / f"{name}.png")
 
 
 def main() -> None:

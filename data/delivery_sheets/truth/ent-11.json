@@ -1,0 +1,72 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "Rolamentos Fictícios Monte Verde Ltda.",
+      "page": 1,
+      "original_text": "Rolamentos Fictícios Monte Verde Ltda.",
+      "cell": "A1"
+    },
+    "supplier_cnpj": {
+      "value": "77888999000100",
+      "page": 1,
+      "original_text": "77.888.999/0001-00",
+      "cell": "B3"
+    },
+    "number": {
+      "value": "RM-2231",
+      "page": 1,
+      "original_text": "RM-2231",
+      "cell": "B4"
+    },
+    "order_number": {
+      "value": "PO-4522",
+      "page": 1,
+      "original_text": "PO-4522",
+      "cell": "B5"
+    },
+    "delivered_on": {
+      "value": "2026-11-09",
+      "page": 1,
+      "original_text": "09/11/2026",
+      "cell": "B6"
+    },
+    "lines.1.item": {
+      "value": "RL-6204",
+      "page": 1,
+      "original_text": "RL-6204",
+      "cell": "A9"
+    },
+    "lines.1.description": {
+      "value": "Rolamento rígido 6204",
+      "page": 1,
+      "original_text": "Rolamento rígido 6204",
+      "cell": "B9"
+    },
+    "lines.1.quantity": {
+      "value": "24",
+      "page": 1,
+      "original_text": "24",
+      "cell": "D9"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "D",
+    "header_rows": [
+      8
+    ]
+  },
+  "planted_faults": [
+    "quantity_above_allowed"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K4": "fail",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

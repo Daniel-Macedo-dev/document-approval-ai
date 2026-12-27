@@ -1,0 +1,14 @@
+{% extends "contrato_base.html" %}
+{% set prices = "table" %}
+{% set buyer_first = false %}
+{% block style %}
+  @page { margin: 16mm 16mm 16mm 26mm; border-left: 9mm solid #31456b; }
+  .brand { font-size: 8.5pt; letter-spacing: 2px; color: #31456b; }
+  h1 { font-size: 15pt; color: #31456b; margin-top: 4px; }
+  h2 { border-left: 4px solid #31456b; padding-left: 8px; }
+  th { background: #31456b; color: #fff; }
+  td { border-bottom: 1px solid #c8d0de; }
+{% endblock %}
+{% block head %}
+<div class="brand">{{ supplier.name }}</div>
+{% endblock %}

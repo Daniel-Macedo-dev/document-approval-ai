@@ -1,0 +1,72 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "Usinagem Fictícia Lagoa Funda Ltda.",
+      "page": 1,
+      "original_text": "Usinagem Fictícia Lagoa Funda Ltda.",
+      "cell": "B2"
+    },
+    "supplier_cnpj": {
+      "value": "13131313000100",
+      "page": 1,
+      "original_text": "13.131.313/0001-00",
+      "cell": "B3"
+    },
+    "number": {
+      "value": "UF-118",
+      "page": 1,
+      "original_text": "UF-118",
+      "cell": "B4"
+    },
+    "order_number": {
+      "value": "PO-4518",
+      "page": 1,
+      "original_text": "PO-4518",
+      "cell": "B5"
+    },
+    "delivered_on": {
+      "value": "2026-10-28",
+      "page": 1,
+      "original_text": "28/10/2026",
+      "cell": "B6"
+    },
+    "lines.1.item": {
+      "value": "US-01",
+      "page": 1,
+      "original_text": "US-01",
+      "cell": "A9"
+    },
+    "lines.1.description": {
+      "value": "Bucha usinada 20 mm",
+      "page": 1,
+      "original_text": "Bucha usinada 20 mm",
+      "cell": "B9"
+    },
+    "lines.1.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40",
+      "cell": "C9"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "C",
+    "header_rows": [
+      8
+    ]
+  },
+  "planted_faults": [
+    "inactive_supplier"
+  ],
+  "expected_checks": {
+    "K1": "fail",
+    "K2": "pass",
+    "K4": "pass",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

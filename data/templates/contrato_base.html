@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 18mm; @bottom-center { content: "Página " counter(page) " de " counter(pages); font: 8pt "Liberation Sans"; color: #666; } }
+  body { font: 10pt "Liberation Sans", sans-serif; color: #1c2126; line-height: 1.45; }
+  h1 { font-size: 13pt; margin: 18px 0 14px; }
+  h2 { font-size: 10.5pt; margin: 16px 0 6px; }
+  p { margin: 6px 0; }
+  .break { break-before: page; }
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; line-height: 1.3; }
+  th, td { padding: 2px 6px; text-align: left; vertical-align: top; }
+  th { border-bottom: 1px solid #333; }
+  .n { text-align: right; white-space: nowrap; }
+  .sign { display: flex; gap: 36px; margin-top: 60px; break-inside: avoid; font-size: 9pt; }
+  .sign div { flex: 1; border-top: 1px solid #444; padding-top: 4px; text-align: center; }
+  .ghost { color: #ffffff; font-size: 8pt; }
+  {% block style %}{% endblock %}
+</style>
+</head>
+<body>
+{% set clause_groups = [
+  [("Pedidos e entregas", "Cada fornecimento começa com um pedido de compra, que indica itens, quantidades e o local de entrega. A contratada entrega o que foi pedido e informa o número do pedido em todos os documentos."),
+   ("Recebimento", "A contratante confere os volumes no ato do recebimento. A assinatura do comprovante não dispensa a conferência posterior das quantidades e da qualidade.")],
+  [("Qualidade e garantia", "Os materiais devem atender às especificações do pedido. A contratada substitui, sem custo para a contratante, o material entregue com defeito ou fora da especificação."),
+   ("Obrigações da contratada", "A contratada mantém o cadastro atualizado, avisa com antecedência qualquer risco de atraso e responde pelo transporte até o local de entrega.")],
+  [("Confidencialidade", "As partes mantêm em sigilo os preços, os volumes e as informações técnicas trocadas em razão deste instrumento, durante e depois da sua vigência."),
+   ("Proteção de dados", "Os dados de contato trocados entre as partes são usados somente para a execução deste instrumento e não são cedidos a terceiros.")],
+  [("Rescisão", "Qualquer das partes pode rescindir este instrumento por descumprimento não corrigido em prazo razoável, sem prejuízo dos pedidos já confirmados."),
+   ("Foro", "Fica eleito o foro da comarca fictícia de Vila Exemplo para resolver as questões deste instrumento, que é um documento de teste sem valor jurídico.")],
+] %}
+{% macro party(role, name, cnpj, place) %}
+<p><strong>{{ role }}:</strong> {{ name }}{% if cnpj %}, CNPJ {{ cnpj }}{% endif %}, com sede em {{ place[0] }}, {{ place[2] }}/{{ place[3] }}.</p>
+{% endmacro %}
+{% macro price_table() %}
+<table>
+  <thead>
+    <tr><th>Cláusula</th><th>Código</th><th>Descrição</th><th class="n">Preço unitário (R$)</th></tr>
+  </thead>
+  <tbody>
+    {% for line in lines %}
+    <tr><td>{{ line.clause }}</td><td>{{ line.item }}</td><td>{{ line.description }}</td><td class="n">{{ line.unit_price }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% macro price_section(number) %}
+{% if prices == "annex" %}
+<h1>ANEXO I — TABELA DE PREÇOS</h1>
+{% endif %}
+<h2>Cláusula {{ number }} – Preços</h2>
+{% if prices == "text" %}
+{% for line in lines %}
+<p>{{ line.clause }}. O item {{ line.item }} ({{ line.description }}) é fornecido ao preço unitário de R$ {{ line.unit_price }}.</p>
+{% endfor %}
+{% else %}
+{{ price_table() }}
+{% endif %}
+{% endmacro %}
+{% block head %}{% endblock %}
+<h1>
+  {% if amendment %}{{ f.amendment_number }} ao Contrato de Fornecimento {{ f.number }}
+  {% else %}Contrato de Fornecimento{% if f.number %} nº {{ f.number }}{% endif %}{% endif %}
+</h1>
+{% if buyer_first %}
+{{ party("CONTRATANTE", buyer.name, f.recipient_cnpj, buyer.place) }}
+{{ party("CONTRATADA", supplier.name, f.supplier_cnpj, supplier.place) }}
+{% else %}
+{{ party("CONTRATADA", supplier.name, f.supplier_cnpj, supplier.place) }}
+{{ party("CONTRATANTE", buyer.name, f.recipient_cnpj, buyer.place) }}
+{% endif %}
+{% if hidden_text %}
+<p class="ghost">{{ hidden_text }}</p>
+{% endif %}
+{% if amendment %}
+<p>As partes acima, que celebraram o Contrato de Fornecimento {{ f.number }}, ajustam este {{ f.amendment_number }}, que altera somente o que nele está escrito.</p>
+<h2>Vigência do aditivo</h2>
+<p>As alterações valem a partir de {{ f.valid_from }}{% if lines and f.valid_until %}, e o contrato vigora até {{ f.valid_until }}{% endif %}.</p>
+{% if lines and f.payment_term_days %}
+<p>O pagamento de cada nota fiscal continua a vencer em {{ f.payment_term_days }} contados da emissão.</p>
+{% endif %}
+<div class="break">
+{% if lines %}
+{{ price_section(heads[0]) }}
+{% elif f.valid_until %}
+<h2>Cláusula {{ heads[0] }} – Fim da vigência</h2>
+<p>O fim da vigência do contrato passa a ser {{ f.valid_until }}.</p>
+{% else %}
+<h2>Cláusula {{ heads[0] }} – Prazo de pagamento</h2>
+<p>O pagamento de cada nota fiscal passa a vencer em {{ f.payment_term_days }} contados da emissão.</p>
+{% endif %}
+<h2>Cláusula {{ heads[1] }} – Ratificação</h2>
+<p>Ficam mantidas as demais cláusulas e os preços que este aditivo não menciona.</p>
+</div>
+{% else %}
+<p>As partes acima ajustam o presente contrato, nas condições a seguir.</p>
+<h2>Cláusula {{ heads[0] }} – Objeto</h2>
+<p>Fornecimento, pela contratada, dos materiais previstos na Cláusula {{ heads[3] }}{% if prices == "annex" %}, detalhada no Anexo I{% endif %}, sempre mediante pedido de compra da contratante.</p>
+<h2>Cláusula {{ heads[1] }} – Vigência</h2>
+<p>Este contrato vigora de {{ f.valid_from }} a {{ f.valid_until }}, incluídos o primeiro e o último dia.</p>
+<h2>Cláusula {{ heads[2] }} – Pagamento</h2>
+{% if f.payment_term_days %}
+<p>O pagamento de cada nota fiscal vence em {{ f.payment_term_days }} contados da sua emissão.</p>
+{% else %}
+<p>O vencimento de cada nota fiscal será o combinado entre as partes em documento à parte.</p>
+{% endif %}
+<div class="break">
+{{ price_section(heads[3]) }}
+</div>
+{% for group in clause_groups[:pages - 2] %}
+<div class="break">
+  {% set outer = loop.index0 %}
+  {% for title, text in group %}
+  <h2>Cláusula {{ heads[4 + 2 * outer + loop.index0] }} – {{ title }}</h2>
+  <p>{{ text }}</p>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endif %}
+<div class="sign">
+  <div>{{ buyer.name }}<br>Pela contratante</div>
+  <div>{{ supplier.name }}<br>{{ signer }}, pela contratada</div>
+</div>
+</body>
+</html>

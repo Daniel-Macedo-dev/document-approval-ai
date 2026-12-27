@@ -1,0 +1,85 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "Ferramentas Inventadas Pedra Alta Ltda.",
+      "page": 1,
+      "original_text": "Ferramentas Inventadas Pedra Alta Ltda.",
+      "cell": "A1"
+    },
+    "supplier_cnpj": {
+      "value": "66777888000100",
+      "page": 1,
+      "original_text": "66.777.888/0001-00",
+      "cell": "A2"
+    },
+    "order_number": {
+      "value": "PO-4507",
+      "page": 1,
+      "original_text": "PO-4507",
+      "cell": "A3"
+    },
+    "delivered_on": {
+      "value": "2026-11-13",
+      "page": 1,
+      "original_text": "13/11/2026",
+      "cell": "B5"
+    },
+    "lines.1.item": {
+      "value": "FR-08",
+      "page": 1,
+      "original_text": "FR-08",
+      "cell": "A9"
+    },
+    "lines.1.description": {
+      "value": "Fresa de topo 8 mm",
+      "page": 1,
+      "original_text": "Fresa de topo 8 mm",
+      "cell": "B9"
+    },
+    "lines.1.quantity": {
+      "value": "15",
+      "page": 1,
+      "original_text": "15",
+      "cell": "C9"
+    },
+    "lines.2.item": {
+      "value": "BR-05",
+      "page": 1,
+      "original_text": "BR-05",
+      "cell": "A10"
+    },
+    "lines.2.description": {
+      "value": "Broca de aço rápido 5 mm",
+      "page": 1,
+      "original_text": "Broca de aço rápido 5 mm",
+      "cell": "B10"
+    },
+    "lines.2.quantity": {
+      "value": "45",
+      "page": 1,
+      "original_text": "45",
+      "cell": "C10"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "C",
+    "header_rows": [
+      7,
+      8
+    ]
+  },
+  "planted_faults": [
+    "data_missing"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K4": "pass",
+    "K7": "cannot_check",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

@@ -1,0 +1,82 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "PARAFUSOS INVENTADOS SERRA AZUL LTDA.",
+      "page": 1,
+      "original_text": "PARAFUSOS INVENTADOS SERRA AZUL LTDA.",
+      "cell": "A1"
+    },
+    "number": {
+      "value": "8820",
+      "page": 1,
+      "original_text": "8820",
+      "cell": "B3"
+    },
+    "order_number": {
+      "value": "PO-4511",
+      "page": 1,
+      "original_text": "PO-4511",
+      "cell": "B4"
+    },
+    "delivered_on": {
+      "value": "2026-10-02",
+      "page": 1,
+      "original_text": "02/10/2026",
+      "cell": "B5"
+    },
+    "lines.1.item": {
+      "value": "PF-12",
+      "page": 1,
+      "original_text": "PF-12",
+      "cell": "A8"
+    },
+    "lines.1.description": {
+      "value": "Parafuso Allen M8x25",
+      "page": 1,
+      "original_text": "Parafuso Allen M8x25",
+      "cell": "B8"
+    },
+    "lines.1.quantity": {
+      "value": "1500",
+      "page": 1,
+      "original_text": "1500",
+      "cell": "D8"
+    },
+    "lines.2.item": {
+      "value": "AR-10",
+      "page": 1,
+      "original_text": "AR-10",
+      "cell": "A9"
+    },
+    "lines.2.description": {
+      "value": "Arruela lisa M10",
+      "page": 1,
+      "original_text": "Arruela lisa M10",
+      "cell": "B9"
+    },
+    "lines.2.quantity": {
+      "value": "1500",
+      "page": 1,
+      "original_text": "1500",
+      "cell": "D9"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "D",
+    "header_rows": [
+      7
+    ]
+  },
+  "planted_faults": [],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K4": "pass",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_approval"
+}

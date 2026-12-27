@@ -1,5 +1,137 @@
 [
   {
+    "document": "contracts/ct-01",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-02",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-03",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-04",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-05",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-06",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-07",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-08",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-09",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-10",
+    "status_when_next_arrives": "rejected"
+  },
+  {
+    "document": "contracts/ct-11",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-12",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-13",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-14",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-15",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "contracts/ct-16",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "contracts/ct-17",
+    "status_when_next_arrives": "waiting_approval"
+  },
+  {
+    "document": "contracts/ct-18",
+    "status_when_next_arrives": "waiting_approval"
+  },
+  {
+    "document": "delivery_sheets/ent-01",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "delivery_sheets/ent-02",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "delivery_sheets/ent-03",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "delivery_sheets/ent-04",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "delivery_sheets/ent-05",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "delivery_sheets/ent-06",
+    "status_when_next_arrives": "approved"
+  },
+  {
+    "document": "delivery_sheets/ent-07",
+    "status_when_next_arrives": "rejected"
+  },
+  {
+    "document": "delivery_sheets/ent-08",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "delivery_sheets/ent-09",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "delivery_sheets/ent-10",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "delivery_sheets/ent-11",
+    "status_when_next_arrives": "waiting_review"
+  },
+  {
+    "document": "delivery_sheets/ent-12",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "delivery_sheets/ent-13",
+    "status_when_next_arrives": "rejected"
+  },
+  {
+    "document": "delivery_sheets/ent-14",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "delivery_sheets/ent-15",
+    "status_when_next_arrives": "waiting_review"
+  },
+  {
     "document": "invoices/inv-01",
     "status_when_next_arrives": "sent_back"
   },

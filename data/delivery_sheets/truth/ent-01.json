@@ -1,0 +1,70 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "Metalúrgica Fictícia do Vale Ltda.",
+      "page": 1,
+      "original_text": "Metalúrgica Fictícia do Vale Ltda.",
+      "cell": "A2"
+    },
+    "supplier_cnpj": {
+      "value": "00000014000100",
+      "page": 1,
+      "original_text": "00.000.014/0001-00",
+      "cell": "B4"
+    },
+    "number": {
+      "value": "ENT-0457",
+      "page": 1,
+      "original_text": "ENT-0457",
+      "cell": "B5"
+    },
+    "order_number": {
+      "value": "PO-4471",
+      "page": 1,
+      "original_text": "PO-4471",
+      "cell": "B6"
+    },
+    "delivered_on": {
+      "value": "2026-10-02",
+      "page": 1,
+      "original_text": "02/10/2026",
+      "cell": "B7"
+    },
+    "lines.1.item": {
+      "value": "P-204",
+      "page": 1,
+      "original_text": "P-204",
+      "cell": "A11"
+    },
+    "lines.1.description": {
+      "value": "Flange usinada P-204",
+      "page": 1,
+      "original_text": "Flange usinada P-204",
+      "cell": "B11"
+    },
+    "lines.1.quantity": {
+      "value": "50",
+      "page": 1,
+      "original_text": "50",
+      "cell": "C11"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "C",
+    "header_rows": [
+      10
+    ]
+  },
+  "planted_faults": [],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K4": "pass",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_approval"
+}
