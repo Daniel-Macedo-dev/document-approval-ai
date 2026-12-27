@@ -50,7 +50,7 @@ def test_login_older_than_eight_hours_is_refused(client: TestClient) -> None:
 
     r = client.get(f"{settings.API_V1_STR}/users/me", headers=headers)
 
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 def test_fresh_login_expires_in_eight_hours(client: TestClient) -> None:
@@ -80,7 +80,7 @@ def test_deleted_user_is_refused_like_a_bad_token(
     assert r.status_code == 200
 
     refused = client.get(f"{settings.API_V1_STR}/users/me", headers=headers)
-    assert refused.status_code == 403
+    assert refused.status_code == 401
     assert refused.json() == {"detail": "Could not validate credentials"}
 
 
@@ -106,5 +106,5 @@ def test_switched_off_user_is_refused_on_next_call(
     assert r.status_code == 200
 
     refused = client.get(me, headers=headers)
-    assert refused.status_code == 400
+    assert refused.status_code == 401
     assert refused.json() == {"detail": "Inactive user"}

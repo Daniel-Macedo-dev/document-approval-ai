@@ -5,6 +5,22 @@ export type ClientOptions = {
 };
 
 /**
+ * Action
+ */
+export type Action = 'approve' | 'reject' | 'send_back' | 'pass_to_approver';
+
+/**
+ * Body_documents-upload_document
+ */
+export type Body_documents_upload_document = {
+    /**
+     * File
+     */
+    file: Blob | File;
+    type: DocumentType;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type Body_login_login_access_token = {
@@ -35,6 +51,430 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * CallStats
+ */
+export type CallStats = {
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Tokens In
+     */
+    tokens_in: number;
+    /**
+     * Tokens Out
+     */
+    tokens_out: number;
+    /**
+     * Cost
+     */
+    cost: string;
+    latency_ms: Latency;
+};
+
+/**
+ * Case
+ */
+export type Case = {
+    /**
+     * Id
+     */
+    id: string;
+    status: CaseStatus;
+    sender: Person;
+    /**
+     * Received At
+     */
+    received_at: string;
+    /**
+     * Supplier Cnpj
+     */
+    supplier_cnpj: string | null;
+    /**
+     * Supplier Name
+     */
+    supplier_name: string | null;
+    /**
+     * Order Number
+     */
+    order_number: string | null;
+    /**
+     * Total
+     */
+    total: string | null;
+    document: CaseDocument;
+    /**
+     * Fields
+     */
+    fields: Array<ReadField>;
+    /**
+     * Checks
+     */
+    checks: Array<CaseCheck>;
+    /**
+     * Hidden Text
+     */
+    hidden_text: Array<HiddenText>;
+    explanation: Explanation | null;
+    run: CaseRun | null;
+    payable: CasePayable | null;
+    sheet_columns: CaseSheetColumns | null;
+    /**
+     * Seen Fingerprint
+     */
+    seen_fingerprint: string;
+    /**
+     * Allowed Actions
+     */
+    allowed_actions: Array<Action>;
+};
+
+/**
+ * CaseCheck
+ */
+export type CaseCheck = {
+    rule: Rule;
+    result: CheckOutcome;
+    /**
+     * Findings
+     */
+    findings: Array<CaseFinding>;
+};
+
+/**
+ * CaseDocument
+ */
+export type CaseDocument = {
+    /**
+     * Id
+     */
+    id: string;
+    type: DocumentType;
+    /**
+     * Number
+     */
+    number: string | null;
+    /**
+     * File Name
+     */
+    file_name: string;
+    /**
+     * Pages Received
+     */
+    pages_received: number;
+    /**
+     * Pages Read
+     */
+    pages_read: number | null;
+};
+
+/**
+ * CaseFinding
+ *
+ * app.statuses.Finding with the passage and the contract written out.
+ */
+export type CaseFinding = {
+    reason: Reason | null;
+    /**
+     * Expected
+     */
+    expected: {
+        [key: string]: string | number;
+    };
+    /**
+     * Found
+     */
+    found: {
+        [key: string]: string | number;
+    };
+    /**
+     * Difference
+     */
+    difference: {
+        [key: string]: string | number;
+    };
+    /**
+     * Fields
+     */
+    fields: Array<string>;
+    passage: Passage;
+    contract: FindingContract | null;
+};
+
+/**
+ * CaseList
+ */
+export type CaseList = {
+    /**
+     * Items
+     */
+    items: Array<CaseRow>;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Page
+     */
+    page: number;
+    /**
+     * Page Size
+     */
+    page_size: number;
+};
+
+/**
+ * CasePayable
+ */
+export type CasePayable = {
+    /**
+     * Payable Id
+     */
+    payable_id: number;
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * Payment Date
+     */
+    payment_date: string;
+};
+
+/**
+ * CaseRow
+ */
+export type CaseRow = {
+    /**
+     * Id
+     */
+    id: string;
+    status: CaseStatus;
+    type: DocumentType;
+    /**
+     * Number
+     */
+    number: string | null;
+    /**
+     * Supplier Name
+     */
+    supplier_name: string | null;
+    /**
+     * Total
+     */
+    total: string | null;
+    sender: Person;
+    /**
+     * Received At
+     */
+    received_at: string;
+    /**
+     * Reasons
+     */
+    reasons: Array<FailedCheck>;
+};
+
+/**
+ * CaseRun
+ */
+export type CaseRun = {
+    status: RunStatus;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+};
+
+/**
+ * CaseSheetColumns
+ */
+export type CaseSheetColumns = {
+    /**
+     * Item
+     */
+    item: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Quantity
+     */
+    quantity: string;
+    /**
+     * Header Rows
+     */
+    header_rows: Array<number>;
+    /**
+     * Confirmed
+     */
+    confirmed: boolean;
+};
+
+/**
+ * CaseStatus
+ */
+export type CaseStatus = 'received' | 'reading' | 'checking' | 'waiting_review' | 'waiting_approval' | 'approved' | 'rejected' | 'sent_back' | 'posting' | 'posted';
+
+/**
+ * CheckOutcome
+ */
+export type CheckOutcome = 'pass' | 'fail' | 'cannot_check';
+
+/**
+ * DayStats
+ */
+export type DayStats = {
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Tokens In
+     */
+    tokens_in: number;
+    /**
+     * Tokens Out
+     */
+    tokens_out: number;
+    /**
+     * Cost
+     */
+    cost: string;
+    latency_ms: Latency;
+    /**
+     * Day
+     */
+    day: string;
+};
+
+/**
+ * DecisionCreate
+ */
+export type DecisionCreate = {
+    action: Action;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Seen Fingerprint
+     */
+    seen_fingerprint: string;
+};
+
+/**
+ * DocumentAccepted
+ */
+export type DocumentAccepted = {
+    /**
+     * Case Id
+     */
+    case_id: string;
+};
+
+/**
+ * DocumentType
+ */
+export type DocumentType = 'invoice' | 'contract' | 'amendment' | 'delivery_sheet';
+
+/**
+ * Evaluation
+ */
+export type Evaluation = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Documents
+     */
+    documents: number;
+    /**
+     * Measures
+     */
+    measures: {
+        [key: string]: number;
+    };
+};
+
+/**
+ * Explanation
+ */
+export type Explanation = {
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Source
+     */
+    source: 'model' | 'code';
+    /**
+     * Passages
+     */
+    passages: Array<Passage>;
+};
+
+/**
+ * FailedCheck
+ *
+ * A check that is not a pass.
+ */
+export type FailedCheck = {
+    rule: Rule;
+    reason: Reason;
+};
+
+/**
+ * FieldState
+ */
+export type FieldState = 'found' | 'missing' | 'unclear';
+
+/**
+ * FindingContract
+ */
+export type FindingContract = {
+    /**
+     * Case Id
+     */
+    case_id: string;
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Amendment Number
+     */
+    amendment_number: number;
+    /**
+     * Clause
+     */
+    clause: string | null;
+    /**
+     * Page
+     */
+    page: number | null;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -45,6 +485,75 @@ export type HTTPValidationError = {
 };
 
 /**
+ * HiddenText
+ */
+export type HiddenText = {
+    /**
+     * Page
+     */
+    page: number;
+    /**
+     * Words
+     */
+    words: string;
+};
+
+/**
+ * HistoryEntry
+ */
+export type HistoryEntry = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Person
+     */
+    person: string | null;
+    /**
+     * Event
+     */
+    event: 'received' | 'status_changed' | 'decision' | 'denied';
+    from: CaseStatus | null;
+    to: CaseStatus | null;
+    action: Action | null;
+    /**
+     * Reason
+     */
+    reason: string | null;
+};
+
+/**
+ * Latency
+ *
+ * In milliseconds. Empty when there was no call.
+ */
+export type Latency = {
+    /**
+     * Median
+     */
+    median: number | null;
+    /**
+     * P95
+     *
+     * The slowest 5% take this long or more
+     */
+    p95: number | null;
+};
+
+/**
+ * LoginProblem
+ *
+ * The body of a 401: there is no login that is accepted.
+ */
+export type LoginProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
  * Message
  */
 export type Message = {
@@ -52,6 +561,259 @@ export type Message = {
      * Message
      */
     message: string;
+};
+
+/**
+ * Metrics
+ */
+export type Metrics = {
+    period: Period;
+    /**
+     * Cases
+     */
+    cases: {
+        [key in CaseStatus]?: number;
+    };
+    model_calls: ModelCallStats;
+    /**
+     * Evaluations
+     */
+    evaluations: Array<Evaluation>;
+};
+
+/**
+ * ModelCallStats
+ */
+export type ModelCallStats = {
+    total: CallStats;
+    /**
+     * By Step
+     */
+    by_step: Array<StepStats>;
+    /**
+     * By Day
+     */
+    by_day: Array<DayStats>;
+};
+
+/**
+ * Passage
+ */
+export type Passage = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Policy Code
+     */
+    policy_code: string;
+    /**
+     * Section
+     */
+    section: string;
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * Period
+ */
+export type Period = {
+    /**
+     * From
+     */
+    from: string;
+    /**
+     * To
+     */
+    to: string;
+};
+
+/**
+ * Person
+ */
+export type Person = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string | null;
+};
+
+/**
+ * PolicyLimitPublic
+ */
+export type PolicyLimitPublic = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Value
+     */
+    value: string;
+    passage: Passage;
+};
+
+/**
+ * PolicyLimitUpdate
+ */
+export type PolicyLimitUpdate = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Value
+     */
+    value: number | string;
+    /**
+     * Sentence
+     *
+     * The new text of the policy. It must contain the value.
+     */
+    sentence: string;
+};
+
+/**
+ * ReadField
+ *
+ * One extracted field, as the reader gives it and the screen shows it.
+ */
+export type ReadField = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Value
+     */
+    value: string | null;
+    /**
+     * Original Text
+     */
+    original_text: string | null;
+    state: FieldState;
+    /**
+     * Page
+     */
+    page: number | null;
+    /**
+     * Boxes
+     */
+    boxes: Array<Array<number>> | null;
+    /**
+     * Cell
+     */
+    cell: string | null;
+};
+
+/**
+ * Reason
+ *
+ * Why a check is not a pass. The screen translates each code.
+ */
+export type Reason = 'not_registered' | 'inactive_supplier' | 'buyers_own_cnpj' | 'other_recipient' | 'order_not_found' | 'order_closed' | 'order_cancelled' | 'other_supplier' | 'more_than_one_order' | 'line_total_differs' | 'total_differs' | 'negative_value' | 'total_not_above_zero' | 'quantity_above_allowed' | 'item_not_on_order' | 'quantity_not_above_zero' | 'price_above_contract' | 'contract_not_valid_on_date' | 'total_above_tolerance' | 'same_file' | 'same_number' | 'due_too_early' | 'end_before_start' | 'price_not_above_zero' | 'negative_term' | 'data_missing' | 'data_unclear' | 'erp_unavailable' | 'model_error' | 'order_not_valid' | 'no_supplier' | 'no_delivery_record' | 'no_contract_price' | 'contracts_disagree' | 'more_than_one_due_date' | 'pages_not_read' | 'too_many_items' | 'no_approved_contract';
+
+/**
+ * Refusal
+ */
+export type Refusal = {
+    code: RefusalCode;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * RefusalCode
+ *
+ * Why a logged-in person was refused. The screen can translate each code.
+ */
+export type RefusalCode = 'not_allowed' | 'above_limit' | 'own_document' | 'data_changed' | 'wrong_status' | 'unsafe_file' | 'not_found' | 'has_history' | 'erp_unavailable' | 'not_implemented';
+
+/**
+ * Role
+ */
+export type Role = 'sender' | 'reviewer' | 'approver' | 'administrator';
+
+/**
+ * Rule
+ */
+export type Rule = 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K6' | 'K7' | 'K8';
+
+/**
+ * RunStatus
+ */
+export type RunStatus = 'running' | 'done' | 'model_error' | 'reading_error';
+
+/**
+ * SheetColumns
+ *
+ * Where the lines of a sheet are.
+ */
+export type SheetColumns = {
+    /**
+     * Item
+     */
+    item: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Quantity
+     */
+    quantity: string;
+    /**
+     * Header Rows
+     */
+    header_rows: Array<number>;
+};
+
+/**
+ * SheetColumnsUpdate
+ */
+export type SheetColumnsUpdate = {
+    columns: SheetColumns;
+    /**
+     * Seen Fingerprint
+     */
+    seen_fingerprint: string;
+};
+
+/**
+ * StepStats
+ */
+export type StepStats = {
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Tokens In
+     */
+    tokens_in: number;
+    /**
+     * Tokens Out
+     */
+    tokens_out: number;
+    /**
+     * Cost
+     */
+    cost: string;
+    latency_ms: Latency;
+    /**
+     * Step
+     */
+    step: string;
 };
 
 /**
@@ -136,6 +898,11 @@ export type UserPublic = {
      * Created At
      */
     created_at?: string | null;
+    role: Role;
+    /**
+     * Approval Level
+     */
+    approval_level: 1 | 2 | null;
 };
 
 /**
@@ -509,3 +1276,411 @@ export type utilsHealthCheckResponses = {
 };
 
 export type utilsHealthCheckResponse = utilsHealthCheckResponses[keyof utilsHealthCheckResponses];
+
+export type documentsUploadDocumentData = {
+    body: Body_documents_upload_document;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents';
+};
+
+export type documentsUploadDocumentErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type documentsUploadDocumentError = documentsUploadDocumentErrors[keyof documentsUploadDocumentErrors];
+
+export type documentsUploadDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    201: DocumentAccepted;
+};
+
+export type documentsUploadDocumentResponse = documentsUploadDocumentResponses[keyof documentsUploadDocumentResponses];
+
+export type documentsReadDocumentFileData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/documents/{id}/file';
+};
+
+export type documentsReadDocumentFileErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type documentsReadDocumentFileError = documentsReadDocumentFileErrors[keyof documentsReadDocumentFileErrors];
+
+export type documentsReadDocumentFileResponses = {
+    /**
+     * The file as it was sent
+     */
+    200: Blob | File;
+};
+
+export type documentsReadDocumentFileResponse = documentsReadDocumentFileResponses[keyof documentsReadDocumentFileResponses];
+
+export type casesReadCasesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Status
+         */
+        status?: Array<CaseStatus> | null;
+        /**
+         * Type
+         */
+        type?: DocumentType | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Page Size
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/cases';
+};
+
+export type casesReadCasesErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type casesReadCasesError = casesReadCasesErrors[keyof casesReadCasesErrors];
+
+export type casesReadCasesResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaseList;
+};
+
+export type casesReadCasesResponse = casesReadCasesResponses[keyof casesReadCasesResponses];
+
+export type casesReadCaseData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cases/{id}';
+};
+
+export type casesReadCaseErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type casesReadCaseError = casesReadCaseErrors[keyof casesReadCaseErrors];
+
+export type casesReadCaseResponses = {
+    /**
+     * Successful Response
+     */
+    200: Case;
+};
+
+export type casesReadCaseResponse = casesReadCaseResponses[keyof casesReadCaseResponses];
+
+export type casesDecideCaseData = {
+    body: DecisionCreate;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cases/{id}/decisions';
+};
+
+export type casesDecideCaseErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type casesDecideCaseError = casesDecideCaseErrors[keyof casesDecideCaseErrors];
+
+export type casesDecideCaseResponses = {
+    /**
+     * Successful Response
+     */
+    200: Case;
+};
+
+export type casesDecideCaseResponse = casesDecideCaseResponses[keyof casesDecideCaseResponses];
+
+export type casesReadCaseHistoryData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cases/{id}/history';
+};
+
+export type casesReadCaseHistoryErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type casesReadCaseHistoryError = casesReadCaseHistoryErrors[keyof casesReadCaseHistoryErrors];
+
+export type casesReadCaseHistoryResponses = {
+    /**
+     * Response Cases-Read Case History
+     *
+     * Successful Response
+     */
+    200: Array<HistoryEntry>;
+};
+
+export type casesReadCaseHistoryResponse = casesReadCaseHistoryResponses[keyof casesReadCaseHistoryResponses];
+
+export type casesUpdateSheetColumnsData = {
+    body: SheetColumnsUpdate;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cases/{id}/sheet-columns';
+};
+
+export type casesUpdateSheetColumnsErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type casesUpdateSheetColumnsError = casesUpdateSheetColumnsErrors[keyof casesUpdateSheetColumnsErrors];
+
+export type casesUpdateSheetColumnsResponses = {
+    /**
+     * Successful Response
+     */
+    200: Case;
+};
+
+export type casesUpdateSheetColumnsResponse = casesUpdateSheetColumnsResponses[keyof casesUpdateSheetColumnsResponses];
+
+export type metricsReadMetricsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/metrics';
+};
+
+export type metricsReadMetricsErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type metricsReadMetricsError = metricsReadMetricsErrors[keyof metricsReadMetricsErrors];
+
+export type metricsReadMetricsResponses = {
+    /**
+     * Successful Response
+     */
+    200: Metrics;
+};
+
+export type metricsReadMetricsResponse = metricsReadMetricsResponses[keyof metricsReadMetricsResponses];
+
+export type policyReadLimitsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/policy-limits';
+};
+
+export type policyReadLimitsErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type policyReadLimitsError = policyReadLimitsErrors[keyof policyReadLimitsErrors];
+
+export type policyReadLimitsResponses = {
+    /**
+     * Response Policy-Read Limits
+     *
+     * Successful Response
+     */
+    200: Array<PolicyLimitPublic>;
+};
+
+export type policyReadLimitsResponse = policyReadLimitsResponses[keyof policyReadLimitsResponses];
+
+export type policyUpdateLimitData = {
+    body: PolicyLimitUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/policy-limits';
+};
+
+export type policyUpdateLimitErrors = {
+    /**
+     * No accepted login
+     */
+    401: LoginProblem;
+    /**
+     * Refused
+     */
+    403: Refusal;
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+    /**
+     * Not built yet
+     */
+    501: Refusal;
+};
+
+export type policyUpdateLimitError = policyUpdateLimitErrors[keyof policyUpdateLimitErrors];
+
+export type policyUpdateLimitResponses = {
+    /**
+     * Successful Response
+     */
+    200: PolicyLimitPublic;
+};
+
+export type policyUpdateLimitResponse = policyUpdateLimitResponses[keyof policyUpdateLimitResponses];

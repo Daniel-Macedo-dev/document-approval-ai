@@ -6,7 +6,6 @@ import ReactDOM from "react-dom/client"
 import { client } from "./client/client.gen"
 import { ThemeProvider } from "./components/theme-provider"
 import { Toaster } from "./components/ui/sonner"
-import { isLoggedIn } from "./hooks/useAuth"
 import "./index.css"
 import { routeTree } from "./routeTree.gen"
 
@@ -14,18 +13,10 @@ client.setConfig({
   auth: () => localStorage.getItem("access_token") || "",
 })
 
-// The answers that mean the login is no longer accepted
-const isRefusedLogin = ({ response }: AxiosError<{ detail?: unknown }>) =>
-  response?.status === 401 ||
-  response?.status === 403 ||
-  // A switched-off user. The login form gets the same answer, without a login.
-  (response?.status === 400 &&
-    response.data?.detail === "Inactive user" &&
-    isLoggedIn())
-
 // Every API call passes here, including the ones made by route guards
 client.instance.interceptors.response.use(undefined, (error: AxiosError) => {
-  if (isRefusedLogin(error as AxiosError<{ detail?: unknown }>)) {
+  // 401: the login is no longer accepted. A 403 only refuses what was asked.
+  if (error.response?.status === 401) {
     localStorage.removeItem("access_token")
     window.location.href = "/login"
   }
