@@ -61,6 +61,29 @@ def test_fresh_login_expires_in_eight_hours(client: TestClient) -> None:
     assert abs(payload["exp"] - time.time() - EIGHT_HOURS) < 60
 
 
+def test_deleted_user_is_refused_like_a_bad_token(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    email = random_email()
+    password = random_lower_string()
+    created = client.post(
+        f"{settings.API_V1_STR}/users/",
+        headers=superuser_token_headers,
+        json={"email": email, "password": password},
+    ).json()
+    headers = user_authentication_headers(client=client, email=email, password=password)
+
+    r = client.delete(
+        f"{settings.API_V1_STR}/users/{created['id']}",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 200
+
+    refused = client.get(f"{settings.API_V1_STR}/users/me", headers=headers)
+    assert refused.status_code == 403
+    assert refused.json() == {"detail": "Could not validate credentials"}
+
+
 def test_switched_off_user_is_refused_on_next_call(
     client: TestClient, superuser_token_headers: dict[str, str]
 ) -> None:

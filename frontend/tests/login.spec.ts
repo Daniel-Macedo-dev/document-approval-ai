@@ -1,8 +1,13 @@
 import { createHmac } from "node:crypto"
 import { expect, type Page, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword, secretKey } from "./config.ts"
-import { superuserToken } from "./utils/adminApi.ts"
-import { randomPassword } from "./utils/random.ts"
+import {
+  createUser,
+  deleteUser,
+  superuserToken,
+  switchOffUser,
+} from "./utils/adminApi.ts"
+import { randomEmail, randomPassword } from "./utils/random.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -120,9 +125,20 @@ const signToken = (claims: { sub: string; exp: number }) => {
   return `${body}.${signature}`
 }
 
-test("Redirects to /login when token has expired", async ({ page }) => {
+const superuserId = async (): Promise<string> => {
   const [, claims] = (await superuserToken()).split(".")
-  const { sub } = JSON.parse(Buffer.from(claims, "base64url").toString())
+  return JSON.parse(Buffer.from(claims, "base64url").toString()).sub
+}
+
+const expectLoggedOut = async (page: Page) => {
+  await expect(page).toHaveURL("/login")
+  expect(
+    await page.evaluate(() => localStorage.getItem("access_token")),
+  ).toBeNull()
+}
+
+test("Redirects to /login when token has expired", async ({ page }) => {
+  const sub = await superuserId()
   const now = Math.floor(Date.now() / 1000)
   const openSettingsWith = async (token: string) => {
     await page.evaluate((value) => {
@@ -140,4 +156,55 @@ test("Redirects to /login when token has expired", async ({ page }) => {
 
   await openSettingsWith(signToken({ sub, exp: now - 60 }))
   await page.waitForURL("/login")
+})
+
+test("An expired login on the Admin page goes to /login", async ({ page }) => {
+  const sub = await superuserId()
+  const expired = signToken({ sub, exp: Math.floor(Date.now() / 1000) - 60 })
+  await page.goto("/login")
+  await page.evaluate((value) => {
+    localStorage.setItem("access_token", value)
+  }, expired)
+
+  await page.goto("/admin")
+
+  await expectLoggedOut(page)
+})
+
+const logInAsNewUser = async (page: Page) => {
+  const email = randomEmail()
+  const password = randomPassword()
+  const user = await createUser({ email, password })
+
+  await page.goto("/login")
+  await fillForm(page, email, password)
+  await page.getByRole("button", { name: "Log In" }).click()
+  await expect(
+    page.getByText("Welcome back, nice to see you again!"),
+  ).toBeVisible()
+
+  return { id: user.id, email, password }
+}
+
+test("A switched-off user is sent to /login", async ({ page }) => {
+  const { id, email, password } = await logInAsNewUser(page)
+
+  await switchOffUser(id)
+  await page.reload()
+
+  await expectLoggedOut(page)
+
+  // The login form sends no token, so it shows the reason and stays put
+  await fillForm(page, email, password)
+  await page.getByRole("button", { name: "Log In" }).click()
+  await expect(page.getByText("Inactive user")).toBeVisible()
+})
+
+test("A deleted user is sent to /login", async ({ page }) => {
+  const { id } = await logInAsNewUser(page)
+
+  await deleteUser(id)
+  await page.reload()
+
+  await expectLoggedOut(page)
 })
