@@ -114,10 +114,12 @@ class CheckOutput(BaseModel):
 from app.checks.k1 import check_k1  # noqa: E402
 from app.checks.k3 import check_k3  # noqa: E402
 from app.checks.k4 import check_k4  # noqa: E402
+from app.checks.k7 import check_k7  # noqa: E402
 
 # One line for each check that exists
 BUILT: dict[Rule, Callable[[Facts], CheckOutput]] = {
     Rule.K1: check_k1,
     Rule.K3: check_k3,
     Rule.K4: check_k4,
+    Rule.K7: check_k7,
 }
