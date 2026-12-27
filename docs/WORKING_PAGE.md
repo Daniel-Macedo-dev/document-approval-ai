@@ -1,6 +1,6 @@
 # Working page
 
-This page describes the planned product. The document features are not built yet: today the application has login, user administration by an administrator and settings.
+This page describes the planned product. The document features are not built yet: today the application has login, user administration by an administrator and settings. The addresses, shapes and tools for the features exist, and they answer "not implemented".
 
 The rules in detail are in [RULES.md](RULES.md) and the policies in [policies](policies).
 
@@ -110,21 +110,56 @@ Two notes on these tables:
 
 ### API
 
-- `POST /documents`
-- `GET /cases`
-- `GET /cases/{id}`
-- `GET /documents/{id}/file`
-- `POST /cases/{id}/decisions` (`action`, `reason`, `seen_fingerprint`)
-- `GET /cases/{id}/history`
-- `GET /metrics`
-- `GET` and `PUT /policy-limits`
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. The routes below check the login and answer 501 `not_implemented`. They check no role yet. Money leaves the API as text with two decimals.
+
+| Route | Request | Answer |
+|---|---|---|
+| `POST /documents` | multipart `file` and `type`, stated by the sender | 201, `case_id` |
+| `GET /cases` | `status` (may repeat), `type`, `page` (from 1), `page_size` (25, at most 100) | `items`, `total`, `page`, `page_size`; newest first |
+| `GET /cases/{id}` | | the case |
+| `GET /documents/{id}/file` | | the file |
+| `POST /cases/{id}/decisions` | `action`, `reason` (optional), `seen_fingerprint` | the case |
+| `GET /cases/{id}/history` | | a list, oldest first: `at`, `person`, `event`, `from`, `to`, `action`, `reason` |
+| `PUT /cases/{id}/sheet-columns` | `columns`, `seen_fingerprint`; later only the reviewer, on a delivery sheet in `waiting_review` | the case |
+| `GET /metrics` | | `period`, `cases` by status, `model_calls` (`total`, `by_step`, `by_day`), `evaluations` |
+| `GET /policy-limits` | | a list of `code`, `value`, `passage` |
+| `PUT /policy-limits` | `code`, `value`, `sentence` (the new policy text, which contains the value) | `code`, `value`, `passage` |
+
+A row of the case list has `id`, `status`, `type`, `number`, `supplier_name`, `total`, `sender`, `received_at` and `reasons` (rule and reason of each check that is not `pass`).
+
+The case has `id`, `status`, `sender`, `received_at`, `supplier_cnpj`, `supplier_name`, `order_number`, `total`, `document`, `fields`, `checks` (K1 to K8 with their findings, each with its passage and contract written out), `hidden_text`, `explanation`, `run`, `payable`, `sheet_columns` (delivery sheets only, with `confirmed`), `seen_fingerprint` (calculated by the server from what the person sees) and `allowed_actions` (what this person may do now, decided by the server).
+
+A user is answered with `role` and `approval_level` (1, 2 or null).
+
+### Login problems and refusals
+
+- **401**, `{"detail": ...}`: no login, an expired or broken token, a deleted or switched-off user. Only this logs the person out in the web app. The login form answers 400.
+- **403**, `{"code": ..., "detail": ...}`: a logged-in person may not do this. The person stays logged in.
+
+The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`, `data_changed`, `wrong_status`, `unsafe_file`, `not_found`, `has_history`, `erp_unavailable` and `not_implemented`. The last one comes with 501.
 
 ### ERP tools
 
-- Read: `get_supplier`, `get_order`, `get_receipts`, `list_payables`.
-- Write: `create_payable(write_key)`.
+The ERP has its own database server (`erp-db`) and user, which the application's database user cannot reach. Its MCP server (`erp`, streamable HTTP at `/mcp`) is the only way in. The API starts without it. Its tables are in [erp/schema.sql](../erp/schema.sql). Money and quantities are text; dates are `YYYY-MM-DD`. The tools are named, and each answers the error `not_implemented`.
 
-Read and write use different keys.
+| Tool | Answer |
+|---|---|
+| `get_supplier(cnpj?, name?)` | `cnpj`, `name`, `active`, or null |
+| `get_order(order_number)` | `supplier_cnpj`, `status` (`open`, `closed`, `cancelled`), `total`, `lines`, or null |
+| `get_receipts(order_number)` | items and quantities |
+| `list_payables(supplier_cnpj, invoice_number)` | payables |
+| `create_payable(write_key, supplier_cnpj, invoice_number, order_number, amount, payment_date)` | `payable_id`, `created` |
+
+A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. Read and write use different keys; the server does not check them yet.
+
+### Reader and checks
+
+- `app.reading.read_document(content, type)` gives a `Reading`: `status` (`done`, `model_error`, `reading_error`), pages received and read, fields, hidden text, model, prompt version and model calls. It raises nothing for a bad document: the status says it.
+- A check is a function `(Facts) -> CheckOutput` with no database and no network, one file each (`k1.py` to `k8.py`) in `app/checks`, and one line in `BUILT`. `Facts` holds the data of RULES.md Part 2. `CheckOutput` has the result and at least one finding.
+
+### Settings
+
+`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model) and `FILES_DIR` (a volume for the API and the later worker). See `.env.example`.
 
 ### Truth file
 
