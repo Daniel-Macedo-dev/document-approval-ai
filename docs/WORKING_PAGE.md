@@ -22,7 +22,7 @@ A purchasing analyst sends an invoice, a contract or a delivery sheet. The platf
 
 ## Statuses of a case
 
-`received` → `reading` → `checking` → `waiting_approval` (consistent) or `waiting_review` (any `fail`, `cannot_check` or model error) → `approved`, `rejected` or `sent_back`. An approved invoice goes on: `posting` → `posted`. The reviewer can reject, send back, or pass it to an approver with a reason. An unsafe file is refused before it becomes a case.
+`received` → `reading` → `checking` → `waiting_approval` (consistent) or `waiting_review` (any `fail`, `cannot_check` or model error) → `approved`, `rejected` or `sent_back`. An approved invoice goes on: `posting` → `posted`. The reviewer can reject, send back, or pass it to an approver with a reason. A re-check can move a case from `waiting_approval` back to `waiting_review`. An unsafe file is refused before it becomes a case.
 
 ## Roles
 

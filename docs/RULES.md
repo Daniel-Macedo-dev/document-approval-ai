@@ -264,7 +264,7 @@ For K4 and K6, a case belongs to an order when it names that order (also when it
 
 **Route.** All checks of the type `pass` → `waiting_approval`. Any `fail`, any `cannot_check` or a model error → `waiting_review`. The reviewer acts only in `waiting_review` (`reject`, `send_back` or `pass_to_approver`, always with a reason); the approver acts only in `waiting_approval` (`approve`, `reject` or `send_back`). Nobody else decides. Passing a case on does not change any check result.
 
-**Allowed moves**, and no other: `received` → `reading` → `checking`; `checking` → `waiting_approval` or `waiting_review`; `waiting_review` → `waiting_approval` (the reviewer passes it on, or a re-check now passes every check), `rejected` or `sent_back`; `waiting_approval` → `waiting_review` (a re-check changed a value and gives a `fail` or `cannot_check`), `approved`, `rejected` or `sent_back`; for an invoice, `approved` → `posting` → `posted`.
+**Allowed moves**, and no other: `received` → `reading` → `checking`; `reading` → `waiting_review` (the reading is not done); `checking` → `waiting_approval` or `waiting_review`; `waiting_review` → `waiting_approval` (the reviewer passes it on, or a re-check now passes every check), `rejected` or `sent_back`; `waiting_approval` → `waiting_review` (a re-check changed a value and gives a `fail` or `cannot_check`), `approved`, `rejected` or `sent_back`; for an invoice, `approved` → `posting` → `posted`.
 
 **Decision.** Before recording a decision, the server runs the checks again on current data. If any result, expected value or found value differs from what the person saw, the decision is refused, the screen shows the new values, and the case takes the route those new values give. An approval also needs: the person is an approver, did not send the document, and, for an invoice, the total is not above the person's limit (POL-08). Above the level 2 limit, the case can only be rejected or sent back.
 
@@ -503,6 +503,7 @@ stateDiagram-v2
     [*] --> received
     received --> reading
     reading --> checking
+    reading --> waiting_review: the reading is not done
     checking --> waiting_approval: every check passes
     checking --> waiting_review: fail, cannot_check or model error
     waiting_review --> waiting_approval: pass_to_approver, or a re-check passes every check
