@@ -41,6 +41,7 @@
 | coverage | 7.17.5 | not stated | test coverage |
 | Playwright | 1.65.1 | Apache-2.0 | browser tests |
 | Gitleaks | 8.30.1 | MIT | secret scan |
+| EmbedPDF (`@embedpdf/viewer-react`) | 3.10.0 | Apache-2.0 | show documents and mark a value on the page; chosen over react-pdf because toolbar, zoom and scroll come with it, the mark stays within 2 px and it loads nothing from another origin |
 
 ## Planned
 
@@ -80,7 +81,6 @@ None of these is in the repository yet. The versions are those noted when each t
 | react-i18next | 18.0.5 | MIT | translated interface |
 | i18next | 27.2.17 | MIT | translated interface |
 | Recharts | 3.11.3 | MIT | charts |
-| EmbedPDF (`@embedpdf/viewer-react`) | 3.10.0 | Apache-2.0 | show documents |
 | react-dropzone | 20.2.3 | MIT | file upload |
 | Mermaid | not stated | not stated | diagrams in the documentation |
 | MADR | not stated | not stated | decision records |
