@@ -1,9 +1,12 @@
-from sqlmodel import Session, create_engine, select
+import logging
+
+from sqlmodel import Session, col, create_engine, select
 
 from app import crud
 from app.core.config import settings
 from app.models import User, UserCreate
 
+logger = logging.getLogger(__name__)
 engine = create_engine(str(settings.DATABASE_URL), pool_pre_ping=True)
 
 
@@ -21,13 +24,18 @@ def init_db(session: Session) -> None:
     # This works because the models are already imported and registered from app.models
     # SQLModel.metadata.create_all(engine)
 
-    user = session.exec(
-        select(User).where(User.email == settings.FIRST_SUPERUSER)
-    ).first()
-    if not user:
-        user_in = UserCreate(
-            email=settings.FIRST_SUPERUSER,
-            password=settings.FIRST_SUPERUSER_PASSWORD,
-            is_superuser=True,
+    # This runs at every start, so it only acts while there is no administrator
+    if session.exec(select(User).where(col(User.is_superuser))).first():
+        return
+    if crud.get_user_by_email(session=session, email=settings.FIRST_SUPERUSER):
+        logger.warning(
+            "No administrator was created: there is none, but the FIRST_SUPERUSER "
+            "e-mail belongs to an ordinary user. That account was not changed."
         )
-        user = crud.create_user(session=session, user_create=user_in)
+        return
+    user_in = UserCreate(
+        email=settings.FIRST_SUPERUSER,
+        password=settings.FIRST_SUPERUSER_PASSWORD,
+        is_superuser=True,
+    )
+    crud.create_user(session=session, user_create=user_in)

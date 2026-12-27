@@ -27,3 +27,22 @@ export const createUser = async ({
   })
   return data
 }
+
+export const switchOffUser = async (userId: string) => {
+  await UsersService.updateUser({
+    baseURL,
+    auth: await superuserToken(),
+    path: { user_id: userId },
+    body: { is_active: false },
+    throwOnError: true,
+  })
+}
+
+export const deleteUser = async (userId: string) => {
+  await UsersService.deleteUser({
+    baseURL,
+    auth: await superuserToken(),
+    path: { user_id: userId },
+    throwOnError: true,
+  })
+}

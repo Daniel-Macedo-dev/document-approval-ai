@@ -133,4 +133,5 @@ Only if the need appears.
 | Groq | not needed |
 | Self-hosted Langfuse | needs too much memory and disk for one development machine |
 | Traefik, Adminer, Sentry, `emails` | came with the template and were removed |
+| typos | the spelling check came with the template and was removed; not used for now |
 | zizmor | not used for now; may be reconsidered after 1.0 |

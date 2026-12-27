@@ -114,6 +114,11 @@ check_client() {
 
 check_secrets() {
   local git_dir output
+  if [[ $(git rev-parse --is-shallow-repository) != false ]]; then
+    echo "secrets: this is a shallow clone, so part of the history would not be scanned." >&2
+    echo "Fetch the whole history first: git fetch --unshallow" >&2
+    return 1
+  fi
   # In a linked worktree the history lives in the common git directory
   git_dir=$(git rev-parse --path-format=absolute --git-common-dir)
   if command -v cygpath >/dev/null; then git_dir=$(cygpath -m "$git_dir"); fi
