@@ -1,0 +1,126 @@
+{
+  "action": {
+    "approve": "Approve",
+    "pass_to_approver": "Pass to approver",
+    "reject": "Reject",
+    "send_back": "Send back",
+    "submit": "Submit"
+  },
+  "app": {
+    "name": "Document Approval AI"
+  },
+  "button": {
+    "cancel": "Cancel",
+    "save": "Save"
+  },
+  "documentType": {
+    "amendment": "Amendment",
+    "contract": "Contract",
+    "delivery_sheet": "Delivery sheet",
+    "invoice": "Invoice"
+  },
+  "error": {
+    "description": "The page could not be loaded. Try again.",
+    "home": "Go to the start page",
+    "title": "Error"
+  },
+  "field": {
+    "found": "Found",
+    "missing": "Missing",
+    "unclear": "Unclear"
+  },
+  "form": {
+    "confirmPassword": "Confirm password",
+    "email": "Email",
+    "fullName": "Full name",
+    "hidePassword": "Hide password",
+    "password": "Password",
+    "showPassword": "Show password"
+  },
+  "language": {
+    "en": "English",
+    "label": "Language",
+    "ptBR": "Português",
+    "short": "EN"
+  },
+  "nav": {
+    "admin": "Administration",
+    "label": "Sections"
+  },
+  "notFound": {
+    "description": "This page does not exist.",
+    "home": "Back to the start page"
+  },
+  "notInformed": "Not informed",
+  "pagination": {
+    "first": "First page",
+    "last": "Last page",
+    "next": "Next page",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "previous": "Previous page",
+    "rowsPerPage": "Rows per page",
+    "showing": "Showing {{from}} to {{to}} of {{total}}"
+  },
+  "result": {
+    "cannot_check": "Could not check",
+    "fail": "Failed",
+    "pass": "Passed"
+  },
+  "role": {
+    "administrator": "Administrator",
+    "approver": "Approver",
+    "reviewer": "Reviewer",
+    "sender": "Sender"
+  },
+  "server": {
+    "badLogin": "Incorrect email or password",
+    "badPassword": "Incorrect current password",
+    "emailTaken": "A user with this email already exists",
+    "inactive": "Inactive user",
+    "noPermission": "You are not allowed to do this",
+    "samePassword": "The new password cannot be the same as the current one",
+    "unknown": "That did not work. Try again.",
+    "userNotFound": "User not found"
+  },
+  "status": {
+    "approved": "Approved",
+    "checking": "Checking",
+    "posted": "Posted",
+    "posting": "Posting",
+    "reading": "Reading",
+    "received": "Received",
+    "rejected": "Rejected",
+    "sent_back": "Sent back",
+    "waiting_approval": "Waiting for approval",
+    "waiting_review": "Waiting for review"
+  },
+  "table": {
+    "actions": "Actions",
+    "empty": "No records found."
+  },
+  "theme": {
+    "dark": "Dark",
+    "label": "Theme",
+    "light": "Light",
+    "system": "System"
+  },
+  "toast": {
+    "close": "Close notice",
+    "error": "Something went wrong",
+    "region": "Notices",
+    "success": "Done"
+  },
+  "userMenu": {
+    "label": "Account menu",
+    "logOut": "Log out",
+    "settings": "Settings"
+  },
+  "validation": {
+    "confirmRequired": "Confirm the password",
+    "email": "Invalid email address",
+    "maxLength": "Use at most {{max}} characters",
+    "mismatch": "The passwords don't match",
+    "passwordMin": "Password must be at least 8 characters",
+    "passwordRequired": "Password is required"
+  }
+}

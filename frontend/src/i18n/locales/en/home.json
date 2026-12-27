@@ -1,0 +1,5 @@
+{
+  "greeting": "Hello, {{name}}",
+  "pageTitle": "Start",
+  "welcome": "Good to have you back."
+}

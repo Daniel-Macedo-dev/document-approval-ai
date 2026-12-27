@@ -3,10 +3,12 @@ import { createRouter, RouterProvider } from "@tanstack/react-router"
 import type { AxiosError } from "axios"
 import { StrictMode } from "react"
 import ReactDOM from "react-dom/client"
+import { useTranslation } from "react-i18next"
 import { client } from "./client/client.gen"
 import { ThemeProvider } from "./components/theme-provider"
 import { Toaster } from "./components/ui/sonner"
 import { isLoggedIn } from "./hooks/useAuth"
+import i18n from "./i18n"
 import "./index.css"
 import { routeTree } from "./routeTree.gen"
 
@@ -41,12 +43,26 @@ declare module "@tanstack/react-router" {
   }
 }
 
+// Page titles are built by the routes, so they are built again
+i18n.on("languageChanged", () => router.invalidate())
+
+function Notices() {
+  const { t } = useTranslation()
+  return (
+    <Toaster
+      closeButton
+      containerAriaLabel={t("toast.region")}
+      toastOptions={{ closeButtonAriaLabel: t("toast.close") }}
+    />
+  )
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
-        <Toaster richColors closeButton />
+        <Notices />
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>,
