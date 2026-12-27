@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next"
 import { client } from "./client/client.gen"
 import { ThemeProvider } from "./components/theme-provider"
 import { Toaster } from "./components/ui/sonner"
-import { isLoggedIn } from "./hooks/useAuth"
 import i18n from "./i18n"
 import "./index.css"
 import { routeTree } from "./routeTree.gen"
@@ -17,13 +16,24 @@ client.setConfig({
 })
 
 // The answers that mean the login is no longer accepted
-const isRefusedLogin = ({ response }: AxiosError<{ detail?: unknown }>) =>
-  response?.status === 401 ||
-  response?.status === 403 ||
-  // A switched-off user. The login form gets the same answer, without a login.
-  (response?.status === 400 &&
-    response.data?.detail === "Inactive user" &&
-    isLoggedIn())
+const isRefusedLogin = ({
+  config,
+  response,
+}: AxiosError<{ detail?: unknown }>) => {
+  const token = localStorage.getItem("access_token")
+  // Another tab removed the login: nothing to end, but this page still needs one
+  if (token === null) return response?.status === 401
+  // Only a request that carried the stored login can refuse it. The login form
+  // sends none, and another tab may have logged in since the request left.
+  if (config?.headers.Authorization !== `Bearer ${token}`) return false
+
+  return (
+    response?.status === 401 ||
+    response?.status === 403 ||
+    // A switched-off user
+    (response?.status === 400 && response.data?.detail === "Inactive user")
+  )
+}
 
 // Every API call passes here, including the ones made by route guards
 client.instance.interceptors.response.use(undefined, (error: AxiosError) => {
