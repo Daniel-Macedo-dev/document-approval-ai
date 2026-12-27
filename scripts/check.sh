@@ -5,12 +5,13 @@ export MSYS_NO_PATHCONV=1
 
 usage() {
   echo "usage: bash scripts/check.sh <lint|backend|web|e2e|client|secrets|all>" >&2
+  echo "       bash scripts/check.sh shots [page]" >&2
   exit 2
 }
 
-[[ $# -eq 1 ]] || usage
-case $1 in
-  lint | backend | web | e2e | client | secrets | all) ;;
+case ${1-} in
+  lint | backend | web | e2e | client | secrets | all) [[ $# -eq 1 ]] || usage ;;
+  shots) [[ $# -le 2 && ${2-all} =~ ^[a-z-]+$ ]] || usage ;;
   *) usage ;;
 esac
 
@@ -47,7 +48,15 @@ tool() {
 check_lint() {
   compose build check web
   tool check 'mypy app && ty check app && ruff check . ../scripts && ruff format --check . ../scripts'
-  tool web 'bunx biome ci .'
+  # A Windows checkout may hold CRLF, but Git stores LF (.gitattributes), so the
+  # copy in the container is checked as stored. The texts: none written in the
+  # code, none missing in a language.
+  tool web 'find . -name node_modules -prune -o -type f ! -name "*.png" -exec sed -i "s/\r\$//" {} +
+    bunx biome ci .
+    i18n() { bunx i18next-cli -c src/i18n/i18next.config.ts "$@"; }
+    i18n lint
+    i18n status
+    i18n extract --ci'
   git ls-files -z --cached --others --exclude-standard |
     while IFS= read -r -d '' file; do
       if [[ -f $file ]]; then printf '%s\0' "$file"; fi
@@ -70,10 +79,25 @@ check_web() {
   tool web 'bunx tsc -p tsconfig.json --noEmit && bun run build'
 }
 
-check_e2e() {
+start_app() {
   down
   compose --profile e2e build backend prestart playwright
   compose up -d --wait backend
+}
+
+# Captures of the screens in frontend/tests/shots.pages.ts, written to shots/
+check_shots() {
+  start_app
+  mkdir -p shots
+  if [[ $page == all ]]; then rm -f shots/*.png; else rm -f shots/"$page"-*.png; fi
+  local folder="$PWD/shots"
+  if command -v cygpath >/dev/null; then folder=$(cygpath -m "$folder"); fi
+  compose run --rm -T -e SHOTS="$page" -v "$folder:/app/shots" playwright \
+    bunx playwright test shots.spec.ts --project=chromium --workers=1 --reporter=list
+}
+
+check_e2e() {
+  start_app
   compose exec -T backend curl -fsS http://localhost:8000/api/v1/utils/health-check/
   echo
   compose exec -T backend curl -fsS http://localhost:8000/ >"$tmp/front.html"
@@ -135,6 +159,7 @@ check_secrets() {
   grep -Eq '[1-9][0-9]* commits scanned' <<<"$output"
 }
 
+page=${2-all}
 if [[ $1 == all ]]; then
   for name in lint backend web e2e client secrets; do
     echo "== $name"

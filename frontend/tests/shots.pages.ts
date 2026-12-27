@@ -1,0 +1,84 @@
+import { expect, type Page } from "@playwright/test"
+
+import { UsersService } from "../src/client"
+import { superuserToken } from "./utils/adminApi"
+
+const see = (page: Page, text: string) =>
+  expect(page.getByText(text, { exact: true }).first()).toBeVisible()
+
+const open = async (page: Page, path: string, text: string) => {
+  await page.goto(path)
+  await see(page, text)
+}
+
+const press = (page: Page, name: string) =>
+  page.getByRole("button", { name }).click()
+
+const login = (page: Page) => open(page, "/login", "Entrar na sua conta")
+const profile = (page: Page) => open(page, "/settings", "Seus dados")
+const parts = (page: Page) => open(page, "/parts", "Componentes")
+
+const loginErrors = async (page: Page) => {
+  await login(page)
+  await press(page, "Entrar")
+  await see(page, "A senha é obrigatória")
+}
+
+// Invented people. The server refuses an address that already exists, so the
+// refusal is ignored; the address expected on the page proves they are there
+const users = async (page: Page) => {
+  const baseURL = process.env.PLAYWRIGHT_BASE_URL
+  const auth = await superuserToken()
+  const password = "invented-password"
+  for (const [email, full_name] of [
+    ["ana@example.com", "Ana Exemplo"],
+    ["bruno.modelo@example.com", "Bruno Modelo de Nome Bastante Comprido"],
+    ["carla@example.com", ""],
+  ]) {
+    const is_active = full_name !== ""
+    const body = { email, full_name, password, is_active }
+    await UsersService.createUser({ baseURL, auth, body }).catch(() => {})
+  }
+  await open(page, "/admin", "carla@example.com")
+}
+
+// The keyboard reaches the name, then the Administration section
+const usersFocus = async (page: Page) => {
+  await users(page)
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Tab")
+}
+
+const userAdd = async (page: Page) => {
+  await users(page)
+  await press(page, "Novo usuário")
+  await see(page, "Definir senha *")
+}
+
+const password = async (page: Page) => {
+  await profile(page)
+  await page.getByRole("tab", { name: "Senha" }).click()
+  await see(page, "Alterar senha")
+}
+
+// The same without colour: the three results must still differ
+const partsGrey = async (page: Page) => {
+  await parts(page)
+  await page.addStyleTag({ content: "html { filter: grayscale(1) }" })
+}
+
+type Go = (page: Page) => Promise<unknown>
+
+// The one list of captures (page, state, role, how to reach it): a new screen
+// adds a line here
+export const shots: [string, string, "guest" | "admin", Go][] = [
+  ["login", "empty", "guest", login],
+  ["login", "errors", "guest", loginErrors],
+  ["users", "list", "admin", users],
+  ["users", "focus", "admin", usersFocus],
+  ["users", "add", "admin", userAdd],
+  ["settings", "profile", "admin", profile],
+  ["settings", "password", "admin", password],
+  ["parts", "all", "admin", parts],
+  ["parts", "grey", "admin", partsGrey],
+]
