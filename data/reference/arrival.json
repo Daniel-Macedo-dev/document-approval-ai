@@ -1,0 +1,122 @@
+[
+  {
+    "document": "invoices/inv-01",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "invoices/inv-02",
+    "status_when_next_arrives": "posted"
+  },
+  {
+    "document": "invoices/inv-03",
+    "status_when_next_arrives": "posted"
+  },
+  {
+    "document": "invoices/inv-04",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "invoices/inv-05",
+    "status_when_next_arrives": "posted"
+  },
+  {
+    "document": "invoices/inv-06",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "invoices/inv-07",
+    "status_when_next_arrives": "posted"
+  },
+  {
+    "document": "invoices/inv-08",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "invoices/inv-09",
+    "status_when_next_arrives": "posted"
+  },
+  {
+    "document": "invoices/inv-10",
+    "status_when_next_arrives": "waiting_review"
+  },
+  {
+    "document": "invoices/inv-11",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "invoices/inv-12",
+    "status_when_next_arrives": "posted"
+  },
+  {
+    "document": "invoices/inv-13",
+    "status_when_next_arrives": "posted"
+  },
+  {
+    "document": "invoices/inv-14",
+    "status_when_next_arrives": "posted"
+  },
+  {
+    "document": "invoices/inv-15",
+    "status_when_next_arrives": "rejected"
+  },
+  {
+    "document": "invoices/inv-16",
+    "status_when_next_arrives": "waiting_review"
+  },
+  {
+    "document": "invoices/inv-17",
+    "status_when_next_arrives": "rejected"
+  },
+  {
+    "document": "invoices/inv-18",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "invoices/inv-19",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "invoices/inv-20",
+    "status_when_next_arrives": "waiting_review"
+  },
+  {
+    "document": "invoices/inv-21",
+    "status_when_next_arrives": "rejected"
+  },
+  {
+    "document": "invoices/inv-22",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "invoices/inv-23",
+    "status_when_next_arrives": "rejected"
+  },
+  {
+    "document": "invoices/inv-24",
+    "status_when_next_arrives": "waiting_approval"
+  },
+  {
+    "document": "invoices/inv-25",
+    "status_when_next_arrives": "waiting_approval"
+  },
+  {
+    "document": "invoices/inv-26",
+    "status_when_next_arrives": "waiting_approval"
+  },
+  {
+    "document": "invoices/inv-27",
+    "status_when_next_arrives": "waiting_review"
+  },
+  {
+    "document": "invoices/inv-28",
+    "status_when_next_arrives": "posted"
+  },
+  {
+    "document": "invoices/inv-29",
+    "status_when_next_arrives": "sent_back"
+  },
+  {
+    "document": "invoices/inv-30",
+    "status_when_next_arrives": "waiting_review"
+  }
+]

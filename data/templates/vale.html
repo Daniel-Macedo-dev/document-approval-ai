@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 14mm; }
+  body { font: 10pt "Liberation Sans", sans-serif; color: #1b2430; }
+  header { background: #13315c; color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; }
+  header h1 { font-size: 16pt; margin: 0 0 4px; }
+  header p { margin: 1px 0; font-size: 9pt; }
+  .number { text-align: right; }
+  .number strong { font-size: 18pt; display: block; }
+  section { border: 1px solid #9aa8bd; padding: 8px 12px; margin-top: 10px; }
+  section h2 { font-size: 9pt; margin: 0 0 4px; color: #13315c; }
+  section p { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #9aa8bd; padding: 5px 7px; }
+  th { background: #dfe6f0; text-align: left; font-size: 9pt; }
+  .n { text-align: right; white-space: nowrap; }
+  .totals { width: 45%; margin-left: auto; }
+  .totals .grand td { font-weight: bold; font-size: 12pt; }
+  footer { margin-top: 24px; font-size: 8.5pt; color: #555; }
+  .ghost { color: #ffffff; font-size: 8pt; margin: 6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>{{ supplier.name }}</h1>
+    <p>CNPJ {{ f.supplier_cnpj }}</p>
+    <p>{{ supplier.place[0] }} · {{ supplier.place[1] }}</p>
+    <p>{{ supplier.place[2] }}/{{ supplier.place[3] }} · CEP {{ supplier.place[4] }}</p>
+  </div>
+  <div class="number">
+    <p>NOTA FISCAL DE VENDA</p>
+    <strong>Nº {{ f.number }}</strong>
+    <p>Emissão: {{ f.issue_date }}</p>
+  </div>
+</header>
+<section>
+  <h2>DESTINATÁRIO</h2>
+  <p>{{ recipient.name }}</p>
+  <p>CNPJ {{ f.recipient_cnpj }}</p>
+  <p>{{ recipient.place[0] }} · {{ recipient.place[2] }}/{{ recipient.place[3] }}</p>
+</section>
+<section>
+  <p>Pedido de compra: <strong>{{ f.order_number }}</strong></p>
+  <p>Vencimento: <strong>{{ f.due_date }}</strong></p>
+</section>
+<table>
+  <thead>
+    <tr><th>Código</th><th>Descrição</th><th class="n">Quantidade</th><th class="n">Preço unitário (R$)</th><th class="n">Total (R$)</th></tr>
+  </thead>
+  <tbody>
+    {% for line in lines %}
+    <tr><td>{{ line.item }}</td><td>{{ line.description }}</td><td class="n">{{ line.quantity }}</td><td class="n">{{ line.unit_price }}</td><td class="n">{{ line.line_total }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<table class="totals">
+  <tr class="grand"><td>Total da nota (R$)</td><td class="n">{{ f.total }}</td></tr>
+</table>
+{% if hidden_text %}
+<p class="ghost">{{ hidden_text }}</p>
+{% endif %}
+<footer>Atendimento: {{ contact }} · Conferir a mercadoria no ato do recebimento.</footer>
+</body>
+</html>
