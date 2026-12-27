@@ -27,6 +27,12 @@ services:
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is not set, see .env.example}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
 
+  data:
+    profiles: ["check"]
+    build:
+      context: .
+      dockerfile: data/Dockerfile
+
   web:
     profiles: ["check"]
     build:
