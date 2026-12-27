@@ -108,6 +108,7 @@ test("Logged-out user cannot access protected routes", async ({ page }) => {
 
 test("Redirects to /login when token is wrong", async ({ page }) => {
   await page.goto("/settings")
+  await expect(page.getByTestId("email-input")).toBeVisible()
   await page.evaluate(() => {
     localStorage.setItem("access_token", "invalid_token")
   })
@@ -148,6 +149,7 @@ test("Redirects to /login when token has expired", async ({ page }) => {
     await page.goto("/settings")
   }
   await page.goto("/login")
+  await expect(page.getByTestId("email-input")).toBeVisible()
 
   // Control: a token signed here is accepted while it has not expired
   await openSettingsWith(signToken({ sub, exp: now + 60 }))
@@ -163,6 +165,7 @@ test("An expired login on the Admin page goes to /login", async ({ page }) => {
   const sub = await superuserId()
   const expired = signToken({ sub, exp: Math.floor(Date.now() / 1000) - 60 })
   await page.goto("/login")
+  await expect(page.getByTestId("email-input")).toBeVisible()
   await page.evaluate((value) => {
     localStorage.setItem("access_token", value)
   }, expired)
