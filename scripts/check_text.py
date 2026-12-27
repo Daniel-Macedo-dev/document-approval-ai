@@ -11,7 +11,7 @@ SKIP_PREFIXES = (
     "frontend/src/client/",
     "frontend/src/components/ui/",
 )
-SKIP_NAMES = {"actions.lock", "bun.lock", "uv.lock"}
+SKIP_NAMES = {"bun.lock", "uv.lock"}
 MAX_BYTES = 500 * 1024
 CONFLICT_STARTS = (b"<<<<<<< ", b"||||||| ", b">>>>>>> ")
 

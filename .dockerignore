@@ -1,5 +1,4 @@
 .git
-.oc
 **/.env
 **/.env.*
 !.env.example
