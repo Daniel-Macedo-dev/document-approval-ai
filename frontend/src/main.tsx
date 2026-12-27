@@ -13,10 +13,22 @@ client.setConfig({
   auth: () => localStorage.getItem("access_token") || "",
 })
 
+// The answers that mean the login is no longer accepted
+const isRefusedLogin = ({ config, response }: AxiosError) => {
+  const token = localStorage.getItem("access_token")
+  // Another tab removed the login: nothing to end, but this page still needs one
+  if (token === null) return response?.status === 401
+  // Only a request that carried the stored login can refuse it. The login form
+  // sends none, and another tab may have logged in since the request left.
+  if (config?.headers.Authorization !== `Bearer ${token}`) return false
+
+  // A 403 only refuses what was asked
+  return response?.status === 401
+}
+
 // Every API call passes here, including the ones made by route guards
 client.instance.interceptors.response.use(undefined, (error: AxiosError) => {
-  // 401: the login is no longer accepted. A 403 only refuses what was asked.
-  if (error.response?.status === 401) {
+  if (isRefusedLogin(error)) {
     localStorage.removeItem("access_token")
     window.location.href = "/login"
   }
