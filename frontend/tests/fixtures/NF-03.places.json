@@ -1,0 +1,23 @@
+[
+  {
+    "id": "note-number",
+    "label": "Note number (page 1)",
+    "text": "0077215",
+    "page": 1,
+    "boxes": [[513.139, 799.249, 555.159, 807.279]]
+  },
+  {
+    "id": "grand-total",
+    "label": "Grand total (page 2)",
+    "text": "13.355,74",
+    "page": 2,
+    "boxes": [[501.841, 512.456, 549.625, 522.114]]
+  },
+  {
+    "id": "unit-price",
+    "label": "Unit price in the item table (page 1)",
+    "text": "0,18",
+    "page": 1,
+    "boxes": [[441.144, 661.045, 456.016, 667.925]]
+  }
+]
