@@ -150,6 +150,8 @@ The ERP has its own database server (`erp-db`) and user, which the application's
 | `list_payables(supplier_cnpj, invoice_number)` | payables |
 | `create_payable(write_key, supplier_cnpj, invoice_number, order_number, amount, payment_date)` | `payable_id`, `created` |
 
+`order_number` may be null, in `create_payable` and in a payable, because an invoice without an order number can be approved.
+
 A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. Read and write use different keys; the server does not check them yet.
 
 ### Reader and checks

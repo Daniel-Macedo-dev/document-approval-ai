@@ -45,7 +45,7 @@ class Payable(BaseModel):
     payable_id: int
     supplier_cnpj: str
     invoice_number: str
-    order_number: str
+    order_number: str | None
     amount: Decimal
     payment_date: date
 

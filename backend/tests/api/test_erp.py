@@ -127,6 +127,9 @@ def test_the_erp_server_names_five_tools_that_do_nothing_yet(
         async with Client(erp_server_url) as client:
             tools = (await client.list_tools()).tools
             results = [await client.call_tool(*call) for call in CALLS.items()]
+            # An invoice without an order number: accepted as an argument
+            without_order = {**CALLS["create_payable"], "order_number": None}
+            results.append(await client.call_tool("create_payable", without_order))
         return tools, results
 
     tools, results = asyncio.run(call_every_tool())

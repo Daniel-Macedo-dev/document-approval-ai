@@ -41,7 +41,7 @@ class Payable(BaseModel):
     payable_id: int
     supplier_cnpj: str
     invoice_number: str
-    order_number: str
+    order_number: str | None  # an invoice without one can be approved
     amount: str
     payment_date: date
 
@@ -84,7 +84,7 @@ def create_payable(
     write_key: str,
     supplier_cnpj: str,
     invoice_number: str,
-    order_number: str,
+    order_number: str | None,
     amount: str,
     payment_date: date,
 ) -> CreatedPayable:
