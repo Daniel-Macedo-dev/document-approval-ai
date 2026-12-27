@@ -164,9 +164,8 @@ def valid_cnpj(cnpj: str) -> bool:
     return True
 
 
-def test_the_check_digit_test_knows_a_valid_number() -> None:
-    assert valid_cnpj("00000000000191")
-    assert not valid_cnpj("00000000000192")
+def test_the_check_digit_test_accepts_one_pair_of_digits() -> None:
+    assert sum(valid_cnpj(f"{BUYER[:12]}{n:02}") for n in range(100)) == 1
 
 
 def test_every_cnpj_is_invalid() -> None:

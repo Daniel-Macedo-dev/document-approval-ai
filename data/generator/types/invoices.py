@@ -8,10 +8,9 @@ from typing import Any
 
 import jinja2
 import pypdfium2
-from brazilfiscalreport.danfe import Danfe
-from faker import Faker
-from weasyprint import HTML
 
+# brazilfiscalreport, faker and weasyprint are imported where they are used: the
+# tests of values_of also run in the backend image, which does not have them
 from app.statuses import CHECKS, DocumentType
 from app.truth import TruthFile
 from generator import common
@@ -23,6 +22,8 @@ TEMPLATES = jinja2.Environment(
     lstrip_blocks=True,
 )
 EXTRAS = ("freight", "other_charges", "taxes", "discount")
+# The ones each layout prints; a layout that is not here prints none
+PRINTS = {"danfe": EXTRAS, "quimica": ("discount",)}
 TOTALS = (*EXTRAS, "total")
 LINE = ("item", "description", "quantity", "unit_price", "line_total")
 OUTCOMES = {"P": "pass", "F": "fail", "C": "cannot_check"}
@@ -57,6 +58,10 @@ def values_of(spec: Row, lines: list[dict[str, str]], parties: Row) -> dict[str,
         for position, value in enumerate(spec[key]):
             values[name + (".2" if position else "")] = value
     for key in EXTRAS:
+        # The same number elsewhere on the page would pass for a value not shown
+        if key in spec and key not in PRINTS.get(spec["layout"], ()):
+            message = f"{spec['id']}: the {spec['layout']} layout does not print {key}"
+            raise SystemExit(message)
         # A DANFE always has these boxes; elsewhere only what the spec gives
         if key in spec or spec["layout"] == "danfe":
             values[key] = spec.get(key, "0.00")
@@ -83,6 +88,8 @@ def as_printed(name: str, value: str, danfe: bool) -> str:
 
 
 def render_weasy(spec: Row, printed: Row, count: int, context: Row, path: Path) -> None:
+    from weasyprint import HTML
+
     lines = [
         {key: printed.get(f"lines.{number}.{key}", "") for key in LINE}
         for number in range(1, count + 1)
@@ -96,6 +103,8 @@ def render_weasy(spec: Row, printed: Row, count: int, context: Row, path: Path) 
 def render_danfe(
     spec: Row, values: Row, lines: list[dict[str, str]], context: Row, path: Path
 ) -> None:
+    from brazilfiscalreport.danfe import Danfe
+
     for line in lines:
         line["icms"] = common.money(line["line_total"], "0.18")
     number = int(spec["number"].replace(".", ""))
@@ -142,6 +151,8 @@ def fields_of(pdf: Path, values: Row, printed: Row, danfe: bool) -> Row:
 
 def make(spec: Row, catalog: Row, path: Path) -> Row:
     """Writes one PDF and returns the fields of its truth file."""
+    from faker import Faker
+
     known = {r["cnpj"]: r for r in catalog["suppliers"] + catalog["not_registered"]}
     fake = Faker("pt_BR")
     fake.seed_instance(f"{common.SEED}-{spec['id']}")
