@@ -10,6 +10,7 @@ export const passwordField = () =>
     .string()
     .min(1, { error: () => t("validation.passwordRequired") })
     .min(8, { error: () => t("validation.passwordMin") })
+    .max(128, { error: () => t("validation.passwordMax") })
 
 export const confirmField = () =>
   z.string().min(1, { error: () => t("validation.confirmRequired") })

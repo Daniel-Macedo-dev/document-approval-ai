@@ -120,6 +120,7 @@
     "email": "Invalid email address",
     "maxLength": "Use at most {{max}} characters",
     "mismatch": "The passwords don't match",
+    "passwordMax": "Password must be at most 128 characters",
     "passwordMin": "Password must be at least 8 characters",
     "passwordRequired": "Password is required"
   }
