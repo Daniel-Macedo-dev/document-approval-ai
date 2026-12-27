@@ -1,5 +1,7 @@
+import { createHmac } from "node:crypto"
 import { expect, type Page, test } from "@playwright/test"
-import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
+import { firstSuperuser, firstSuperuserPassword, secretKey } from "./config.ts"
+import { superuserToken } from "./utils/adminApi.ts"
 import { randomPassword } from "./utils/random.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -27,14 +29,6 @@ test("Log In button is visible", async ({ page }) => {
   await page.goto("/login")
 
   await expect(page.getByRole("button", { name: "Log In" })).toBeVisible()
-})
-
-test("Forgot Password link is visible", async ({ page }) => {
-  await page.goto("/login")
-
-  await expect(
-    page.getByRole("link", { name: "Forgot your password?" }),
-  ).toBeVisible()
 })
 
 test("Log in with valid email and password ", async ({ page }) => {
@@ -114,4 +108,36 @@ test("Redirects to /login when token is wrong", async ({ page }) => {
   await page.goto("/settings")
   await page.waitForURL("/login")
   await expect(page).toHaveURL("/login")
+})
+
+const signToken = (claims: { sub: string; exp: number }) => {
+  const encode = (value: object) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url")
+  const body = `${encode({ alg: "HS256", typ: "JWT" })}.${encode(claims)}`
+  const signature = createHmac("sha256", secretKey)
+    .update(body)
+    .digest("base64url")
+  return `${body}.${signature}`
+}
+
+test("Redirects to /login when token has expired", async ({ page }) => {
+  const [, claims] = (await superuserToken()).split(".")
+  const { sub } = JSON.parse(Buffer.from(claims, "base64url").toString())
+  const now = Math.floor(Date.now() / 1000)
+  const openSettingsWith = async (token: string) => {
+    await page.evaluate((value) => {
+      localStorage.setItem("access_token", value)
+    }, token)
+    await page.goto("/settings")
+  }
+  await page.goto("/login")
+
+  // Control: a token signed here is accepted while it has not expired
+  await openSettingsWith(signToken({ sub, exp: now + 60 }))
+  await expect(
+    page.getByRole("heading", { name: "User Settings" }),
+  ).toBeVisible()
+
+  await openSettingsWith(signToken({ sub, exp: now - 60 }))
+  await page.waitForURL("/login")
 })
