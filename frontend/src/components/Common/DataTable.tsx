@@ -13,6 +13,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react"
+import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -44,12 +45,12 @@ export type DataTableFeatures = typeof dataTableFeatures
 const responsive =
   "[&_td]:whitespace-normal [&_td:nth-child(-n+2)]:[overflow-wrap:anywhere] md:[&_tbody_tr]:h-14 max-md:[&_thead]:sr-only max-md:[&_tbody_tr]:flex max-md:[&_tbody_tr]:flex-wrap max-md:[&_tbody_tr]:items-center max-md:[&_tbody_tr]:py-2 max-md:[&_td]:py-1 max-md:[&_td:nth-child(-n+2)]:w-full max-md:[&_td:last-child]:ml-auto"
 
-interface DataTableProps<TData extends RowData> {
+interface DataTableProps<TData extends RowData & { id: string }> {
   columns: ColumnDef<DataTableFeatures, TData>[]
   data: TData[]
 }
 
-export function DataTable<TData extends RowData>({
+export function DataTable<TData extends RowData & { id: string }>({
   columns,
   data,
 }: DataTableProps<TData>) {
@@ -58,8 +59,18 @@ export function DataTable<TData extends RowData>({
     features: dataTableFeatures,
     data,
     columns,
+    // A row stays mounted, with what is open inside it, when the list is loaded
+    // again: it is known by its id, not its place, and the page does not go back
+    getRowId: (row) => row.id,
+    autoResetPageIndex: false,
   })
   const { pageIndex, pageSize } = table.state.pagination
+  const lastPage = Math.max(table.getPageCount() - 1, 0)
+
+  // The page on screen may be gone, for example after its last row is deleted
+  useEffect(() => {
+    if (pageIndex > lastPage) table.setPageIndex(lastPage)
+  }, [pageIndex, lastPage, table])
 
   return (
     <div className={`flex flex-col gap-4 ${responsive}`}>

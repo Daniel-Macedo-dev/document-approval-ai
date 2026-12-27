@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
-import { createUser } from "./utils/adminApi"
+import { createUser, switchOffUser } from "./utils/adminApi"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser } from "./utils/user"
 
@@ -92,6 +92,43 @@ test.describe("Admin user management", () => {
 
     await expect(page.getByText("Usuário atualizado com sucesso")).toBeVisible()
     await expect(page.getByText(updatedName)).toBeVisible()
+  })
+
+  test("Open edit dialog keeps the typed text when the list refreshes", async ({
+    page,
+  }) => {
+    const password = randomPassword()
+    const other = await createUser({ email: randomEmail(), password })
+    const edited = await createUser({ email: randomEmail(), password })
+    await page.goto("/admin")
+
+    const editedRow = page.getByRole("row").filter({ hasText: edited.email })
+    await editedRow.getByRole("button").click()
+    await page.getByRole("menuitem", { name: "Editar usuário" }).click()
+
+    const dialog = page.getByRole("dialog", { name: "Editar usuário" })
+    const fullName = dialog.getByPlaceholder("Nome completo")
+    await fullName.fill("Typed but not saved")
+
+    // Someone else changes another user, then the window gets the focus again
+    await switchOffUser(other.id)
+    // A list loaded less than a second ago is not asked again, so try until it is
+    await expect(async () => {
+      const refreshed = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === "/api/v1/users/",
+        { timeout: 1000 },
+      )
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+      })
+      await refreshed
+    }).toPass()
+
+    // The open dialog hides the table from roles, so the row is found by tag
+    await expect(
+      page.locator("tr").filter({ hasText: other.email }),
+    ).toContainText("Inativo")
+    await expect(fullName).toHaveValue("Typed but not saved")
   })
 
   test("Delete a user successfully", async ({ page }) => {
