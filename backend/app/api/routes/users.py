@@ -158,6 +158,7 @@ def read_user_by_id(
 def update_user(
     *,
     session: SessionDep,
+    current_user: CurrentUser,
     user_id: uuid.UUID,
     user_in: UserUpdate,
 ) -> Any:
@@ -170,6 +171,16 @@ def update_user(
         raise HTTPException(
             status_code=404,
             detail="The user with this id does not exist in the system",
+        )
+    # Or the only administrator could leave nobody able to administer. A flag
+    # that was sent must be true, so an explicit null is refused as well.
+    if db_user == current_user and any(
+        field in user_in.model_fields_set and getattr(user_in, field) is not True
+        for field in ("is_active", "is_superuser")
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Administrators cannot switch off or demote their own account",
         )
     if user_in.email:
         existing_user = crud.get_user_by_email(session=session, email=user_in.email)

@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto"
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Page, type Route, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword, secretKey } from "./config.ts"
 import {
   createUser,
@@ -107,6 +107,7 @@ test("Logged-out user cannot access protected routes", async ({ page }) => {
 
 test("Redirects to /login when token is wrong", async ({ page }) => {
   await page.goto("/settings")
+  await expect(page.getByTestId("email-input")).toBeVisible()
   await page.evaluate(() => {
     localStorage.setItem("access_token", "invalid_token")
   })
@@ -147,6 +148,7 @@ test("Redirects to /login when token has expired", async ({ page }) => {
     await page.goto("/settings")
   }
   await page.goto("/login")
+  await expect(page.getByTestId("email-input")).toBeVisible()
 
   // Control: a token signed here is accepted while it has not expired
   await openSettingsWith(signToken({ sub, exp: now + 60 }))
@@ -162,6 +164,7 @@ test("An expired login on the Admin page goes to /login", async ({ page }) => {
   const sub = await superuserId()
   const expired = signToken({ sub, exp: Math.floor(Date.now() / 1000) - 60 })
   await page.goto("/login")
+  await expect(page.getByTestId("email-input")).toBeVisible()
   await page.evaluate((value) => {
     localStorage.setItem("access_token", value)
   }, expired)
@@ -198,6 +201,84 @@ test("A switched-off user is sent to /login", async ({ page }) => {
   await fillForm(page, email, password)
   await page.getByRole("button", { name: "Log In" }).click()
   await expect(page.getByText("Inactive user")).toBeVisible()
+})
+
+test("A refused login in one tab keeps the login of another tab", async ({
+  page,
+  context,
+}) => {
+  const email = randomEmail()
+  const password = randomPassword()
+  const { id } = await createUser({ email, password })
+  await switchOffUser(id)
+
+  const otherTab = await context.newPage()
+  await page.goto("/login")
+  await otherTab.goto("/login")
+
+  await fillForm(page, firstSuperuser, firstSuperuserPassword)
+  await page.getByRole("button", { name: "Log In" }).click()
+  await page.waitForURL("/")
+
+  await fillForm(otherTab, email, password)
+  await otherTab.getByRole("button", { name: "Log In" }).click()
+  await expect(otherTab.getByText("Inactive user")).toBeVisible()
+
+  await page.reload()
+  await expect(
+    page.getByText("Welcome back, nice to see you again!"),
+  ).toBeVisible()
+})
+
+test("A late refusal of an old login keeps the newer one", async ({ page }) => {
+  const sub = await superuserId()
+  const expired = signToken({ sub, exp: Math.floor(Date.now() / 1000) - 60 })
+  const newer = await superuserToken()
+  const storeToken = (token: string) =>
+    page.evaluate((value) => {
+      localStorage.setItem("access_token", value)
+    }, token)
+  await page.goto("/login")
+  // Once the form is up, the login page makes no request with the token below
+  await expect(page.getByTestId("email-input")).toBeVisible()
+  await storeToken(expired)
+
+  // Hold the request that carries the old token
+  let hold: (route: Route) => void
+  const held = new Promise<Route>((resolve) => {
+    hold = resolve
+  })
+  await page.route("**/api/v1/users/me", (route) => hold(route), { times: 1 })
+  await page.goto("/settings")
+  const oldRequest = await held
+
+  // Another tab logs in before the old request is answered
+  await storeToken(newer)
+  await oldRequest.continue()
+
+  await expect(
+    page.getByRole("heading", { name: "User Settings" }),
+  ).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe(
+    newer,
+  )
+})
+
+test("A form sent after another tab removed the login goes to /login", async ({
+  page,
+}) => {
+  await logInAsNewUser(page)
+  await page.goto("/settings")
+  await page.getByRole("button", { name: "Edit" }).click()
+  await page.getByLabel("Full name").fill("Another Name")
+
+  // What another tab does when its own request is refused
+  await page.evaluate(() => {
+    localStorage.removeItem("access_token")
+  })
+  await page.getByRole("button", { name: "Save" }).click()
+
+  await expectLoggedOut(page)
 })
 
 test("A deleted user is sent to /login", async ({ page }) => {
