@@ -223,7 +223,7 @@ def test_the_two_invoices_of_the_story(
 
 
 def test_the_arrival_statuses_fit_the_routes() -> None:
-    arrival = dataset.load("reference/arrival.json")
+    arrival = dataset.invoice_arrival()
     documents = [entry["document"] for entry in arrival]
 
     assert documents == [f"invoices/{name}" for name in dataset.specs()]

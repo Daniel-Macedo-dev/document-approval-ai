@@ -26,7 +26,7 @@ CENT = Decimal("0.01")
 IN_SUMS = {"approved", "posting", "posted", "waiting_approval", "waiting_review"}
 BY_NUMBER = IN_SUMS | {"received", "reading", "checking", "rejected"}
 
-DATES = {"issue_date", "due_date"}
+DATES = {"issue_date", "due_date", "delivered_on", "valid_from", "valid_until"}
 CNPJS = {"supplier_cnpj", "recipient_cnpj"}
 NUMBERS = {
     "quantity",
@@ -122,9 +122,15 @@ def order(name: str) -> dict[str, Any] | None:
     return next((r for r in rows if number and norm(r["number"]) == norm(number)), None)
 
 
+def invoice_arrival() -> list[dict[str, str]]:
+    """The entries of arrival.json that are invoices, in the order received."""
+    entries = load("reference/arrival.json")
+    return [e for e in entries if e["document"].startswith("invoices/")]
+
+
 def earlier(name: str, statuses: set[str] | None) -> Iterator[str]:
-    """The documents received before this one, in one of the statuses."""
-    for entry in load("reference/arrival.json"):
+    """The invoices received before this one, in one of the statuses."""
+    for entry in invoice_arrival():
         other = Path(entry["document"]).name
         if other == name:
             return
@@ -174,22 +180,31 @@ def in_force(name: str, item: str) -> list[tuple[Decimal, int]]:
     issued = values(name)["issue_date"]
     rows = terms_of(name, item)
     result = []
-    for original in (row for row in rows if row["amendment_number"] == 0):
-        history = [original] + sorted(
+    for number in sorted({row["contract_number"] for row in rows}):
+        own = [row for row in rows if row["contract_number"] == number]
+        # The original need not price the item: an amendment may be the only one to
+        original = next(
+            row
+            for row in reference("contract_terms")
+            if row["supplier_cnpj"] == own[0]["supplier_cnpj"]
+            and row["contract_number"] == number
+            and row["amendment_number"] == 0
+        )
+        amendments = sorted(
             (
                 row
-                for row in rows
-                if row["contract_number"] == original["contract_number"]
-                and row["amendment_number"] > 0
-                and row["valid_from"] <= issued
+                for row in own
+                if row["amendment_number"] > 0 and row["valid_from"] <= issued
             ),
             key=lambda row: (row["valid_from"], row["amendment_number"]),
         )
+        history = [original, *amendments]
+        priced = [row for row in own if row["amendment_number"] == 0] + amendments
         until = [row["valid_until"] for row in history if row["valid_until"]][-1]
         stated = [row["payment_term_days"] for row in history]
         term = [days for days in stated if days is not None][-1]
-        if original["valid_from"] <= issued <= until:
-            result.append((Decimal(history[-1]["max_price"]), term))
+        if priced and original["valid_from"] <= issued <= until:
+            result.append((Decimal(priced[-1]["max_price"]), term))
     return result
 
 
