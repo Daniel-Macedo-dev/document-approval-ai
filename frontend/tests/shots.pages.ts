@@ -55,6 +55,13 @@ const userAdd = async (page: Page) => {
   await see(page, "Definir senha *")
 }
 
+const userDelete = async (page: Page) => {
+  await users(page)
+  await press(page, "Ações para ana@example.com")
+  await page.getByRole("menuitem", { name: "Excluir usuário" }).click()
+  await see(page, "Excluir")
+}
+
 const password = async (page: Page) => {
   await profile(page)
   await page.getByRole("tab", { name: "Senha" }).click()
@@ -77,6 +84,7 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["users", "list", "admin", users],
   ["users", "focus", "admin", usersFocus],
   ["users", "add", "admin", userAdd],
+  ["users", "delete", "admin", userDelete],
   ["settings", "profile", "admin", profile],
   ["settings", "password", "admin", password],
   ["parts", "all", "admin", parts],
