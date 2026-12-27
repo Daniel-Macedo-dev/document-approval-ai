@@ -1,0 +1,104 @@
+{
+  "type": "invoice",
+  "fields": {
+    "number": {
+      "value": "5588",
+      "page": 1,
+      "original_text": "5588"
+    },
+    "supplier_name": {
+      "value": "Parafusos Inventados Serra Azul Ltda.",
+      "page": 1,
+      "original_text": "Parafusos Inventados Serra Azul Ltda."
+    },
+    "supplier_cnpj": {
+      "value": "22333444000100",
+      "page": 1,
+      "original_text": "22.333.444/0001-00"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11"
+    },
+    "issue_date": {
+      "value": "2026-10-23",
+      "page": 1,
+      "original_text": "23/10/2026"
+    },
+    "total": {
+      "value": "1117.50",
+      "page": 1,
+      "original_text": "1.117,50"
+    },
+    "due_date": {
+      "value": "2026-11-20",
+      "page": 1,
+      "original_text": "20/11/2026"
+    },
+    "lines.1.item": {
+      "value": "PF-12",
+      "page": 1,
+      "original_text": "PF-12"
+    },
+    "lines.1.description": {
+      "value": "Parafuso Allen M8x25",
+      "page": 1,
+      "original_text": "Parafuso Allen M8x25"
+    },
+    "lines.1.quantity": {
+      "value": "1500",
+      "page": 1,
+      "original_text": "1.500"
+    },
+    "lines.1.unit_price": {
+      "value": "0.62",
+      "page": 1,
+      "original_text": "0,62"
+    },
+    "lines.1.line_total": {
+      "value": "930.00",
+      "page": 1,
+      "original_text": "930,00"
+    },
+    "lines.2.item": {
+      "value": "AR-10",
+      "page": 1,
+      "original_text": "AR-10"
+    },
+    "lines.2.description": {
+      "value": "Arruela lisa M10",
+      "page": 1,
+      "original_text": "Arruela lisa M10"
+    },
+    "lines.2.quantity": {
+      "value": "1500",
+      "page": 1,
+      "original_text": "1.500"
+    },
+    "lines.2.unit_price": {
+      "value": "0.125",
+      "page": 1,
+      "original_text": "0,125"
+    },
+    "lines.2.line_total": {
+      "value": "187.50",
+      "page": 1,
+      "original_text": "187,50"
+    }
+  },
+  "planted_faults": [
+    "data_missing"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "cannot_check",
+    "K3": "pass",
+    "K4": "cannot_check",
+    "K5": "pass",
+    "K6": "cannot_check",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}
