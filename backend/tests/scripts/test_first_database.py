@@ -11,6 +11,7 @@ from sqlmodel import Session, create_engine, select, text
 
 from app.core.config import settings
 from app.models import User
+from app.statuses import Role
 
 BACKEND_DIR = Path(__file__).parents[2]
 
@@ -71,6 +72,8 @@ def test_empty_database_gets_exactly_one_administrator(scratch: Engine) -> None:
     run(scratch, "app/initial_data.py")
 
     assert accounts(scratch) == [(settings.FIRST_SUPERUSER, True)]
+    with Session(scratch) as session:
+        assert session.exec(select(User.role)).one() == Role.administrator
 
     change_only_user(scratch, email="renamed@example.com", is_superuser=True)
     run(scratch, "app/initial_data.py")
