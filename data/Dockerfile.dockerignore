@@ -1,0 +1,10 @@
+# Only what data/Dockerfile copies
+*
+!pyproject.toml
+!uv.lock
+!backend/pyproject.toml
+!backend/app
+!backend/tests
+!data
+data/build
+**/__pycache__

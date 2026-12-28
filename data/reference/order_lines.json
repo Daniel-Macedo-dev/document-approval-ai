@@ -1,0 +1,863 @@
+[
+  {
+    "order_number": "PO-4471",
+    "item": "P-204",
+    "description": "Flange usinada P-204",
+    "quantity": "50",
+    "unit_price": "118.00"
+  },
+  {
+    "order_number": "PO-4502",
+    "item": "RL-6204",
+    "description": "Rolamento rígido 6204",
+    "quantity": "100",
+    "unit_price": "18.90"
+  },
+  {
+    "order_number": "PO-4502",
+    "item": "RL-6305",
+    "description": "Rolamento rígido 6305",
+    "quantity": "40",
+    "unit_price": "34.50"
+  },
+  {
+    "order_number": "PO-4503",
+    "item": "PF-10",
+    "description": "Parafuso sextavado M10x40",
+    "quantity": "2000",
+    "unit_price": "0.85"
+  },
+  {
+    "order_number": "PO-4503",
+    "item": "PR-10",
+    "description": "Porca sextavada M10",
+    "quantity": "2000",
+    "unit_price": "0.20"
+  },
+  {
+    "order_number": "PO-4504",
+    "item": "DG-05",
+    "description": "Desengraxante industrial 5 L",
+    "quantity": "40",
+    "unit_price": "74.50"
+  },
+  {
+    "order_number": "PO-4504",
+    "item": "SL-18",
+    "description": "Solvente de limpeza 18 L",
+    "quantity": "10",
+    "unit_price": "212.00"
+  },
+  {
+    "order_number": "PO-4505",
+    "item": "CX-30",
+    "description": "Caixa de papelão 30x20x15",
+    "quantity": "3000",
+    "unit_price": "3.65"
+  },
+  {
+    "order_number": "PO-4505",
+    "item": "CX-50",
+    "description": "Caixa de papelão 50x40x30",
+    "quantity": "1000",
+    "unit_price": "5.10"
+  },
+  {
+    "order_number": "PO-4507",
+    "item": "FR-08",
+    "description": "Fresa de topo 8 mm",
+    "quantity": "15",
+    "unit_price": "62.00"
+  },
+  {
+    "order_number": "PO-4507",
+    "item": "BR-05",
+    "description": "Broca de aço rápido 5 mm",
+    "quantity": "45",
+    "unit_price": "54.00"
+  },
+  {
+    "order_number": "PO-4508",
+    "item": "OR-30",
+    "description": "Anel de vedação 30 mm",
+    "quantity": "500",
+    "unit_price": "1.35"
+  },
+  {
+    "order_number": "PO-4508",
+    "item": "JT-12",
+    "description": "Junta de borracha 12 mm",
+    "quantity": "200",
+    "unit_price": "4.80"
+  },
+  {
+    "order_number": "PO-4509",
+    "item": "DG-05",
+    "description": "Desengraxante industrial 5 L",
+    "quantity": "20",
+    "unit_price": "74.50"
+  },
+  {
+    "order_number": "PO-4509",
+    "item": "AD-03",
+    "description": "Aditivo anticorrosivo 1 L",
+    "quantity": "3",
+    "unit_price": "33.335"
+  },
+  {
+    "order_number": "PO-4510",
+    "item": "OL-68",
+    "description": "Óleo hidráulico 68, 20 L",
+    "quantity": "10",
+    "unit_price": "389.00"
+  },
+  {
+    "order_number": "PO-4510",
+    "item": "GR-02",
+    "description": "Graxa de lítio EP2, 20 kg",
+    "quantity": "4",
+    "unit_price": "512.50"
+  },
+  {
+    "order_number": "PO-4511",
+    "item": "PF-12",
+    "description": "Parafuso Allen M8x25",
+    "quantity": "1500",
+    "unit_price": "0.62"
+  },
+  {
+    "order_number": "PO-4511",
+    "item": "AR-10",
+    "description": "Arruela lisa M10",
+    "quantity": "1500",
+    "unit_price": "0.125"
+  },
+  {
+    "order_number": "PO-4513",
+    "item": "OL-68",
+    "description": "Óleo hidráulico 68, 20 L",
+    "quantity": "5",
+    "unit_price": "389.00"
+  },
+  {
+    "order_number": "PO-4513",
+    "item": "GR-02",
+    "description": "Graxa de lítio EP2, 20 kg",
+    "quantity": "2",
+    "unit_price": "512.50"
+  },
+  {
+    "order_number": "PO-4514",
+    "item": "TN-01",
+    "description": "Tinta epóxi cinza 18 L",
+    "quantity": "10",
+    "unit_price": "400.00"
+  },
+  {
+    "order_number": "PO-4516",
+    "item": "CB-25",
+    "description": "Cabo flexível 2,5 mm², rolo",
+    "quantity": "5",
+    "unit_price": "189.90"
+  },
+  {
+    "order_number": "PO-4516",
+    "item": "DJ-20",
+    "description": "Disjuntor monopolar 20 A",
+    "quantity": "10",
+    "unit_price": "14.75"
+  },
+  {
+    "order_number": "PO-4517",
+    "item": "LP-10",
+    "description": "Lâmpada LED 10 W",
+    "quantity": "10",
+    "unit_price": "8.40"
+  },
+  {
+    "order_number": "PO-4518",
+    "item": "US-01",
+    "description": "Bucha usinada 20 mm",
+    "quantity": "60",
+    "unit_price": "22.40"
+  },
+  {
+    "order_number": "PO-4519",
+    "item": "SL-18",
+    "description": "Solvente de limpeza 18 L",
+    "quantity": "6",
+    "unit_price": "212.00"
+  },
+  {
+    "order_number": "PO-4520",
+    "item": "FR-08",
+    "description": "Fresa de topo 8 mm",
+    "quantity": "10",
+    "unit_price": "62.00"
+  },
+  {
+    "order_number": "PO-4521",
+    "item": "PF-10",
+    "description": "Parafuso sextavado M10x40",
+    "quantity": "3000",
+    "unit_price": "0.85"
+  },
+  {
+    "order_number": "PO-4522",
+    "item": "RL-6204",
+    "description": "Rolamento rígido 6204",
+    "quantity": "20",
+    "unit_price": "18.90"
+  },
+  {
+    "order_number": "PO-4523",
+    "item": "CX-50",
+    "description": "Caixa de papelão 50x40x30",
+    "quantity": "400",
+    "unit_price": "5.10"
+  },
+  {
+    "order_number": "PO-4523",
+    "item": "CX-30",
+    "description": "Caixa de papelão 30x20x15",
+    "quantity": "600",
+    "unit_price": "3.65"
+  },
+  {
+    "order_number": "PO-4524",
+    "item": "LV-40",
+    "description": "Luva de borracha cano longo",
+    "quantity": "40",
+    "unit_price": "11.90"
+  },
+  {
+    "order_number": "PO-4525",
+    "item": "TN-01",
+    "description": "Tinta epóxi cinza 18 L",
+    "quantity": "10",
+    "unit_price": "400.00"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-001",
+    "description": "Perfil de vedação série V, tam. 1",
+    "quantity": "20",
+    "unit_price": "2.15"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-002",
+    "description": "Perfil de vedação série V, tam. 2",
+    "quantity": "30",
+    "unit_price": "2.20"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-003",
+    "description": "Perfil de vedação série V, tam. 3",
+    "quantity": "40",
+    "unit_price": "2.25"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-004",
+    "description": "Perfil de vedação série V, tam. 4",
+    "quantity": "10",
+    "unit_price": "2.30"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-005",
+    "description": "Perfil de vedação série V, tam. 5",
+    "quantity": "20",
+    "unit_price": "2.35"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-006",
+    "description": "Perfil de vedação série V, tam. 6",
+    "quantity": "30",
+    "unit_price": "2.40"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-007",
+    "description": "Perfil de vedação série V, tam. 7",
+    "quantity": "40",
+    "unit_price": "2.45"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-008",
+    "description": "Perfil de vedação série V, tam. 8",
+    "quantity": "10",
+    "unit_price": "2.50"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-009",
+    "description": "Perfil de vedação série V, tam. 9",
+    "quantity": "20",
+    "unit_price": "2.55"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-010",
+    "description": "Perfil de vedação série V, tam. 10",
+    "quantity": "30",
+    "unit_price": "2.60"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-011",
+    "description": "Perfil de vedação série V, tam. 11",
+    "quantity": "40",
+    "unit_price": "2.65"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-012",
+    "description": "Perfil de vedação série V, tam. 12",
+    "quantity": "10",
+    "unit_price": "2.70"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-013",
+    "description": "Perfil de vedação série V, tam. 13",
+    "quantity": "20",
+    "unit_price": "2.75"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-014",
+    "description": "Perfil de vedação série V, tam. 14",
+    "quantity": "30",
+    "unit_price": "2.80"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-015",
+    "description": "Perfil de vedação série V, tam. 15",
+    "quantity": "40",
+    "unit_price": "2.85"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-016",
+    "description": "Perfil de vedação série V, tam. 16",
+    "quantity": "10",
+    "unit_price": "2.90"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-017",
+    "description": "Perfil de vedação série V, tam. 17",
+    "quantity": "20",
+    "unit_price": "2.95"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-018",
+    "description": "Perfil de vedação série V, tam. 18",
+    "quantity": "30",
+    "unit_price": "3.00"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-019",
+    "description": "Perfil de vedação série V, tam. 19",
+    "quantity": "40",
+    "unit_price": "3.05"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-020",
+    "description": "Perfil de vedação série V, tam. 20",
+    "quantity": "10",
+    "unit_price": "3.10"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-021",
+    "description": "Perfil de vedação série V, tam. 21",
+    "quantity": "20",
+    "unit_price": "3.15"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-022",
+    "description": "Perfil de vedação série V, tam. 22",
+    "quantity": "30",
+    "unit_price": "3.20"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-023",
+    "description": "Perfil de vedação série V, tam. 23",
+    "quantity": "40",
+    "unit_price": "3.25"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-024",
+    "description": "Perfil de vedação série V, tam. 24",
+    "quantity": "10",
+    "unit_price": "3.30"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-025",
+    "description": "Perfil de vedação série V, tam. 25",
+    "quantity": "20",
+    "unit_price": "3.35"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-026",
+    "description": "Perfil de vedação série V, tam. 26",
+    "quantity": "30",
+    "unit_price": "3.40"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-027",
+    "description": "Perfil de vedação série V, tam. 27",
+    "quantity": "40",
+    "unit_price": "3.45"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-028",
+    "description": "Perfil de vedação série V, tam. 28",
+    "quantity": "10",
+    "unit_price": "3.50"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-029",
+    "description": "Perfil de vedação série V, tam. 29",
+    "quantity": "20",
+    "unit_price": "3.55"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-030",
+    "description": "Perfil de vedação série V, tam. 30",
+    "quantity": "30",
+    "unit_price": "3.60"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-031",
+    "description": "Perfil de vedação série V, tam. 31",
+    "quantity": "40",
+    "unit_price": "3.65"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-032",
+    "description": "Perfil de vedação série V, tam. 32",
+    "quantity": "10",
+    "unit_price": "3.70"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-033",
+    "description": "Perfil de vedação série V, tam. 33",
+    "quantity": "20",
+    "unit_price": "3.75"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-034",
+    "description": "Perfil de vedação série V, tam. 34",
+    "quantity": "30",
+    "unit_price": "3.80"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-035",
+    "description": "Perfil de vedação série V, tam. 35",
+    "quantity": "40",
+    "unit_price": "3.85"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-036",
+    "description": "Perfil de vedação série V, tam. 36",
+    "quantity": "10",
+    "unit_price": "3.90"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-037",
+    "description": "Perfil de vedação série V, tam. 37",
+    "quantity": "20",
+    "unit_price": "3.95"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-038",
+    "description": "Perfil de vedação série V, tam. 38",
+    "quantity": "30",
+    "unit_price": "4.00"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-039",
+    "description": "Perfil de vedação série V, tam. 39",
+    "quantity": "40",
+    "unit_price": "4.05"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-040",
+    "description": "Perfil de vedação série V, tam. 40",
+    "quantity": "10",
+    "unit_price": "4.10"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-041",
+    "description": "Perfil de vedação série V, tam. 41",
+    "quantity": "20",
+    "unit_price": "4.15"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-042",
+    "description": "Perfil de vedação série V, tam. 42",
+    "quantity": "30",
+    "unit_price": "4.20"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-043",
+    "description": "Perfil de vedação série V, tam. 43",
+    "quantity": "40",
+    "unit_price": "4.25"
+  },
+  {
+    "order_number": "PO-4526",
+    "item": "VD-044",
+    "description": "Perfil de vedação série V, tam. 44",
+    "quantity": "10",
+    "unit_price": "4.30"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-001",
+    "description": "Fixador especial série F, tam. 1",
+    "quantity": "20",
+    "unit_price": "0.43"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-002",
+    "description": "Fixador especial série F, tam. 2",
+    "quantity": "30",
+    "unit_price": "0.46"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-003",
+    "description": "Fixador especial série F, tam. 3",
+    "quantity": "40",
+    "unit_price": "0.49"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-004",
+    "description": "Fixador especial série F, tam. 4",
+    "quantity": "10",
+    "unit_price": "0.52"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-005",
+    "description": "Fixador especial série F, tam. 5",
+    "quantity": "20",
+    "unit_price": "0.55"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-006",
+    "description": "Fixador especial série F, tam. 6",
+    "quantity": "30",
+    "unit_price": "0.58"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-007",
+    "description": "Fixador especial série F, tam. 7",
+    "quantity": "40",
+    "unit_price": "0.61"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-008",
+    "description": "Fixador especial série F, tam. 8",
+    "quantity": "10",
+    "unit_price": "0.64"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-009",
+    "description": "Fixador especial série F, tam. 9",
+    "quantity": "20",
+    "unit_price": "0.67"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-010",
+    "description": "Fixador especial série F, tam. 10",
+    "quantity": "30",
+    "unit_price": "0.70"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-011",
+    "description": "Fixador especial série F, tam. 11",
+    "quantity": "40",
+    "unit_price": "0.73"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-012",
+    "description": "Fixador especial série F, tam. 12",
+    "quantity": "10",
+    "unit_price": "0.76"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-013",
+    "description": "Fixador especial série F, tam. 13",
+    "quantity": "20",
+    "unit_price": "0.79"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-014",
+    "description": "Fixador especial série F, tam. 14",
+    "quantity": "30",
+    "unit_price": "0.82"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-015",
+    "description": "Fixador especial série F, tam. 15",
+    "quantity": "40",
+    "unit_price": "0.85"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-016",
+    "description": "Fixador especial série F, tam. 16",
+    "quantity": "10",
+    "unit_price": "0.88"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-017",
+    "description": "Fixador especial série F, tam. 17",
+    "quantity": "20",
+    "unit_price": "0.91"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-018",
+    "description": "Fixador especial série F, tam. 18",
+    "quantity": "30",
+    "unit_price": "0.94"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-019",
+    "description": "Fixador especial série F, tam. 19",
+    "quantity": "40",
+    "unit_price": "0.97"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-020",
+    "description": "Fixador especial série F, tam. 20",
+    "quantity": "10",
+    "unit_price": "1.00"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-021",
+    "description": "Fixador especial série F, tam. 21",
+    "quantity": "20",
+    "unit_price": "1.03"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-022",
+    "description": "Fixador especial série F, tam. 22",
+    "quantity": "30",
+    "unit_price": "1.06"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-023",
+    "description": "Fixador especial série F, tam. 23",
+    "quantity": "40",
+    "unit_price": "1.09"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-024",
+    "description": "Fixador especial série F, tam. 24",
+    "quantity": "10",
+    "unit_price": "1.12"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-025",
+    "description": "Fixador especial série F, tam. 25",
+    "quantity": "20",
+    "unit_price": "1.15"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-026",
+    "description": "Fixador especial série F, tam. 26",
+    "quantity": "30",
+    "unit_price": "1.18"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-027",
+    "description": "Fixador especial série F, tam. 27",
+    "quantity": "40",
+    "unit_price": "1.21"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-028",
+    "description": "Fixador especial série F, tam. 28",
+    "quantity": "10",
+    "unit_price": "1.24"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-029",
+    "description": "Fixador especial série F, tam. 29",
+    "quantity": "20",
+    "unit_price": "1.27"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-030",
+    "description": "Fixador especial série F, tam. 30",
+    "quantity": "30",
+    "unit_price": "1.30"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-031",
+    "description": "Fixador especial série F, tam. 31",
+    "quantity": "40",
+    "unit_price": "1.33"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-032",
+    "description": "Fixador especial série F, tam. 32",
+    "quantity": "10",
+    "unit_price": "1.36"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-033",
+    "description": "Fixador especial série F, tam. 33",
+    "quantity": "20",
+    "unit_price": "1.39"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-034",
+    "description": "Fixador especial série F, tam. 34",
+    "quantity": "30",
+    "unit_price": "1.42"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-035",
+    "description": "Fixador especial série F, tam. 35",
+    "quantity": "40",
+    "unit_price": "1.45"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-036",
+    "description": "Fixador especial série F, tam. 36",
+    "quantity": "10",
+    "unit_price": "1.48"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-037",
+    "description": "Fixador especial série F, tam. 37",
+    "quantity": "20",
+    "unit_price": "1.51"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-038",
+    "description": "Fixador especial série F, tam. 38",
+    "quantity": "30",
+    "unit_price": "1.54"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-039",
+    "description": "Fixador especial série F, tam. 39",
+    "quantity": "40",
+    "unit_price": "1.57"
+  },
+  {
+    "order_number": "PO-4527",
+    "item": "FX-040",
+    "description": "Fixador especial série F, tam. 40",
+    "quantity": "10",
+    "unit_price": "1.60"
+  },
+  {
+    "order_number": "PO-4528",
+    "item": "LP-10",
+    "description": "Lâmpada LED 10 W",
+    "quantity": "100",
+    "unit_price": "8.40"
+  },
+  {
+    "order_number": "PO-4528",
+    "item": "DJ-20",
+    "description": "Disjuntor monopolar 20 A",
+    "quantity": "20",
+    "unit_price": "14.75"
+  },
+  {
+    "order_number": "PO-4529",
+    "item": "DG-05",
+    "description": "Desengraxante industrial 5 L",
+    "quantity": "10",
+    "unit_price": "74.50"
+  },
+  {
+    "order_number": "PO-4530",
+    "item": "FR-08",
+    "description": "Fresa de topo 8 mm",
+    "quantity": "4",
+    "unit_price": "62.00"
+  },
+  {
+    "order_number": "PO-4530",
+    "item": "AL-12",
+    "description": "Alicate de bico 6 pol.",
+    "quantity": "12",
+    "unit_price": "12.00"
+  }
+]

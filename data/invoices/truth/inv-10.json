@@ -1,0 +1,129 @@
+{
+  "type": "invoice",
+  "fields": {
+    "number": {
+      "value": "000.002.045",
+      "page": 1,
+      "original_text": "000.002.045"
+    },
+    "supplier_name": {
+      "value": "Lubrificantes Inventados Porto Seco S.A.",
+      "page": 1,
+      "original_text": "Lubrificantes Inventados Porto Seco S.A."
+    },
+    "supplier_cnpj": {
+      "value": "12121212000100",
+      "page": 1,
+      "original_text": "12.121.212/0001-00"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11"
+    },
+    "issue_date": {
+      "value": "2026-10-22",
+      "page": 1,
+      "original_text": "22/10/2026"
+    },
+    "total": {
+      "value": "6120.00",
+      "page": 1,
+      "original_text": "6.120,00"
+    },
+    "due_date": {
+      "value": "2026-12-21",
+      "page": 1,
+      "original_text": "21/12/2026"
+    },
+    "order_number": {
+      "value": "PO-4510",
+      "page": 1,
+      "original_text": "PO-4510"
+    },
+    "freight": {
+      "value": "180.00",
+      "page": 1,
+      "original_text": "180,00"
+    },
+    "other_charges": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "taxes": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "discount": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "lines.1.item": {
+      "value": "OL-68",
+      "page": 1,
+      "original_text": "OL-68"
+    },
+    "lines.1.description": {
+      "value": "Óleo hidráulico 68, 20 L",
+      "page": 1,
+      "original_text": "Óleo hidráulico 68, 20 L"
+    },
+    "lines.1.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.1.unit_price": {
+      "value": "389.00",
+      "page": 1,
+      "original_text": "389,0000"
+    },
+    "lines.1.line_total": {
+      "value": "3890.00",
+      "page": 1,
+      "original_text": "3.890,00"
+    },
+    "lines.2.item": {
+      "value": "GR-02",
+      "page": 1,
+      "original_text": "GR-02"
+    },
+    "lines.2.description": {
+      "value": "Graxa de lítio EP2, 20 kg",
+      "page": 1,
+      "original_text": "Graxa de lítio EP2, 20 kg"
+    },
+    "lines.2.quantity": {
+      "value": "4",
+      "page": 1,
+      "original_text": "4,0000"
+    },
+    "lines.2.unit_price": {
+      "value": "512.50",
+      "page": 1,
+      "original_text": "512,5000"
+    },
+    "lines.2.line_total": {
+      "value": "2050.00",
+      "page": 1,
+      "original_text": "2.050,00"
+    }
+  },
+  "planted_faults": [
+    "total_above_tolerance"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K3": "pass",
+    "K4": "pass",
+    "K5": "pass",
+    "K6": "fail",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

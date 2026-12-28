@@ -1,0 +1,57 @@
+[
+  {
+    "cnpj": "00000014000100",
+    "name": "Metalúrgica Fictícia do Vale Ltda.",
+    "status": "active"
+  },
+  {
+    "cnpj": "22333444000100",
+    "name": "Parafusos Inventados Serra Azul Ltda.",
+    "status": "active"
+  },
+  {
+    "cnpj": "33444555000100",
+    "name": "Química Exemplo Boa Vista S.A.",
+    "status": "active"
+  },
+  {
+    "cnpj": "44555666000100",
+    "name": "Embalagens Modelo Horizonte Ltda.",
+    "status": "active"
+  },
+  {
+    "cnpj": "55666777000100",
+    "name": "Elétrica Fictícia Rio Claro ME",
+    "status": "active"
+  },
+  {
+    "cnpj": "66777888000100",
+    "name": "Ferramentas Inventadas Pedra Alta Ltda.",
+    "status": "active"
+  },
+  {
+    "cnpj": "77888999000100",
+    "name": "Rolamentos Fictícios Monte Verde Ltda.",
+    "status": "active"
+  },
+  {
+    "cnpj": "88999111000100",
+    "name": "Tintas Exemplo Campo Novo Ltda.",
+    "status": "active"
+  },
+  {
+    "cnpj": "99111222000100",
+    "name": "Borrachas Modelo Três Lagos Ltda.",
+    "status": "active"
+  },
+  {
+    "cnpj": "12121212000100",
+    "name": "Lubrificantes Inventados Porto Seco S.A.",
+    "status": "active"
+  },
+  {
+    "cnpj": "13131313000100",
+    "name": "Usinagem Fictícia Lagoa Funda Ltda.",
+    "status": "inactive"
+  }
+]
