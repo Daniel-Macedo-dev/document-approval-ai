@@ -1,90 +1,54 @@
+x-app-build: &app-build
+  context: .
+  dockerfile: backend/Dockerfile
+
+x-app-environment: &app-environment
+  PROJECT_NAME: ${PROJECT_NAME:?PROJECT_NAME is not set, see .env.example}
+  SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is not set, see .env.example}
+  FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER is not set, see .env.example}
+  FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is not set, see .env.example}
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
+  FRONTEND_HOST: ${FRONTEND_HOST:-http://localhost:5173}
+
 services:
 
-  proxy:
-    image: traefik:v3.7
-    volumes:
-      # Add Docker as a mounted volume, so that Traefik can read the labels of other services
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    command:
-      # Enable Docker in Traefik, so that it reads labels from Docker services
-      - --providers.docker
-      # Do not expose all Docker services, only the ones explicitly exposed
-      - --providers.docker.exposedbydefault=false
-      # Create an entrypoint "http" listening on port 80
-      - --entrypoints.http.address=:80
-      # Enable the access log, with HTTP requests
-      - --accesslog
-      # Enable the Traefik log, for configurations and errors
-      - --log
-
   db:
-    image: postgres:18
+    image: pgvector/pgvector:1.0.0-pg18
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
-      interval: 10s
-      retries: 5
+      # Over TCP: the temporary server used during first start only listens on a socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d app"]
+      interval: 5s
+      retries: 10
       start_period: 30s
       timeout: 10s
     volumes:
       - app-db-data:/var/lib/postgresql
     environment:
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Variable not set}
-      - POSTGRES_DB=app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}
+      POSTGRES_DB: app
 
-  adminer:
-    image: adminer
+  prestart:
+    build: *app-build
+    command: ["bash", "scripts/prestart.sh"]
     depends_on:
-      - db
-    environment:
-      - ADMINER_DESIGN=pepa-linha-dark
-    labels:
-      # Enable Traefik for this service
-      - traefik.enable=true
-      # Route HTTP traffic for the Adminer subdomain
-      - traefik.http.routers.adminer-http.rule=Host(`adminer.${DOMAIN:-localhost}`)
-      - traefik.http.routers.adminer-http.entrypoints=http
-      # Define the port inside of the Docker service to use
-      - traefik.http.services.adminer.loadbalancer.server.port=8080
+      db:
+        condition: service_healthy
+    environment: *app-environment
 
   backend:
-    image: backend:latest
+    build: *app-build
     depends_on:
       db:
         condition: service_healthy
         restart: true
-    environment:
-      PROJECT_NAME: ${PROJECT_NAME:?Variable not set}
-      SECRET_KEY: ${SECRET_KEY:?Variable not set}
-      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?Variable not set}
-      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?Variable not set}
-      SMTP_HOST: ${SMTP_HOST}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL}
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Variable not set}@db:5432/app
-      SENTRY_DSN: ${SENTRY_DSN:-}
-      # Keep idle connections open longer than Traefik's 90-second timeout.
-      FASTAPI_TIMEOUT_KEEP_ALIVE: ${FASTAPI_TIMEOUT_KEEP_ALIVE:-100}
-
+      prestart:
+        condition: service_completed_successfully
+    environment: *app-environment
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/utils/health-check/"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 5
-
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
-    labels:
-      # Enable Traefik for this service
-      - traefik.enable=true
-
-      # Define the port inside of the Docker service to use
-      - traefik.http.services.backend.loadbalancer.server.port=8000
-
-      # Route HTTP traffic for this domain
-      - traefik.http.routers.backend-http.rule=Host(`${DOMAIN:-localhost}`)
-      - traefik.http.routers.backend-http.entrypoints=http
+      retries: 12
 
 volumes:
   app-db-data:

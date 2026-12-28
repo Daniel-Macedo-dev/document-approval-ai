@@ -1,88 +1,41 @@
-# Full Stack FastAPI Template
+# Document Approval AI
 
-[![Test Docker Compose](../../actions/workflows/test-docker-compose.yml/badge.svg)](../../actions/workflows/test-docker-compose.yml)
-[![Test Backend](../../actions/workflows/test-backend.yml/badge.svg)](../../actions/workflows/test-backend.yml)
+The plan is a platform where a purchasing analyst sends an invoice, a contract or a delivery sheet, sees what it says and whether it agrees with the ERP, the contract and the policies, and the right person decides with the evidence on screen.
 
-## Technology Stack and Features
+**The document features are not built yet.** The planned design is in [docs/WORKING_PAGE.md](docs/WORKING_PAGE.md).
 
-- ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
-  - 🧰 [SQLModel](https://sqlmodel.tiangolo.com) for the Python SQL database interactions (ORM).
-  - 🔍 [Pydantic](https://docs.pydantic.dev), used by FastAPI, for the data validation and settings management.
-  - 💾 [PostgreSQL](https://www.postgresql.org) as the SQL database.
-- 🚀 [React](https://react.dev) for the frontend.
-  - 🧩 Built into the backend application and served by FastAPI on the same domain as the API.
-  - 💃 Using TypeScript, hooks, [Vite](https://vitejs.dev), and other parts of a modern frontend stack.
-  - 🎨 [Tailwind CSS](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com) for the frontend components.
-  - 🤖 An automatically generated frontend client.
-  - 🧪 [Playwright](https://playwright.dev) for end-to-end testing.
-  - 🦇 Dark mode support.
-- ☁️ [FastAPI Cloud](https://fastapicloud.com) for deployment.
-- 🐋 [Docker Compose](https://www.docker.com) for local services and self-hosted deployment.
-  - 📞 [Traefik](https://traefik.io) as a reverse proxy with automatic HTTPS.
-- 🔒 Secure password hashing by default.
-- 🔑 JWT (JSON Web Token) authentication.
-- 📫 Email-based password recovery.
-- ✉️ [React Email](https://react.email) for email templates.
-- 📬 [Mailpit](https://mailpit.axllent.org) for local email testing during development.
-- ✅ Tests with [Pytest](https://pytest.org).
-- 🏭 CI (continuous integration) and CD (continuous deployment) based on GitHub Actions.
+## What works today
 
-### Dashboard Login
+- Login. A session lasts 8 hours.
+- User administration by an administrator: create, edit, switch off and delete users, and set their passwords.
+- Settings: profile, password and account deletion (not for administrators).
+- Light, dark or system appearance.
 
-![Dashboard login screenshot](img/login.png)
+## Start with Docker
 
-### Dashboard - Admin
+You need Docker with Compose. From the repository root:
 
-![Admin dashboard screenshot](img/dashboard.png)
+```bash
+cp .env.example .env
+docker compose up --build
+```
 
-### Dashboard - Items
+Then open <http://localhost:8000>. The port is `API_PORT` in `.env`.
 
-![Items dashboard screenshot](img/dashboard-items.png)
+The first administrator is created on the first start. The user is `FIRST_SUPERUSER` and the password is `FIRST_SUPERUSER_PASSWORD` in `.env`. Changing the password there later does not change an account that already exists.
 
-### Dashboard - Dark Mode
+The values in `.env.example` are public development values. Change them for any other use.
 
-![Dark mode dashboard screenshot](img/dashboard-dark.png)
+## Run the checks
 
-### React Email Templates
+Every check runs in Docker. On Windows you need only Docker and Git Bash.
 
-![Email templates screenshot](img/react-email.png)
+```bash
+bash scripts/check.sh all
+```
 
-### Mailpit - Local Email Testing
+To run one check, replace `all` with `lint`, `backend`, `web`, `e2e`, `client` or `secrets`.
 
-![Mailpit screenshot](img/mailpit.png)
+## Origin and licence
 
-### Interactive API Documentation
-
-![API docs](img/docs.png)
-
-## How to Use It
-
-Click the **Use this template** button at the top of this page to create a new repository.
-
-## Backend Development
-
-Backend docs: [backend/README.md](./backend/README.md).
-
-## Frontend Development
-
-Frontend docs: [frontend/README.md](./frontend/README.md).
-
-## Deployment
-
-FastAPI Cloud deployment: [deployment.md](./deployment.md).
-
-Self-hosted deployment with Docker Compose: [deployment-docker-compose.md](./deployment-docker-compose.md).
-
-## Development
-
-General development docs: [development.md](./development.md).
-
-This includes the local FastAPI and Vite workflow, Docker Compose services, `.env` configuration, and more.
-
-## Release Notes
-
-Check the file [release-notes.md](./release-notes.md).
-
-## License
-
-The Full Stack FastAPI Template is licensed under the terms of the MIT license.
+This project started from FastAPI's official [Full Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template), under the MIT licence. See [LICENSE](LICENSE).

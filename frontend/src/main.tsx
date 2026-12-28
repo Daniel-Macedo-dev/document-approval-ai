@@ -1,11 +1,6 @@
-import {
-  MutationCache,
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
-import { AxiosError } from "axios"
+import type { AxiosError } from "axios"
 import { StrictMode } from "react"
 import ReactDOM from "react-dom/client"
 import { client } from "./client/client.gen"
@@ -15,27 +10,39 @@ import "./index.css"
 import { routeTree } from "./routeTree.gen"
 
 client.setConfig({
-  baseURL: import.meta.env.VITE_API_URL ?? "",
   auth: () => localStorage.getItem("access_token") || "",
 })
 
-const handleApiError = (error: Error) => {
-  if (
-    error instanceof AxiosError &&
-    [401, 403].includes(error.response?.status ?? 0)
-  ) {
+// The answers that mean the login is no longer accepted
+const isRefusedLogin = ({
+  config,
+  response,
+}: AxiosError<{ detail?: unknown }>) => {
+  const token = localStorage.getItem("access_token")
+  // Another tab removed the login: nothing to end, but this page still needs one
+  if (token === null) return response?.status === 401
+  // Only a request that carried the stored login can refuse it. The login form
+  // sends none, and another tab may have logged in since the request left.
+  if (config?.headers.Authorization !== `Bearer ${token}`) return false
+
+  return (
+    response?.status === 401 ||
+    response?.status === 403 ||
+    // A switched-off user
+    (response?.status === 400 && response.data?.detail === "Inactive user")
+  )
+}
+
+// Every API call passes here, including the ones made by route guards
+client.instance.interceptors.response.use(undefined, (error: AxiosError) => {
+  if (isRefusedLogin(error as AxiosError<{ detail?: unknown }>)) {
     localStorage.removeItem("access_token")
     window.location.href = "/login"
   }
-}
-const queryClient = new QueryClient({
-  queryCache: new QueryCache({
-    onError: handleApiError,
-  }),
-  mutationCache: new MutationCache({
-    onError: handleApiError,
-  }),
+  return Promise.reject(error)
 })
+
+const queryClient = new QueryClient()
 
 const router = createRouter({ routeTree })
 declare module "@tanstack/react-router" {

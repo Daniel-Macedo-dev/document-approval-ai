@@ -1,28 +1,29 @@
-FROM oven/bun:1 AS frontend-build
+FROM oven/bun:1.5.0 AS frontend-source
 
 WORKDIR /app
 
 COPY package.json bun.lock /app/
 COPY frontend/package.json /app/frontend/
 
-WORKDIR /app/frontend
-
-RUN bun install
+RUN bun ci
 
 COPY ./frontend /app/frontend
 
-ARG VITE_API_URL=
+WORKDIR /app/frontend
+
+
+FROM frontend-source AS frontend-build
 
 RUN bun run build
 
 
-FROM python:3.14
+FROM python:3.14 AS python-deps
 
 ENV PYTHONUNBUFFERED=1
 
 # Install uv
 # Ref: https://docs.astral.sh/uv/guides/integration/docker/#installing-uv
-COPY --from=ghcr.io/astral-sh/uv:0.9.26 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 
 # Compile bytecode
 # Ref: https://docs.astral.sh/uv/guides/integration/docker/#compiling-bytecode
@@ -43,7 +44,27 @@ ENV PATH="/app/.venv/bin:$PATH"
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --frozen --no-install-workspace --package app
+    uv sync --frozen --no-dev --no-install-workspace --package app
+
+
+# Development tools and a copy of all sources, used by scripts/check.sh
+FROM python-deps AS check
+
+COPY . /app
+
+# A placeholder page: the app serves this directory, and the real web build
+# would stop the client check from running while the client is out of date
+RUN mkdir -p backend/app/frontend \
+    && echo '<div id="root"></div>' > backend/app/frontend/index.html
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --package app
+
+WORKDIR /app/backend/
+
+
+# Production image (last stage, built by default)
+FROM python-deps AS app
 
 COPY ./backend/scripts /app/backend/scripts
 
@@ -58,7 +79,7 @@ COPY --from=frontend-build /app/backend/app/frontend /app/backend/app/frontend
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --frozen --package app
+    uv sync --frozen --no-dev --package app
 
 WORKDIR /app/backend/
 

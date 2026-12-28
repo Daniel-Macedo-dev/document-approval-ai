@@ -1,0 +1,35 @@
+# Added on top of the two compose files by scripts/check.sh. Paths are relative
+# to the repository root.
+services:
+
+  db:
+    ports: !reset []
+
+  backend:
+    ports: !reset []
+    # Test the production server, not the reloading one
+    command: !reset []
+
+  check:
+    profiles: ["check"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: check
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FASTAPI_ENV: "development"
+      PROJECT_NAME: ${PROJECT_NAME:?PROJECT_NAME is not set, see .env.example}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is not set, see .env.example}
+      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER is not set, see .env.example}
+      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is not set, see .env.example}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
+
+  web:
+    profiles: ["check"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: frontend-source
