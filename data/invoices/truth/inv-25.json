@@ -1,0 +1,1179 @@
+{
+  "type": "invoice",
+  "fields": {
+    "number": {
+      "value": "000.003.390",
+      "page": 1,
+      "original_text": "000.003.390"
+    },
+    "supplier_name": {
+      "value": "Borrachas Modelo Três Lagos Ltda.",
+      "page": 1,
+      "original_text": "Borrachas Modelo Três Lagos Ltda."
+    },
+    "supplier_cnpj": {
+      "value": "99111222000100",
+      "page": 1,
+      "original_text": "99.111.222/0001-00"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11"
+    },
+    "issue_date": {
+      "value": "2026-11-17",
+      "page": 1,
+      "original_text": "17/11/2026"
+    },
+    "total": {
+      "value": "3542.00",
+      "page": 1,
+      "original_text": "3.542,00"
+    },
+    "due_date": {
+      "value": "2026-12-17",
+      "page": 1,
+      "original_text": "17/12/2026"
+    },
+    "order_number": {
+      "value": "PO-4526",
+      "page": 1,
+      "original_text": "PO-4526"
+    },
+    "freight": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "other_charges": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "taxes": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "discount": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "lines.1.item": {
+      "value": "VD-001",
+      "page": 1,
+      "original_text": "VD-001"
+    },
+    "lines.1.description": {
+      "value": "Perfil de vedação série V, tam. 1",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 1"
+    },
+    "lines.1.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.1.unit_price": {
+      "value": "2.15",
+      "page": 1,
+      "original_text": "2,1500"
+    },
+    "lines.1.line_total": {
+      "value": "43.00",
+      "page": 1,
+      "original_text": "43,00"
+    },
+    "lines.2.item": {
+      "value": "VD-002",
+      "page": 1,
+      "original_text": "VD-002"
+    },
+    "lines.2.description": {
+      "value": "Perfil de vedação série V, tam. 2",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 2"
+    },
+    "lines.2.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.2.unit_price": {
+      "value": "2.20",
+      "page": 1,
+      "original_text": "2,2000"
+    },
+    "lines.2.line_total": {
+      "value": "66.00",
+      "page": 1,
+      "original_text": "66,00"
+    },
+    "lines.3.item": {
+      "value": "VD-003",
+      "page": 1,
+      "original_text": "VD-003"
+    },
+    "lines.3.description": {
+      "value": "Perfil de vedação série V, tam. 3",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 3"
+    },
+    "lines.3.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.3.unit_price": {
+      "value": "2.25",
+      "page": 1,
+      "original_text": "2,2500"
+    },
+    "lines.3.line_total": {
+      "value": "90.00",
+      "page": 1,
+      "original_text": "90,00"
+    },
+    "lines.4.item": {
+      "value": "VD-004",
+      "page": 1,
+      "original_text": "VD-004"
+    },
+    "lines.4.description": {
+      "value": "Perfil de vedação série V, tam. 4",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 4"
+    },
+    "lines.4.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.4.unit_price": {
+      "value": "2.30",
+      "page": 1,
+      "original_text": "2,3000"
+    },
+    "lines.4.line_total": {
+      "value": "23.00",
+      "page": 1,
+      "original_text": "23,00"
+    },
+    "lines.5.item": {
+      "value": "VD-005",
+      "page": 1,
+      "original_text": "VD-005"
+    },
+    "lines.5.description": {
+      "value": "Perfil de vedação série V, tam. 5",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 5"
+    },
+    "lines.5.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.5.unit_price": {
+      "value": "2.35",
+      "page": 1,
+      "original_text": "2,3500"
+    },
+    "lines.5.line_total": {
+      "value": "47.00",
+      "page": 1,
+      "original_text": "47,00"
+    },
+    "lines.6.item": {
+      "value": "VD-006",
+      "page": 1,
+      "original_text": "VD-006"
+    },
+    "lines.6.description": {
+      "value": "Perfil de vedação série V, tam. 6",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 6"
+    },
+    "lines.6.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.6.unit_price": {
+      "value": "2.40",
+      "page": 1,
+      "original_text": "2,4000"
+    },
+    "lines.6.line_total": {
+      "value": "72.00",
+      "page": 1,
+      "original_text": "72,00"
+    },
+    "lines.7.item": {
+      "value": "VD-007",
+      "page": 1,
+      "original_text": "VD-007"
+    },
+    "lines.7.description": {
+      "value": "Perfil de vedação série V, tam. 7",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 7"
+    },
+    "lines.7.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.7.unit_price": {
+      "value": "2.45",
+      "page": 1,
+      "original_text": "2,4500"
+    },
+    "lines.7.line_total": {
+      "value": "98.00",
+      "page": 1,
+      "original_text": "98,00"
+    },
+    "lines.8.item": {
+      "value": "VD-008",
+      "page": 1,
+      "original_text": "VD-008"
+    },
+    "lines.8.description": {
+      "value": "Perfil de vedação série V, tam. 8",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 8"
+    },
+    "lines.8.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.8.unit_price": {
+      "value": "2.50",
+      "page": 1,
+      "original_text": "2,5000"
+    },
+    "lines.8.line_total": {
+      "value": "25.00",
+      "page": 1,
+      "original_text": "25,00"
+    },
+    "lines.9.item": {
+      "value": "VD-009",
+      "page": 1,
+      "original_text": "VD-009"
+    },
+    "lines.9.description": {
+      "value": "Perfil de vedação série V, tam. 9",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 9"
+    },
+    "lines.9.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.9.unit_price": {
+      "value": "2.55",
+      "page": 1,
+      "original_text": "2,5500"
+    },
+    "lines.9.line_total": {
+      "value": "51.00",
+      "page": 1,
+      "original_text": "51,00"
+    },
+    "lines.10.item": {
+      "value": "VD-010",
+      "page": 1,
+      "original_text": "VD-010"
+    },
+    "lines.10.description": {
+      "value": "Perfil de vedação série V, tam. 10",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 10"
+    },
+    "lines.10.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.10.unit_price": {
+      "value": "2.60",
+      "page": 1,
+      "original_text": "2,6000"
+    },
+    "lines.10.line_total": {
+      "value": "78.00",
+      "page": 1,
+      "original_text": "78,00"
+    },
+    "lines.11.item": {
+      "value": "VD-011",
+      "page": 1,
+      "original_text": "VD-011"
+    },
+    "lines.11.description": {
+      "value": "Perfil de vedação série V, tam. 11",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 11"
+    },
+    "lines.11.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.11.unit_price": {
+      "value": "2.65",
+      "page": 1,
+      "original_text": "2,6500"
+    },
+    "lines.11.line_total": {
+      "value": "106.00",
+      "page": 1,
+      "original_text": "106,00"
+    },
+    "lines.12.item": {
+      "value": "VD-012",
+      "page": 1,
+      "original_text": "VD-012"
+    },
+    "lines.12.description": {
+      "value": "Perfil de vedação série V, tam. 12",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 12"
+    },
+    "lines.12.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.12.unit_price": {
+      "value": "2.70",
+      "page": 1,
+      "original_text": "2,7000"
+    },
+    "lines.12.line_total": {
+      "value": "27.00",
+      "page": 1,
+      "original_text": "27,00"
+    },
+    "lines.13.item": {
+      "value": "VD-013",
+      "page": 1,
+      "original_text": "VD-013"
+    },
+    "lines.13.description": {
+      "value": "Perfil de vedação série V, tam. 13",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 13"
+    },
+    "lines.13.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.13.unit_price": {
+      "value": "2.75",
+      "page": 1,
+      "original_text": "2,7500"
+    },
+    "lines.13.line_total": {
+      "value": "55.00",
+      "page": 1,
+      "original_text": "55,00"
+    },
+    "lines.14.item": {
+      "value": "VD-014",
+      "page": 1,
+      "original_text": "VD-014"
+    },
+    "lines.14.description": {
+      "value": "Perfil de vedação série V, tam. 14",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 14"
+    },
+    "lines.14.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.14.unit_price": {
+      "value": "2.80",
+      "page": 1,
+      "original_text": "2,8000"
+    },
+    "lines.14.line_total": {
+      "value": "84.00",
+      "page": 1,
+      "original_text": "84,00"
+    },
+    "lines.15.item": {
+      "value": "VD-015",
+      "page": 1,
+      "original_text": "VD-015"
+    },
+    "lines.15.description": {
+      "value": "Perfil de vedação série V, tam. 15",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 15"
+    },
+    "lines.15.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.15.unit_price": {
+      "value": "2.85",
+      "page": 1,
+      "original_text": "2,8500"
+    },
+    "lines.15.line_total": {
+      "value": "114.00",
+      "page": 1,
+      "original_text": "114,00"
+    },
+    "lines.16.item": {
+      "value": "VD-016",
+      "page": 1,
+      "original_text": "VD-016"
+    },
+    "lines.16.description": {
+      "value": "Perfil de vedação série V, tam. 16",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 16"
+    },
+    "lines.16.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.16.unit_price": {
+      "value": "2.90",
+      "page": 1,
+      "original_text": "2,9000"
+    },
+    "lines.16.line_total": {
+      "value": "29.00",
+      "page": 1,
+      "original_text": "29,00"
+    },
+    "lines.17.item": {
+      "value": "VD-017",
+      "page": 1,
+      "original_text": "VD-017"
+    },
+    "lines.17.description": {
+      "value": "Perfil de vedação série V, tam. 17",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 17"
+    },
+    "lines.17.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.17.unit_price": {
+      "value": "2.95",
+      "page": 1,
+      "original_text": "2,9500"
+    },
+    "lines.17.line_total": {
+      "value": "59.00",
+      "page": 1,
+      "original_text": "59,00"
+    },
+    "lines.18.item": {
+      "value": "VD-018",
+      "page": 1,
+      "original_text": "VD-018"
+    },
+    "lines.18.description": {
+      "value": "Perfil de vedação série V, tam. 18",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 18"
+    },
+    "lines.18.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.18.unit_price": {
+      "value": "3.00",
+      "page": 1,
+      "original_text": "3,0000"
+    },
+    "lines.18.line_total": {
+      "value": "90.00",
+      "page": 1,
+      "original_text": "90,00"
+    },
+    "lines.19.item": {
+      "value": "VD-019",
+      "page": 1,
+      "original_text": "VD-019"
+    },
+    "lines.19.description": {
+      "value": "Perfil de vedação série V, tam. 19",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 19"
+    },
+    "lines.19.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.19.unit_price": {
+      "value": "3.05",
+      "page": 1,
+      "original_text": "3,0500"
+    },
+    "lines.19.line_total": {
+      "value": "122.00",
+      "page": 1,
+      "original_text": "122,00"
+    },
+    "lines.20.item": {
+      "value": "VD-020",
+      "page": 1,
+      "original_text": "VD-020"
+    },
+    "lines.20.description": {
+      "value": "Perfil de vedação série V, tam. 20",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 20"
+    },
+    "lines.20.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.20.unit_price": {
+      "value": "3.10",
+      "page": 1,
+      "original_text": "3,1000"
+    },
+    "lines.20.line_total": {
+      "value": "31.00",
+      "page": 1,
+      "original_text": "31,00"
+    },
+    "lines.21.item": {
+      "value": "VD-021",
+      "page": 1,
+      "original_text": "VD-021"
+    },
+    "lines.21.description": {
+      "value": "Perfil de vedação série V, tam. 21",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 21"
+    },
+    "lines.21.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.21.unit_price": {
+      "value": "3.15",
+      "page": 1,
+      "original_text": "3,1500"
+    },
+    "lines.21.line_total": {
+      "value": "63.00",
+      "page": 1,
+      "original_text": "63,00"
+    },
+    "lines.22.item": {
+      "value": "VD-022",
+      "page": 1,
+      "original_text": "VD-022"
+    },
+    "lines.22.description": {
+      "value": "Perfil de vedação série V, tam. 22",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 22"
+    },
+    "lines.22.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.22.unit_price": {
+      "value": "3.20",
+      "page": 1,
+      "original_text": "3,2000"
+    },
+    "lines.22.line_total": {
+      "value": "96.00",
+      "page": 1,
+      "original_text": "96,00"
+    },
+    "lines.23.item": {
+      "value": "VD-023",
+      "page": 1,
+      "original_text": "VD-023"
+    },
+    "lines.23.description": {
+      "value": "Perfil de vedação série V, tam. 23",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 23"
+    },
+    "lines.23.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.23.unit_price": {
+      "value": "3.25",
+      "page": 1,
+      "original_text": "3,2500"
+    },
+    "lines.23.line_total": {
+      "value": "130.00",
+      "page": 1,
+      "original_text": "130,00"
+    },
+    "lines.24.item": {
+      "value": "VD-024",
+      "page": 1,
+      "original_text": "VD-024"
+    },
+    "lines.24.description": {
+      "value": "Perfil de vedação série V, tam. 24",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 24"
+    },
+    "lines.24.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.24.unit_price": {
+      "value": "3.30",
+      "page": 1,
+      "original_text": "3,3000"
+    },
+    "lines.24.line_total": {
+      "value": "33.00",
+      "page": 1,
+      "original_text": "33,00"
+    },
+    "lines.25.item": {
+      "value": "VD-025",
+      "page": 1,
+      "original_text": "VD-025"
+    },
+    "lines.25.description": {
+      "value": "Perfil de vedação série V, tam. 25",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 25"
+    },
+    "lines.25.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.25.unit_price": {
+      "value": "3.35",
+      "page": 1,
+      "original_text": "3,3500"
+    },
+    "lines.25.line_total": {
+      "value": "67.00",
+      "page": 1,
+      "original_text": "67,00"
+    },
+    "lines.26.item": {
+      "value": "VD-026",
+      "page": 1,
+      "original_text": "VD-026"
+    },
+    "lines.26.description": {
+      "value": "Perfil de vedação série V, tam. 26",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 26"
+    },
+    "lines.26.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.26.unit_price": {
+      "value": "3.40",
+      "page": 1,
+      "original_text": "3,4000"
+    },
+    "lines.26.line_total": {
+      "value": "102.00",
+      "page": 1,
+      "original_text": "102,00"
+    },
+    "lines.27.item": {
+      "value": "VD-027",
+      "page": 1,
+      "original_text": "VD-027"
+    },
+    "lines.27.description": {
+      "value": "Perfil de vedação série V, tam. 27",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 27"
+    },
+    "lines.27.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.27.unit_price": {
+      "value": "3.45",
+      "page": 1,
+      "original_text": "3,4500"
+    },
+    "lines.27.line_total": {
+      "value": "138.00",
+      "page": 1,
+      "original_text": "138,00"
+    },
+    "lines.28.item": {
+      "value": "VD-028",
+      "page": 1,
+      "original_text": "VD-028"
+    },
+    "lines.28.description": {
+      "value": "Perfil de vedação série V, tam. 28",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 28"
+    },
+    "lines.28.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.28.unit_price": {
+      "value": "3.50",
+      "page": 1,
+      "original_text": "3,5000"
+    },
+    "lines.28.line_total": {
+      "value": "35.00",
+      "page": 1,
+      "original_text": "35,00"
+    },
+    "lines.29.item": {
+      "value": "VD-029",
+      "page": 1,
+      "original_text": "VD-029"
+    },
+    "lines.29.description": {
+      "value": "Perfil de vedação série V, tam. 29",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 29"
+    },
+    "lines.29.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.29.unit_price": {
+      "value": "3.55",
+      "page": 1,
+      "original_text": "3,5500"
+    },
+    "lines.29.line_total": {
+      "value": "71.00",
+      "page": 1,
+      "original_text": "71,00"
+    },
+    "lines.30.item": {
+      "value": "VD-030",
+      "page": 1,
+      "original_text": "VD-030"
+    },
+    "lines.30.description": {
+      "value": "Perfil de vedação série V, tam. 30",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 30"
+    },
+    "lines.30.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.30.unit_price": {
+      "value": "3.60",
+      "page": 1,
+      "original_text": "3,6000"
+    },
+    "lines.30.line_total": {
+      "value": "108.00",
+      "page": 1,
+      "original_text": "108,00"
+    },
+    "lines.31.item": {
+      "value": "VD-031",
+      "page": 1,
+      "original_text": "VD-031"
+    },
+    "lines.31.description": {
+      "value": "Perfil de vedação série V, tam. 31",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 31"
+    },
+    "lines.31.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.31.unit_price": {
+      "value": "3.65",
+      "page": 1,
+      "original_text": "3,6500"
+    },
+    "lines.31.line_total": {
+      "value": "146.00",
+      "page": 1,
+      "original_text": "146,00"
+    },
+    "lines.32.item": {
+      "value": "VD-032",
+      "page": 1,
+      "original_text": "VD-032"
+    },
+    "lines.32.description": {
+      "value": "Perfil de vedação série V, tam. 32",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 32"
+    },
+    "lines.32.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.32.unit_price": {
+      "value": "3.70",
+      "page": 1,
+      "original_text": "3,7000"
+    },
+    "lines.32.line_total": {
+      "value": "37.00",
+      "page": 1,
+      "original_text": "37,00"
+    },
+    "lines.33.item": {
+      "value": "VD-033",
+      "page": 1,
+      "original_text": "VD-033"
+    },
+    "lines.33.description": {
+      "value": "Perfil de vedação série V, tam. 33",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 33"
+    },
+    "lines.33.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.33.unit_price": {
+      "value": "3.75",
+      "page": 1,
+      "original_text": "3,7500"
+    },
+    "lines.33.line_total": {
+      "value": "75.00",
+      "page": 1,
+      "original_text": "75,00"
+    },
+    "lines.34.item": {
+      "value": "VD-034",
+      "page": 1,
+      "original_text": "VD-034"
+    },
+    "lines.34.description": {
+      "value": "Perfil de vedação série V, tam. 34",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 34"
+    },
+    "lines.34.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.34.unit_price": {
+      "value": "3.80",
+      "page": 1,
+      "original_text": "3,8000"
+    },
+    "lines.34.line_total": {
+      "value": "114.00",
+      "page": 1,
+      "original_text": "114,00"
+    },
+    "lines.35.item": {
+      "value": "VD-035",
+      "page": 1,
+      "original_text": "VD-035"
+    },
+    "lines.35.description": {
+      "value": "Perfil de vedação série V, tam. 35",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 35"
+    },
+    "lines.35.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.35.unit_price": {
+      "value": "3.85",
+      "page": 1,
+      "original_text": "3,8500"
+    },
+    "lines.35.line_total": {
+      "value": "154.00",
+      "page": 1,
+      "original_text": "154,00"
+    },
+    "lines.36.item": {
+      "value": "VD-036",
+      "page": 1,
+      "original_text": "VD-036"
+    },
+    "lines.36.description": {
+      "value": "Perfil de vedação série V, tam. 36",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 36"
+    },
+    "lines.36.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.36.unit_price": {
+      "value": "3.90",
+      "page": 1,
+      "original_text": "3,9000"
+    },
+    "lines.36.line_total": {
+      "value": "39.00",
+      "page": 1,
+      "original_text": "39,00"
+    },
+    "lines.37.item": {
+      "value": "VD-037",
+      "page": 1,
+      "original_text": "VD-037"
+    },
+    "lines.37.description": {
+      "value": "Perfil de vedação série V, tam. 37",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 37"
+    },
+    "lines.37.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.37.unit_price": {
+      "value": "3.95",
+      "page": 1,
+      "original_text": "3,9500"
+    },
+    "lines.37.line_total": {
+      "value": "79.00",
+      "page": 1,
+      "original_text": "79,00"
+    },
+    "lines.38.item": {
+      "value": "VD-038",
+      "page": 1,
+      "original_text": "VD-038"
+    },
+    "lines.38.description": {
+      "value": "Perfil de vedação série V, tam. 38",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 38"
+    },
+    "lines.38.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.38.unit_price": {
+      "value": "4.00",
+      "page": 1,
+      "original_text": "4,0000"
+    },
+    "lines.38.line_total": {
+      "value": "120.00",
+      "page": 1,
+      "original_text": "120,00"
+    },
+    "lines.39.item": {
+      "value": "VD-039",
+      "page": 1,
+      "original_text": "VD-039"
+    },
+    "lines.39.description": {
+      "value": "Perfil de vedação série V, tam. 39",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 39"
+    },
+    "lines.39.quantity": {
+      "value": "40",
+      "page": 1,
+      "original_text": "40,0000"
+    },
+    "lines.39.unit_price": {
+      "value": "4.05",
+      "page": 1,
+      "original_text": "4,0500"
+    },
+    "lines.39.line_total": {
+      "value": "162.00",
+      "page": 1,
+      "original_text": "162,00"
+    },
+    "lines.40.item": {
+      "value": "VD-040",
+      "page": 1,
+      "original_text": "VD-040"
+    },
+    "lines.40.description": {
+      "value": "Perfil de vedação série V, tam. 40",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 40"
+    },
+    "lines.40.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10,0000"
+    },
+    "lines.40.unit_price": {
+      "value": "4.10",
+      "page": 1,
+      "original_text": "4,1000"
+    },
+    "lines.40.line_total": {
+      "value": "41.00",
+      "page": 1,
+      "original_text": "41,00"
+    },
+    "lines.41.item": {
+      "value": "VD-041",
+      "page": 1,
+      "original_text": "VD-041"
+    },
+    "lines.41.description": {
+      "value": "Perfil de vedação série V, tam. 41",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 41"
+    },
+    "lines.41.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20,0000"
+    },
+    "lines.41.unit_price": {
+      "value": "4.15",
+      "page": 1,
+      "original_text": "4,1500"
+    },
+    "lines.41.line_total": {
+      "value": "83.00",
+      "page": 1,
+      "original_text": "83,00"
+    },
+    "lines.42.item": {
+      "value": "VD-042",
+      "page": 1,
+      "original_text": "VD-042"
+    },
+    "lines.42.description": {
+      "value": "Perfil de vedação série V, tam. 42",
+      "page": 1,
+      "original_text": "Perfil de vedação série V, tam. 42"
+    },
+    "lines.42.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30,0000"
+    },
+    "lines.42.unit_price": {
+      "value": "4.20",
+      "page": 1,
+      "original_text": "4,2000"
+    },
+    "lines.42.line_total": {
+      "value": "126.00",
+      "page": 1,
+      "original_text": "126,00"
+    },
+    "lines.43.item": {
+      "value": "VD-043",
+      "page": 2,
+      "original_text": "VD-043"
+    },
+    "lines.43.description": {
+      "value": "Perfil de vedação série V, tam. 43",
+      "page": 2,
+      "original_text": "Perfil de vedação série V, tam. 43"
+    },
+    "lines.43.quantity": {
+      "value": "40",
+      "page": 2,
+      "original_text": "40,0000"
+    },
+    "lines.43.unit_price": {
+      "value": "4.25",
+      "page": 2,
+      "original_text": "4,2500"
+    },
+    "lines.43.line_total": {
+      "value": "170.00",
+      "page": 2,
+      "original_text": "170,00"
+    },
+    "lines.44.item": {
+      "value": "VD-044",
+      "page": 2,
+      "original_text": "VD-044"
+    },
+    "lines.44.description": {
+      "value": "Perfil de vedação série V, tam. 44",
+      "page": 2,
+      "original_text": "Perfil de vedação série V, tam. 44"
+    },
+    "lines.44.quantity": {
+      "value": "10",
+      "page": 2,
+      "original_text": "10,0000"
+    },
+    "lines.44.unit_price": {
+      "value": "4.30",
+      "page": 2,
+      "original_text": "4,3000"
+    },
+    "lines.44.line_total": {
+      "value": "43.00",
+      "page": 2,
+      "original_text": "43,00"
+    }
+  },
+  "planted_faults": [
+    "too_many_items"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K3": "pass",
+    "K4": "pass",
+    "K5": "pass",
+    "K6": "pass",
+    "K7": "pass",
+    "K8": "cannot_check"
+  },
+  "expected_route": "waiting_review"
+}

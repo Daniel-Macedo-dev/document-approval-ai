@@ -1,0 +1,129 @@
+{
+  "type": "invoice",
+  "fields": {
+    "number": {
+      "value": "000.003.317",
+      "page": 1,
+      "original_text": "000.003.317"
+    },
+    "supplier_name": {
+      "value": "Borrachas Modelo Três Lagos Ltda.",
+      "page": 1,
+      "original_text": "Borrachas Modelo Três Lagos Ltda."
+    },
+    "supplier_cnpj": {
+      "value": "99111222000100",
+      "page": 1,
+      "original_text": "99.111.222/0001-00"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11"
+    },
+    "issue_date": {
+      "value": "2026-10-19",
+      "page": 1,
+      "original_text": "19/10/2026"
+    },
+    "total": {
+      "value": "1643.00",
+      "page": 1,
+      "original_text": "1.643,00"
+    },
+    "due_date": {
+      "value": "2026-11-18",
+      "page": 1,
+      "original_text": "18/11/2026"
+    },
+    "order_number": {
+      "value": "PO-4508",
+      "page": 1,
+      "original_text": "PO-4508"
+    },
+    "freight": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "other_charges": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "taxes": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "discount": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "lines.1.item": {
+      "value": "OR-30",
+      "page": 1,
+      "original_text": "OR-30"
+    },
+    "lines.1.description": {
+      "value": "Anel de vedação 30 mm",
+      "page": 1,
+      "original_text": "Anel de vedação 30 mm"
+    },
+    "lines.1.quantity": {
+      "value": "500",
+      "page": 1,
+      "original_text": "500,0000"
+    },
+    "lines.1.unit_price": {
+      "value": "1.35",
+      "page": 1,
+      "original_text": "1,3500"
+    },
+    "lines.1.line_total": {
+      "value": "675.00",
+      "page": 1,
+      "original_text": "675,00"
+    },
+    "lines.2.item": {
+      "value": "JT-12",
+      "page": 1,
+      "original_text": "JT-12"
+    },
+    "lines.2.description": {
+      "value": "Junta de borracha 12 mm",
+      "page": 1,
+      "original_text": "Junta de borracha 12 mm"
+    },
+    "lines.2.quantity": {
+      "value": "200",
+      "page": 1,
+      "original_text": "200,0000"
+    },
+    "lines.2.unit_price": {
+      "value": "4.80",
+      "page": 1,
+      "original_text": "4,8000"
+    },
+    "lines.2.line_total": {
+      "value": "968.00",
+      "page": 1,
+      "original_text": "968,00"
+    }
+  },
+  "planted_faults": [
+    "line_total_differs"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K3": "fail",
+    "K4": "pass",
+    "K5": "pass",
+    "K6": "pass",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

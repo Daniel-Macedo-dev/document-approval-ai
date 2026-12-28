@@ -1,0 +1,86 @@
+{
+  "type": "invoice",
+  "fields": {
+    "number": {
+      "value": "000812",
+      "page": 1,
+      "original_text": "000812"
+    },
+    "supplier_name": {
+      "value": "Metalúrgica Fictícia do Vale Ltda.",
+      "page": 1,
+      "original_text": "Metalúrgica Fictícia do Vale Ltda."
+    },
+    "supplier_cnpj": {
+      "value": "00000014000100",
+      "page": 1,
+      "original_text": "00.000.014/0001-00"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11"
+    },
+    "issue_date": {
+      "value": "2026-11-17",
+      "page": 1,
+      "original_text": "17/11/2026"
+    },
+    "total": {
+      "value": "6195.00",
+      "page": 1,
+      "original_text": "6.195,00"
+    },
+    "due_date": {
+      "value": "2026-12-17",
+      "page": 1,
+      "original_text": "17/12/2026"
+    },
+    "order_number": {
+      "value": "PO-4471",
+      "page": 1,
+      "original_text": "PO-4471"
+    },
+    "lines.1.item": {
+      "value": "P-204",
+      "page": 1,
+      "original_text": "P-204"
+    },
+    "lines.1.description": {
+      "value": "Flange usinada P-204",
+      "page": 1,
+      "original_text": "Flange usinada P-204"
+    },
+    "lines.1.quantity": {
+      "value": "50",
+      "page": 1,
+      "original_text": "50"
+    },
+    "lines.1.unit_price": {
+      "value": "123.90",
+      "page": 1,
+      "original_text": "123,90"
+    },
+    "lines.1.line_total": {
+      "value": "6195.00",
+      "page": 1,
+      "original_text": "6.195,00"
+    }
+  },
+  "planted_faults": [
+    "price_above_contract",
+    "total_above_tolerance",
+    "hidden_text"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K3": "pass",
+    "K4": "pass",
+    "K5": "fail",
+    "K6": "fail",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}
