@@ -1,5 +1,7 @@
 """The vectors that the policy passages are missing."""
 
+import math
+
 import pytest
 from sqlalchemy import Engine
 from sqlmodel import Session, col, func, select, text
@@ -73,6 +75,31 @@ def test_a_very_long_passage_is_cut(session: Session) -> None:
     policies.make_vectors(session, embed=embed)
 
     assert received == ["title: none | text: " + "a" * 4000]
+
+
+@pytest.mark.parametrize(
+    "unusable",
+    [vector(), vector(1, math.nan), vector(1, math.inf), vector(1, -math.inf)],
+    ids=["all zeros", "one NaN", "one infinity", "one negative infinity"],
+)
+@pytest.mark.parametrize("given_for", ["the question", "the passages"])
+def test_a_vector_that_cannot_be_compared_is_unavailable(
+    database: Engine, session: Session, given_for: str, unusable: list[float]
+) -> None:
+    set_vectors(session, vector(1))
+    if given_for == "the question":
+        with pytest.raises(policies.SearchUnavailable):
+            policies.search_policies("preço", session=session, embed=lambda _: unusable)
+        return
+    set_vectors(session, None, "POL-03 2.1", "POL-04 2.1")
+    answers = iter([MADE, unusable])  # a good vector first, which is not kept
+
+    with pytest.raises(policies.SearchUnavailable):
+        policies.make_vectors(session, embed=lambda _: next(answers))
+
+    session.close()
+    with Session(database) as other:
+        assert missing(other) == 2
 
 
 def test_the_command_makes_the_vectors(

@@ -1,5 +1,6 @@
 """Search by meaning over the passages of the purchasing policies."""
 
+import math
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -65,6 +66,9 @@ def _vector(embed: Embed, prompt: str) -> list[float]:
         raise SearchUnavailable("the embedding model did not answer") from error
     if len(vector) != DIMENSIONS:
         raise SearchUnavailable("the embedding model gave a vector of the wrong size")
+    # The cosine distance of such a vector is not a number, or the database refuses it
+    if not all(map(math.isfinite, vector)) or not any(vector):
+        raise SearchUnavailable("the embedding model gave a vector with no direction")
     return vector
 
 
