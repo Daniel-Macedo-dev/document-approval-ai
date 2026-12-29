@@ -6,18 +6,26 @@ from decimal import Decimal
 from enum import StrEnum, auto
 
 from app.checks.common import as_cnpj, as_date
-from app.explanation.claims import CNPJ, Claim, Kind, as_code, claims
+from app.explanation.claims import CNPJ, Claim, Kind, as_code, claims, proofs
+from app.explanation.forms import read, unmarked
 from app.explanation.statements import statements, unlisted
 from app.explanation.words import normalise
 from app.schemas.cases import CaseCheck, CaseFinding, Passage
 
 _UUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
+_LONGEST = 2000  # characters
+# The last part of the key of a value that is money
+_MONEY = frozenset(
+    "unit_price line_total total amount order_total maximum charged "
+    "freight other_charges taxes discount".split()
+)
 
 
 class Refusal(StrEnum):
     """The rules a text may break, in the order they are given."""
 
     empty_text = auto()
+    too_long = auto()
     foreign_number = auto()
     foreign_date = auto()
     foreign_code = auto()
@@ -35,7 +43,13 @@ _FOREIGN = {Kind.date: Refusal.foreign_date, Kind.code: Refusal.foreign_code}
 
 def refusals(text: str, checks: list[CaseCheck], passages: list[Passage]) -> list[str]:
     """The rules that the text breaks. An empty list means it is proved."""
-    broken = set(_foreign_values(text, checks, passages))
+    if len(text) > _LONGEST:  # before anything is read
+        return [Refusal.too_long]
+    text = unmarked(text)
+    shown, bad_mark = read(text)
+    broken = set(_foreign_values(shown, checks, passages))
+    if bad_mark:
+        broken.add(Refusal.foreign_number)
     findings = [finding for check in checks for finding in check.findings]
     cited = [*passages, *(finding.passage for finding in findings)]
     clauses = {
@@ -81,7 +95,7 @@ def _held(checks: list[CaseCheck]) -> Iterator[Claim]:
 def _cited(finding: CaseFinding) -> Iterator[Claim]:
     passage, contract = finding.passage, finding.contract
     yield Claim(Kind.code, as_code(passage.policy_code))
-    yield from claims(passage.text)
+    yield from proofs(passage.text)
     references = passage.section
     if contract:
         references += f" {contract.clause}"
@@ -96,16 +110,18 @@ def _cited(finding: CaseFinding) -> Iterator[Claim]:
 
 def _stated(key: str, value: str | int) -> Iterator[Claim]:
     """What one expected, found or difference value of a finding holds."""
-    percent = key == "percent"
+    name = key.rpartition(".")[2]  # the key gives the kind, never the decimals
+    if name == "clause":  # only a reference, which _cited gives
+        return
+    kind = Kind.money if name in _MONEY else Kind.number
+    kind = Kind.percent if name == "percent" else kind
     if isinstance(value, int):
-        yield Claim(Kind.percent if percent else Kind.number, Decimal(value))
+        yield Claim(kind, Decimal(value))
     elif re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(T.*)?", value):
         yield Claim(Kind.date, as_date(value[:10]))
     elif CNPJ.fullmatch(value):
         yield Claim(Kind.code, as_cnpj(value))
     elif re.fullmatch(r"-?[0-9]+(\.[0-9]+)?", value):
-        money = len(value.partition(".")[2]) >= 2
-        kind = Kind.percent if percent else Kind.money if money else Kind.number
         yield Claim(kind, Decimal(value))
     elif not _UUID.fullmatch(value):
-        yield from claims(value)
+        yield from proofs(value)
