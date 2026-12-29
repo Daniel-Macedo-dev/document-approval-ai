@@ -1457,3 +1457,54 @@ def test_the_number_of_a_row_is_no_quantity(model: FakeModel, row_number: str) -
     reading = read(make_pdf(page))
 
     assert line_states(reading, *NUMBERS) == ["unclear", "found", "found"]
+
+
+# The size of the description given as the quantity, and the quantity as the unit
+# price: the true price stands between them and the line total
+PRICE_BETWEEN_TWO_LINES = [
+    (40, 656, "DG-05"),
+    (110, 656, "Desengraxante"),
+    (110, 644, "industrial 5 L"),
+    (300, 644, "40"),
+    (390, 650, "74,50"),
+    (480, 644, "2.980,00"),
+    (40, 632, "SL-18"),
+    (110, 632, "Solvente"),
+    (300, 632, "5"),
+    (390, 632, "212,00"),
+    (480, 632, "1.060,00"),
+]
+PRICE_PRINTED_HIGHER = [
+    (40, 656, "DG-05"),
+    (40, 644, "XL"),
+    (110, 656, "Desengraxante industrial 5 L"),
+    (300, 650, "40"),
+    (390, 656, "40"),
+    (430, 656, "74,50"),
+    (480, 650, "2.980,00"),
+]
+
+
+@pytest.mark.parametrize("size", [8, 10])
+@pytest.mark.parametrize(
+    ("cells", "item"),
+    [(PRICE_BETWEEN_TWO_LINES, "DG-05"), (PRICE_PRINTED_HIGHER, "DG-05 XL")],
+)
+def test_a_quantity_taken_as_the_unit_price_is_unclear(
+    model: FakeModel,
+    cells: list[tuple[float, float, str]],
+    item: str,
+    size: float,
+) -> None:
+    row = {
+        "item": item,
+        "description": "Desengraxante industrial",
+        "quantity": "5",
+        "unit_price": "40",
+        "line_total": "2.980,00",
+    }
+    model.reply = answer(lines=[row])
+
+    reading = read(make_pdf([Write(x, y, words, size) for x, y, words in cells]))
+
+    assert line_states(reading, *NUMBERS) == [FieldState.unclear] * 3

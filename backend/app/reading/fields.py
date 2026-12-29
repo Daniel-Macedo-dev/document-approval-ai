@@ -334,14 +334,17 @@ def _header_place(
     return next(iter(outside or places), None)
 
 
-def _number_between(left: Place, right: Place, words: list[Word]) -> bool:
-    """Whether another number stands between two places of a row."""
+def _number_between(left: Place, right: Place, row: Row, text: Text) -> bool:
+    """Whether another number stands between two places of a row, at any height
+    of the start of that row."""
+    half = 0.5 * left.size
+    low = text.lowest_baseline(row.anchor) - half
     return any(
         word.page == left.page
-        and abs(word.chars[0].y - left.y) <= 0.5 * left.size
+        and low <= word.chars[0].y <= row.anchor.y + half
         and left.boxes[0][2] < word.chars[0].box[0] < right.x
         and convert("unit_price", word.text) is not None
-        for word in words
+        for word in text.words
     )
 
 
@@ -404,9 +407,9 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     chosen |= {n: places[n][0] for n in ("item", "description") if places[n]}
     # With the quantity taken from the description, the model may be one column
     # off: then a number is left over between its unit price and its line total
-    if misread and (price := chosen.get("unit_price")):
+    if misread and row and (price := chosen.get("unit_price")):
         total = chosen.get("line_total")
-        if total is None or _number_between(price, total, text.words):
+        if total is None or _number_between(price, total, row, text):
             del chosen["unit_price"]
     # A description that runs over a wide gap took the next cell with it, and
     # then quantity and unit price may be read one column off
