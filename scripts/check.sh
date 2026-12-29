@@ -32,7 +32,7 @@ env_files=(--env-file .env.example)
 if [[ -f .env ]]; then env_files+=(--env-file .env); fi
 
 # A project of its own, so the developer's containers and data are never touched
-base=$(docker compose "${env_files[@]}" config | sed -n 's/^name: //p' | tr -d '\r')
+base=$(docker compose "${env_files[@]}" config | sed -n 's/^name: //p' | tr -d '"\r')
 project="${base:?could not read the compose project name}-check"
 
 compose() {
