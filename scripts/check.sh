@@ -32,7 +32,7 @@ env_files=(--env-file .env.example)
 if [[ -f .env ]]; then env_files+=(--env-file .env); fi
 
 # A project of its own, so the developer's containers and data are never touched
-base=$(docker compose "${env_files[@]}" config | sed -n 's/^name: //p' | tr -d '\r')
+base=$(docker compose "${env_files[@]}" config | sed -n 's/^name: //p' | tr -d '"\r')
 project="${base:?could not read the compose project name}-check"
 
 compose() {
@@ -43,6 +43,17 @@ compose() {
 down() {
   compose --profile check --profile e2e down --volumes --remove-orphans
 }
+
+# The trap below removes the whole project, so one that is already there stops here
+label="label=com.docker.compose.project=$project"
+containers=$(docker ps -aq --filter "$label")
+volumes=$(docker volume ls -q --filter "$label")
+if [[ -n $containers$volumes ]]; then
+  echo "check: project $project already has containers or volumes, so nothing was run." >&2
+  echo "If no check is running, remove it from the repository root with:" >&2
+  echo "docker compose -p $project --env-file .env.example -f compose.yml -f compose.override.yml -f scripts/compose.check.yml --profile check --profile e2e down --volumes --remove-orphans" >&2
+  exit 1
+fi
 
 tmp=$(mktemp -d)
 cleanup() {
@@ -62,7 +73,7 @@ check_lint() {
   # A Windows checkout may hold CRLF, but Git stores LF (.gitattributes), so the
   # copy in the container is checked as stored. The texts: none written in the
   # code, none missing in a language.
-  tool web 'find . -name node_modules -prune -o -type f ! -name "*.png" -exec sed -i "s/\r\$//" {} +
+  tool web 'find . -name node_modules -prune -o -type f ! -name "*.png" ! -name "*.pdf" -exec sed -i "s/\r\$//" {} +
     bunx biome ci .
     i18n() { bunx i18next-cli -c src/i18n/i18next.config.ts "$@"; }
     i18n lint

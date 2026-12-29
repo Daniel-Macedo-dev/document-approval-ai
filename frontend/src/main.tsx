@@ -7,17 +7,18 @@ import { useTranslation } from "react-i18next"
 import { client } from "./client/client.gen"
 import { ThemeProvider } from "./components/theme-provider"
 import { Toaster } from "./components/ui/sonner"
+import { storedLogin } from "./hooks/useAuth"
 import i18n from "./i18n"
 import "./index.css"
 import { routeTree } from "./routeTree.gen"
 
 client.setConfig({
-  auth: () => localStorage.getItem("access_token") || "",
+  auth: () => storedLogin() ?? "",
 })
 
 // The answers that mean the login is no longer accepted
 const isRefusedLogin = ({ config, response }: AxiosError) => {
-  const token = localStorage.getItem("access_token")
+  const token = storedLogin()
   // Another tab removed the login: nothing to end, but this page still needs one
   if (token === null) return response?.status === 401
   // Only a request that carried the stored login can refuse it. The login form

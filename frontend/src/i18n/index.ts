@@ -52,7 +52,8 @@ i18n.use(initReactI18next).init({
       settings: enSettings,
     },
   },
-  lng: localStorage.getItem(storageKey) ?? "pt-BR",
+  // Any other stored value may be another application's, and counts as none
+  lng: localStorage.getItem(storageKey) === "en" ? "en" : "pt-BR",
   // Lint keeps the two languages complete, so a gap is shown and never filled
   fallbackLng: false,
   parseMissingKeyHandler: (key) => `⟦${key}⟧`,

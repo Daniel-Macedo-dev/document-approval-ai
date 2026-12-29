@@ -10,8 +10,14 @@ import {
 import { handleError } from "@/utils"
 import useCustomToast from "./useCustomToast"
 
+// The only reader of the stored login. A blank value is no login.
+const storedLogin = () => {
+  const token = localStorage.getItem("access_token")
+  return token?.trim() ? token : null
+}
+
 const isLoggedIn = () => {
-  return localStorage.getItem("access_token") !== null
+  return storedLogin() !== null
 }
 
 const useAuth = () => {
@@ -51,5 +57,5 @@ const useAuth = () => {
   }
 }
 
-export { isLoggedIn }
+export { isLoggedIn, storedLogin }
 export default useAuth
