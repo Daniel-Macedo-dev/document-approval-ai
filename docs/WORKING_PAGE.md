@@ -176,6 +176,8 @@ The case has `id`, `status`, `sender`, `received_at`, `supplier_cnpj`, `supplier
 
 A user is answered with `role` and `approval_level` (1, 2 or null). Only an administrator sets them, on `POST /users/` and `PATCH /users/{user_id}`; a level is required for an approver and refused for the other roles (422).
 
+Each of the 4 API workers holds at most 15 database connections (10 places for requests and 5 spare) and the job worker stays under 10 more, so about 70 of the 100 that PostgreSQL allows by default, the rest being left for the short connections that queue a case; the ERP has its own database server.
+
 ### Login problems and refusals
 
 - **401**, `{"detail": ...}`: no login, an expired or broken token, a deleted or switched-off user. Only this logs the person out in the web app. The login form answers 400.
