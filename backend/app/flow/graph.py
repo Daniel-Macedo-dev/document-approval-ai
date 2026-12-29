@@ -11,9 +11,11 @@ checkpoint: a late worker can leave a checkpoint that is not the pause.
 """
 
 import asyncio
+import logging
 import threading
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any, TypedDict
 
 from langchain_core.runnables import RunnableConfig
@@ -35,6 +37,7 @@ from app.models import Document, Run, WorkCase, get_datetime_utc
 from app.reading import Reading
 from app.statuses import CaseStatus, DocumentType, RunStatus, change_status
 
+logger = logging.getLogger(__name__)
 READER = threading.Lock()  # PDFium cannot read two documents at once
 # Approved, and the payable may still have to be written
 TO_POST = (CaseStatus.approved, CaseStatus.posting)
@@ -110,6 +113,33 @@ def payable(case: WorkCase, stored: Reading) -> dict[str, Any]:
     }
 
 
+def _terms(row: dict[str, Any]) -> tuple[Any, ...]:
+    """What must be equal for a payable to be the one that was approved."""
+    return Decimal(row["amount"]), row["payment_date"], row["order_number"]
+
+
+async def _write(sent: dict[str, Any]) -> bool:
+    """Writes the payable. False: the ERP holds another one under this write key."""
+    answer = await erp.call("create_payable", **sent)
+    if answer["created"]:
+        return True
+    # The key was there already: from a try that was cut off, or from someone else
+    found = await erp.call(
+        "list_payables",
+        supplier_cnpj=sent["supplier_cnpj"],
+        invoice_number=sent["invoice_number"],
+    )
+    held = next((p for p in found if p["payable_id"] == answer["payable_id"]), None)
+    if held and _terms(held) == _terms(sent):
+        return True
+    logger.error(
+        "The ERP holds another payable under this key: sent %s, found %s",
+        sent,
+        held or found,
+    )
+    return False
+
+
 def post(state: State) -> None:
     with Session(engine) as session:
         case, document = _load(session, state)
@@ -123,7 +153,8 @@ def post(state: State) -> None:
         written = payable(case, stored_reading(session, case, document))
         session.commit()
     # ErpUnavailable means "not known": the case stays posting and is tried again
-    asyncio.run(erp.call("create_payable", **written))
+    if not asyncio.run(_write(written)):
+        return  # it stays posting too: a person must look at the ERP
     with Session(engine) as session:
         case, _ = _load(session, state)
         session.refresh(case, with_for_update=True)
