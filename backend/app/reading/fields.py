@@ -408,12 +408,13 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     if row:
         for n in _COLUMNS:
             places[n] = [p for p in places[n] if _beside(p, row.anchor, text)]
-        # A row number, a tax code or a size stands under another header
-        places["quantity"] = [
-            p for p in places["quantity"] if _under_quantity(p, row, text)
-        ]
-    misread = quantities and not places["quantity"]
     chosen = _columns(places)
+    # A row number, a tax code or a size stands under another header. Looked at
+    # after the order of the columns, which every place of the quantity tells on
+    if row and (qty := chosen.get("quantity")) and not _under_quantity(qty, row, text):
+        del chosen["quantity"]
+        places["quantity"] = []
+    misread = quantities and not places["quantity"]
     chosen |= {n: places[n][0] for n in ("item", "description") if places[n]}
     numbers = _start_numbers(row, text) if row else []
     # With the quantity taken from the description, the model may be one column
@@ -438,7 +439,8 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     doubted = [
         n
         for n in _COLUMNS
-        if line[n] is not None and (n not in chosen or convert(n, line[n]) is None)
+        if (given := line[n]) is not None
+        and (n not in chosen or convert(n, given) is None)
     ]
     if len(doubted) > 1:
         for n in _COLUMNS:
