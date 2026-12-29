@@ -1,4 +1,4 @@
-"""The lines of a delivery sheet, read by code from columns already named.
+"""A delivery sheet, read by code from columns already named or proposed by code.
 
 A value always comes from its cell: no formula is run and no model is called. A
 hidden tab, row or column is hidden text and never a source.
@@ -9,11 +9,15 @@ import importlib
 import io
 import re
 import unicodedata
+from collections.abc import Callable, Iterable
 from decimal import Decimal
 from functools import reduce
 from typing import Any, NamedTuple
 
+from pydantic import BaseModel
+
 from app.reading import Reading
+from app.reading.header import QUANTITY_ROLES, At, Cell, area, role, search
 from app.reading.values import convert
 from app.schemas.cases import HiddenText, ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
@@ -23,7 +27,6 @@ from app.truth import FIELD_NAMES, SheetColumns
 openpyxl = importlib.import_module("openpyxl")
 _KEYS = FIELD_NAMES[DocumentType.delivery_sheet].lines
 _TOTAL = re.compile(r"(total|subtotal|sub-total|totais|soma)\b")
-At = tuple[int, int]  # row and column, from 1
 Quantities = list[Decimal | None]  # None: one that could not be read
 
 
@@ -31,10 +34,11 @@ class ColumnNotFound(ValueError):
     """The sheet does not have the named columns or header rows."""
 
 
-class Cell(NamedTuple):
-    text: str
-    value: Any  # None if not to be trusted: no saved result, an error or a boolean
-    unsaved: bool = False  # a formula with no saved result
+class SheetHeader(BaseModel):
+    """The columns that code proposes from the header."""
+
+    columns: SheetColumns | None  # None: nothing to propose
+    header_fingerprint: str  # empty when no header was found
 
 
 class Tab(NamedTuple):
@@ -100,42 +104,41 @@ def _index(letters: str) -> int:
     return reduce(lambda number, letter: number * 26 + ord(letter) - 64, letters, 0)
 
 
-def _area(tab: Tab, row: int, column: int) -> Any:
-    """The merged range that covers the cell, or None."""
-    for area in tab.merged:
-        if area.min_row <= row <= area.max_row:
-            if area.min_col <= column <= area.max_col:
-                return area
-    return None
-
-
 def _titled(tab: Tab, row: int, column: int) -> bool:
-    area = _area(tab, row, column)
-    return ((area.min_row, area.min_col) if area else (row, column)) in tab.filled
+    merged = area(tab.merged, row, column)
+    at = (merged.min_row, merged.min_col) if merged else (row, column)
+    return at in tab.filled
 
 
-def _table(tabs: list[Tab], columns: SheetColumns) -> Tab:
-    """The first visible tab with a title in every named column, or else in any."""
+def _table(tabs: list[Tab], columns: SheetColumns) -> list[Tab]:
+    """The visible tabs that fit the columns best: the first of them is read."""
     letters = [letter for key in _KEYS if (letter := getattr(columns, key))]
-    found = (
-        tab
-        for enough in (all, any)
-        for tab in tabs
-        if tab.visible
-        and enough(
+
+    def titled(tab: Tab, enough: Callable[[Iterable[bool]], bool]) -> bool:
+        return enough(
             any(_titled(tab, row, _index(letter)) for row in columns.header_rows)
             for letter in letters
         )
+
+    visible = [tab for tab in tabs if tab.visible]
+    found = [(tab, search(tab.shown, tab.merged)) for tab in visible]
+    rows = columns.header_rows
+    tiers = (
+        [tab for tab, own in found if own.columns == columns],
+        [tab for tab, own in found if own.header_rows == rows and titled(tab, all)],
+        [tab for tab in visible if titled(tab, all)],
+        [tab for tab in visible if titled(tab, any)],
     )
-    if (table := next(found, None)) is None:
+    if not (fit := next((tier for tier in tiers if tier), None)):
         raise ColumnNotFound("no visible tab has a title in the named columns and rows")
+    table = fit[0]
     last = max(column for _, column in table.filled)
     if absent := [letter for letter in letters if _index(letter) > last]:
         raise ColumnNotFound(f"the sheet has no column {', '.join(absent)}")
     end = max(columns.header_rows)
     if end > max(row for row, _ in table.filled):
         raise ColumnNotFound(f"the sheet has no row {end}")
-    return table
+    return fit
 
 
 def _printed(cell: Cell) -> str:
@@ -189,13 +192,13 @@ def _is_unfilled_line(
         return False  # a label of the footer
     if len(present) == 2:
         return True
-    # One name counts only if it is the only column, in the table and no note
-    if not together or not present or len(names) == 2:
+    if not present or any(_starts_total(cell.text) for cell in cells.values()):
         return False
-    if any(_starts_total(cell.text) for cell in cells.values()):
-        return False
-    area = _area(tab, row, present[0])
-    return area is None or area.min_col == area.max_col
+    merged = area(tab.merged, row, present[0])
+    if merged and merged.min_col != merged.max_col:
+        return False  # a note
+    text = cells[present[0]].text  # after a blank row, only what looks like a code
+    return together or (len(text.split()) <= 2 and any(c.isdigit() for c in text))
 
 
 def _field(tab: Tab, number: int, key: str, row: int, letter: str) -> ReadField:
@@ -230,12 +233,21 @@ def _fields(tab: Tab, columns: SheetColumns) -> list[ReadField]:
     above: Quantities = []  # of the lines so far that have something there
     since = 0  # in `above`, where the lines after the last total start
     together = True
+    titles = {
+        (column, cell.text.casefold())
+        for (row, column), cell in tab.shown.items()
+        if row in columns.header_rows
+    }
     for row in range(max(columns.header_rows) + 1, max(rows, default=0) + 1):
         if row in tab.hidden_rows:
             continue
         if not (cells := rows.get(row)):
             together = False
-        elif filled := cells.get(places.get("quantity", 0)):
+            continue
+        texts = {(n, cells[n].text.casefold()) for n in places.values() if n in cells}
+        if len(texts) > 1 and texts <= titles:
+            continue  # the header, printed again
+        if filled := cells.get(places.get("quantity", 0)):
             number = _quantity(filled)
             spans = [above, above[since:]]
             if number is not None and _is_total(cells, names, number, spans):
@@ -252,13 +264,48 @@ def _fields(tab: Tab, columns: SheetColumns) -> list[ReadField]:
     ]
 
 
-def _unread(tabs: list[Tab], table: Tab, quantity: int) -> int:
-    """The other visible tabs with quantities: only one table is read."""
+def _has_quantities(tab: Tab, quantity: int) -> bool:
+    """A number in the quantity column, or under any title of a quantity."""
+    titles: list[At] = []
+    for (row, column), cell in tab.shown.items():
+        if role(cell.text) in QUANTITY_ROLES:
+            merged = area(tab.merged, row, column)
+            last = merged.max_col if merged else column
+            titles += [(row, number) for number in range(column, last + 1)]
+    return any(
+        _has_number(cell)
+        and (column == quantity or any(c == column and r < row for r, c in titles))
+        for (row, column), cell in tab.shown.items()
+    )
+
+
+def _unread(tabs: list[Tab], fit: list[Tab], quantity: int) -> int:
+    """Only one table is read: not its rivals, nor another tab with quantities."""
+    table, *rivals = fit
     return sum(
-        any(at[1] == quantity and _has_number(cell) for at, cell in tab.shown.items())
+        tab in rivals or _has_quantities(tab, quantity)
         for tab in tabs
         if tab is not table
     )
+
+
+def _header(tabs: list[Tab]) -> SheetHeader:
+    """Of the first visible tab with a proposed quantity, or else with a header."""
+    found = [search(tab.shown, tab.merged) for tab in tabs if tab.visible]
+    headed = [own for own in found if own.header_rows]
+    counted = [own for own in headed if own.columns and own.columns.quantity]
+    if not (best := next(iter(counted or headed), None)):
+        return SheetHeader(columns=None, header_fingerprint="")
+    return SheetHeader(columns=best.columns, header_fingerprint=best.fingerprint)
+
+
+def read_header(content: bytes) -> SheetHeader:
+    """Code only. Bytes that are no workbook give an empty header."""
+    try:
+        tabs = _tabs(content)
+    except Exception:  # openpyxl raises many kinds of error for a bad file
+        tabs = []
+    return _header(tabs)
 
 
 def _read(content: bytes, columns: SheetColumns | None) -> Reading:
@@ -268,10 +315,11 @@ def _read(content: bytes, columns: SheetColumns | None) -> Reading:
         tabs, columns = [], None
     fields: list[ReadField] = []
     pages_read = 0
+    columns = columns or _header(tabs).columns
     if columns is not None:
-        table = _table(tabs, columns)
-        fields = _fields(table, columns)
-        pages_read = len(tabs) - _unread(tabs, table, _index(columns.quantity or ""))
+        fit = _table(tabs, columns)
+        fields = _fields(fit[0], columns)
+        pages_read = len(tabs) - _unread(tabs, fit, _index(columns.quantity or ""))
     return Reading(
         status=RunStatus.reading_error if columns is None else RunStatus.done,
         pages_received=len(tabs),
@@ -290,6 +338,9 @@ def _read(content: bytes, columns: SheetColumns | None) -> Reading:
 
 async def read_sheet(content: bytes, columns: SheetColumns | None = None) -> Reading:
     """Raises ColumnNotFound for columns or header rows that the sheet does not have.
+
+    Without `columns`, those that `read_header` proposes are read; a proposal
+    never raises.
 
     Bytes that are no workbook raise nothing: the status of the reading says it.
     """
