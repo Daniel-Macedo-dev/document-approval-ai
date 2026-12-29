@@ -17,6 +17,7 @@ Run from the repository root. They need only Docker, Git and Bash (Git Bash on W
 | `bash scripts/check.sh all` | all of the above, stopping at the first failure |
 
 The checks use their own Compose project and remove its containers and volumes at the end.
+To write the test durations that split the backend tests again, run `BACKEND_DURATIONS=1 bash scripts/check.sh backend` and commit `backend/.test_durations`.
 
 `bash scripts/check.sh shots [page]` captures the screens into `shots/` (ignored by Git), at 390 and 1440 px, light and dark. It is not a check and not part of `all`. A new screen adds a line to the list in `frontend/tests/shots.pages.ts`; no task writes its own capture script.
 

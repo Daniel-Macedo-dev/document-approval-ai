@@ -6,6 +6,7 @@ from sqlmodel import Session, col, select
 
 from app import checks
 from app.checks.common import (
+    as_amendment_number,
     as_cnpj,
     as_decimal,
     as_number,
@@ -13,7 +14,6 @@ from app.checks.common import (
     printed,
     read,
 )
-from app.checks.k7 import _amendment
 from app.checks.supplier import as_name, supplier_of_case
 from app.core.config import settings
 from app.flow import erp
@@ -99,7 +99,7 @@ def _other_case(
         fingerprint=document.fingerprint,
         supplier_cnpj=cnpj,
         number=document.number,
-        amendment_number=read(reading, "amendment_number", _amendment)[0],
+        amendment_number=read(reading, "amendment_number", as_amendment_number)[0],
         order_numbers=[number for number in numbers if number],
         total=read(reading, "total", as_decimal)[0],
         lines=[

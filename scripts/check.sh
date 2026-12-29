@@ -7,6 +7,7 @@ usage() {
   echo "usage: bash scripts/check.sh <lint|backend|flow|web|e2e|client|data|evals|secrets|all>" >&2
   echo "       bash scripts/check.sh shots [page]" >&2
   echo "       MODEL_MODE=live runs the path on the real model (e2e, shots path)" >&2
+  echo "       BACKEND_PARTS=2 runs the backend tests in two parts at once (backend, all)" >&2
   exit 2
 }
 
@@ -15,6 +16,13 @@ case ${1-} in
   shots) [[ $# -le 2 && ${2-all} =~ ^[a-z-]+$ ]] || usage ;;
   *) usage ;;
 esac
+
+# Writing the test durations again takes the whole suite in one part
+parts=1
+if [[ ($1 == backend || $1 == all) && ${BACKEND_DURATIONS-} != 1 ]]; then
+  parts=${BACKEND_PARTS-1}
+  [[ $parts == [12] ]] || { echo "check: BACKEND_PARTS must be 1 or 2, not '$parts'." >&2; exit 2; }
+fi
 
 cd "$(dirname "$0")/.."
 
@@ -46,20 +54,31 @@ down() {
   compose --profile check --profile e2e down --volumes --remove-orphans
 }
 
-# The trap below removes the whole project, so one that is already there stops here
-label="label=com.docker.compose.project=$project"
-containers=$(docker ps -aq --filter "$label")
-volumes=$(docker volume ls -q --filter "$label")
-if [[ -n $containers$volumes ]]; then
-  echo "check: project $project already has containers or volumes, so nothing was run." >&2
-  echo "If no check is running, remove it from the repository root with:" >&2
-  echo "docker compose -p $project --env-file .env.example -f compose.yml -f compose.override.yml -f scripts/compose.check.yml --profile check --profile e2e down --volumes --remove-orphans" >&2
-  exit 1
-fi
+# The trap below removes these projects, so one that is already there stops here
+projects=("$project")
+if ((parts == 2)); then projects+=("$project-1" "$project-2"); fi
+for name in "${projects[@]}"; do
+  label="label=com.docker.compose.project=$name"
+  containers=$(docker ps -aq --filter "$label")
+  volumes=$(docker volume ls -q --filter "$label")
+  if [[ -n $containers$volumes ]]; then
+    echo "check: project $name already has containers or volumes, so nothing was run." >&2
+    echo "If no check is running, remove it from the repository root with:" >&2
+    echo "docker compose -p $name --env-file .env.example -f compose.yml -f compose.override.yml -f scripts/compose.check.yml --profile check --profile e2e down --volumes --remove-orphans" >&2
+    exit 1
+  fi
+done
 
 tmp=$(mktemp -d)
 cleanup() {
-  down >/dev/null 2>&1 || echo "warning: could not remove project $project" >&2
+  local job name
+  # The parts stop first, or they could make containers after `down`. SIGKILL,
+  # because `compose run` hands the other signals to the container
+  for job in $(jobs -p); do kill -KILL -- "-$job" 2>/dev/null || true; done
+  wait 2>/dev/null
+  for name in "${projects[@]}"; do
+    project=$name down >/dev/null 2>&1 || echo "warning: could not remove project $name" >&2
+  done
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -89,12 +108,63 @@ check_lint() {
 }
 
 check_backend() {
+  local folder=$tmp options="" mount=()
+  if command -v cygpath >/dev/null; then folder=$(cygpath -m "$tmp"); fi
+  if ((parts == 2)); then
+    backend_in_parts "$folder/coverage"
+    return
+  fi
+  if [[ ${BACKEND_DURATIONS-} == 1 ]]; then
+    mkdir "$tmp/durations"
+    mount=(-v "$folder/durations:/durations")
+    options="--store-durations --clean-durations --durations-path=/durations/new"
+  fi
   down
   compose build check
-  compose run --rm -T check sh -euc '
+  compose run --rm -T "${mount[@]}" check sh -euc "
     alembic upgrade head
     alembic check
-    coverage run -m pytest tests
+    coverage run -m pytest tests $options
+    coverage report --fail-under=90"
+  # pytest-split ends the file without the newline that the text checks want
+  if [[ -n $options ]]; then
+    { cat "$tmp/durations/new" && echo; } >backend/.test_durations
+  fi
+}
+
+# One part of the tests, with its number before every line
+backend_part() {
+  compose run --rm -T -e COVERAGE_FILE="/coverage/part$1" -v "$2:/coverage" check sh -euc "
+    alembic upgrade head
+    alembic check
+    coverage run -m pytest tests --splits 2 --group $1" 2>&1 | sed -u "s/^/[part $1] /"
+}
+
+# Two parts at once, each in a Compose project with its own databases
+backend_in_parts() {
+  local part pid pids=() failed=0
+  mkdir "$tmp/coverage"
+  for part in 1 2; do project="$project-$part" compose build check; done
+
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  set -m # each part in a process group of its own, which cleanup can kill
+  for part in 1 2; do
+    # No input: a background group that reads the terminal is stopped
+    project="$project-$part" backend_part "$part" "$1" </dev/null &
+    pids+=("$!")
+  done
+  set +m
+  for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+  trap - INT TERM
+  ((!failed)) || { echo "backend: a part failed, so there is no coverage report." >&2; return 1; }
+
+  for part in 1 2; do
+    [[ -s $tmp/coverage/part$part ]] ||
+      { echo "backend: part $part left no coverage data, so there is no report." >&2; return 1; }
+  done
+  project="$project-1" compose run --rm --no-deps -T -v "$1:/coverage" check sh -euc '
+    coverage combine /coverage/part1 /coverage/part2
     coverage report --fail-under=90'
 }
 
