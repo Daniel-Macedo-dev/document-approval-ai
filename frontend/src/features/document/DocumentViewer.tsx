@@ -242,7 +242,7 @@ const AIR = 1
 // 2 px outline is half inside the air: it starts at the edge of the value and
 // ends 2 px from it. It has its own colour, 3:1 or more on white paper and on a
 // dark head, in grey too. Only the tint is mixed with the page: it only darkens,
-// so the text stays.
+// so it is light, and the light text of a dark head stays bright.
 function createMark(rect: Rect) {
   const mark = document.createElement("div")
   mark.dataset.testid = "place-mark"
@@ -260,7 +260,7 @@ function createMark(rect: Rect) {
   const tint = mark.appendChild(document.createElement("div"))
   Object.assign(tint.style, {
     height: "100%",
-    background: "rgb(250 204 21 / 0.35)",
+    background: "rgb(254 240 138 / 0.45)",
     mixBlendMode: "multiply",
   })
   return mark
