@@ -55,6 +55,158 @@ test("An unclear date is shown as printed, and a missing one in words", async ({
   ).toHaveCount(1)
 })
 
+test("A unit price keeps its decimals, and a day that does not exist stays text", async ({
+  page,
+}) => {
+  await open(page, answers.price)
+
+  await expect(page.getByRole("cell", { name: /33,335$/ })).toBeVisible()
+  await expect(page.getByRole("cell", { name: /6\.195,00/ })).toHaveCount(2)
+  await expect(page.getByRole("cell", { name: "2026-02-30" })).toBeVisible()
+  const check = page.getByRole("region", { name: /K5/ })
+  for (const text of [/33,334$/, /33,3349$/, /0,0009$/]) {
+    await expect(check.getByText(text)).toBeVisible()
+  }
+  await expect(page.getByText(/diferença de R\$\s0,0009/)).toBeVisible()
+})
+
+test("A part that could not be checked does not hide what failed", async ({
+  page,
+}) => {
+  await open(page, answers.mixed)
+
+  await expect(page.getByText("3 unidades acima do permitido.")).toBeVisible()
+  // The first citation on the page is the one under the sentence
+  await expect(page.getByText(/^Regra K4/).first()).toContainText(
+    "Política POL-04, seção 2.1",
+  )
+  const check = page.getByRole("region", { name: /K4/ })
+  await expect(check.getByText("—", { exact: true })).toHaveCount(1)
+  await expect(check.getByText("Código do item (item 2)")).toBeVisible()
+  // One column for the difference, also where nothing was expected
+  const [first, second] = await check
+    .getByRole("heading", { name: "Diferença" })
+    .all()
+  expect((await first.boundingBox())?.x).toBe((await second.boundingBox())?.x)
+})
+
+test("A decided case no longer says that it waits for a person", async ({
+  page,
+}) => {
+  await open(page, { ...answers.modelError, status: "sent_back" })
+
+  await expect(page.getByText("Devolvido ao remetente.")).toBeVisible()
+  await expect(page.getByText(/aguarda uma pessoa/)).toHaveCount(0)
+})
+
+test("Only an invoice has a total in its title", async ({ page }) => {
+  const { document } = answers.waiting
+  await open(page, {
+    ...answers.waiting,
+    total: null,
+    document: { ...document, type: "contract" },
+  })
+
+  const title = page
+    .locator("header")
+    .filter({ has: page.getByRole("heading", { level: 1 }) })
+  await expect(title).toContainText("Contrato")
+  await expect(title).not.toContainText("Total")
+})
+
+// Everything the checks send (backend/app/checks): a new one needs its words
+const sentKeys = `supplier recipient_cnpj supplier_cnpj supplier_name status
+  order order_number order_number_2 line line_total total freight other_charges
+  taxes discount lines.1.unit_price lines.1.line_total amount item items up_to
+  ordered delivered already_counted quantity sum units order_total maximum
+  charged percent earlier_documents case_id number received_at payable_id
+  payment_date`.split(/\s+/)
+const sentStatuses = {
+  supplier: ["active", "inactive"],
+  status: `open closed cancelled received reading checking waiting_review
+    waiting_approval approved rejected sent_back posting posted`.split(/\s+/),
+  order: ["open"],
+}
+// Separated by commas, as some of these names hold spaces
+const sentMissing = `buyer_cnpj,supplier_cnpj,supplier_name,recipient_cnpj,
+  supplier list,supplier,order,order_number,lines,lines.1.item,lines.1.quantity,
+  lines.1.unit_price,lines.1.line_total,freight,other_charges,taxes,discount,
+  total,counted cases,model,reading,erp,number,amendment_number,delivery of P-204,
+  LINE_ROUNDING_TOLERANCE,QUANTITY_TOLERANCE,TOTAL_TOLERANCE_PERCENT,
+  UNIT_PRICE_TOLERANCE,DUE_DATE_EARLY_TOLERANCE`.split(/,\s*/)
+
+test("Everything the checks send has words and its own format", async ({
+  page,
+}) => {
+  const special: Record<string, string> = {
+    received_at: "2026-11-21T13:00:00.123456+00:00",
+    payment_date: "2026-12-20",
+    sum: "51.125",
+  }
+  const found = [
+    Object.fromEntries(sentKeys.map((key) => [key, special[key] ?? "7"])),
+    ...Object.entries(sentStatuses).flatMap(([key, values]) =>
+      values.map((value) => ({ [key]: value })),
+    ),
+    ...sentMissing.map((missing) => ({ missing })),
+  ]
+  const [{ findings }] = answers.blocked.checks
+  await open(page, {
+    ...answers.blocked,
+    checks: [
+      {
+        rule: "K7",
+        result: "fail",
+        findings: found.map((values) => ({
+          ...findings[0],
+          expected: {},
+          found: values,
+        })),
+      },
+    ],
+  })
+
+  const check = page.getByRole("region", { name: /K7/ })
+  await expect(check.getByText("51,125")).toBeVisible()
+  await expect(check.getByText("20/12/2026")).toBeVisible()
+  await expect(check.getByText(/21\/11\/2026\D+\d{2}:00/)).toBeVisible()
+  await expect(check.getByText("Preço unitário (item 1)").first()).toBeVisible()
+  await expect(
+    check.getByText(/Outro dado|Dado não identificado|⟦/),
+  ).toHaveCount(0)
+  const raw = [
+    ...sentKeys,
+    ...Object.values(sentStatuses).flat(),
+    ...sentMissing,
+  ]
+  for (const text of raw) {
+    await expect(check.getByText(text, { exact: true }), text).toHaveCount(0)
+  }
+})
+
+test("A server error offers to try again, and then the page opens", async ({
+  page,
+}) => {
+  const answer = answers.waiting
+  let failing = true
+  await page.route(`**/api/v1/cases/${answer.id}`, (route) =>
+    failing
+      ? route.fulfill({ status: 500, json: { detail: "Invented failure" } })
+      : route.fulfill({ json: answer }),
+  )
+  await page.goto(`/cases/${answer.id}`)
+
+  // The page asks three times, with a pause, before it gives up
+  const retry = page.getByRole("button", { name: "Tentar novamente" })
+  await expect(retry).toBeVisible({ timeout: 15000 })
+  failing = false
+  await retry.click()
+
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    answer.document.number!,
+  )
+})
+
 test("The blocked invoice has no serious accessibility violation", async ({
   page,
 }) => {

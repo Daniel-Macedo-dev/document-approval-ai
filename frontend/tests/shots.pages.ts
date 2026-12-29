@@ -105,6 +105,7 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["parts", "all", "admin", parts],
   ["parts", "grey", "admin", partsGrey],
   ["document", "812-blocked", "admin", casePage(answers.blocked)],
+  ["document", "mixed-findings", "admin", casePage(answers.mixed)],
   ["document", "819-waiting", "admin", casePage(answers.waiting)],
   ["document", "819-posted", "admin", casePage(answers.posted)],
   ["document", "reading", "admin", casePage(answers.reading)],

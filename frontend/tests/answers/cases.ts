@@ -276,6 +276,81 @@ export const answers = {
     },
   }),
   unclear,
+  // A unit price with 4 decimals, and a due date that is no day of the calendar
+  price: answer(825, "000825", {
+    status: "waiting_review",
+    total: "6195.00",
+    fields: invoiceFields(
+      "000825",
+      "2026-11-20",
+      "2026-02-30",
+      ["33.335", "33,335"],
+      ["6195.00", "6.195,00"],
+    ),
+    checks: [
+      {
+        rule: "K5",
+        result: "fail",
+        findings: [
+          finding("3.2", {
+            reason: "price_above_contract",
+            expected: { unit_price: "33.3340" },
+            found: { unit_price: "33.3349" },
+            difference: { amount: "0.0009", percent: "0.00" },
+            fields: ["lines.1.unit_price"],
+          }),
+        ],
+      },
+    ],
+  }),
+  // A fail that holds, first, a part that could not be checked
+  mixed: answer(826, "000826", {
+    status: "waiting_review",
+    total: "1766.76",
+    fields: invoiceFields(
+      "000826",
+      "2026-11-20",
+      "2026-12-20",
+      ["33.335", "33,335"],
+      ["1766.76", "1.766,76"],
+    ),
+    checks: [
+      {
+        rule: "K4",
+        result: "fail",
+        findings: [
+          finding("2.3", {
+            reason: "data_missing",
+            found: { missing: "lines.2.item" },
+            passage: {
+              id: id(43),
+              policy_code: "POL-04",
+              section: "3.1",
+              text: "A planilha informa o fornecedor, o número da própria planilha, o número do pedido, o código de cada item e a quantidade entregue.",
+            },
+          }),
+          finding("3.2", {
+            passage: {
+              id: id(42),
+              policy_code: "POL-04",
+              section: "2.1",
+              text: "A tolerância de quantidade é de 0 unidade: a soma faturada de cada item não pode passar da quantidade pedida nem da quantidade entregue.",
+            },
+            reason: "quantity_above_allowed",
+            expected: {
+              item: "P-204",
+              ordered: "50",
+              already_counted: "3",
+              up_to: "50",
+            },
+            found: { item: "P-204", quantity: "50", sum: "53" },
+            difference: { units: "3" },
+            fields: ["lines.1.quantity"],
+          }),
+        ],
+      },
+    ],
+  }),
   hiddenText: answer(824, "000819", {
     hidden_text: [
       { page: 1, words: longWords },
