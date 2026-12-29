@@ -2,13 +2,14 @@
 
 import asyncio
 import io
+import time
 import uuid
 from collections.abc import Generator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import pypdfium2
 import pytest
@@ -16,9 +17,10 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select, text
 
 from app import crud
-from app.checks import BUILT
+from app.checks import BUILT, Facts
 from app.core.config import settings
 from app.core.db import engine
+from app.flow import erp as erp_client
 from app.flow import graph, tasks
 from app.flow.setup import set_up
 from app.flow.store import save_reading
@@ -31,6 +33,7 @@ from app.statuses import (
     DocumentType,
     FieldState,
     Role,
+    Rule,
     RunStatus,
 )
 from app.truth import TruthFile
@@ -299,14 +302,18 @@ def test_an_invoice_is_read_checked_and_waits_for_a_person(
         id=case_id,
     )
     assert copied == [(VALE, "PO4471", truth.fields["total"].value)]
-    assert job_states() == ["succeeded"]
+    assert job_states() == []
 
 
+@pytest.mark.parametrize("left_in", [CaseStatus.received, CaseStatus.reading])
 @pytest.mark.usefixtures("story")
-def test_a_job_that_was_never_queued_is_queued(readings: Readings, ana: Person) -> None:
+def test_a_job_that_was_never_queued_is_queued(
+    left_in: CaseStatus, readings: Readings, ana: Person
+) -> None:
     """The server can die between what a route records and its job."""
     case_id = readings.send(ana, reading_of("inv-12"))
     sql("DELETE FROM procrastinate_jobs")
+    sql("UPDATE work_case SET status = :s WHERE id = :id", s=left_in, id=case_id)
 
     recover()
     recover()  # finds the job of the first one
@@ -343,12 +350,13 @@ def test_the_job_of_a_dead_worker_is_queued_again(
     run_jobs()
 
     assert status(case_id) == CaseStatus.waiting_approval
-    assert job_states() == ["succeeded"]
+    assert job_states() == []  # a job that succeeded is removed
 
 
+@pytest.mark.parametrize("job", ["retried", "lost"])
 @pytest.mark.usefixtures("story")
 def test_a_step_that_was_cut_off_runs_again_and_reads_once(
-    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+    job: str, readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     case_id = readings.send(ana, reading_of("inv-12"))
     real = graph.record_checks
@@ -361,6 +369,9 @@ def test_a_step_that_was_cut_off_runs_again_and_reads_once(
     assert status(case_id) == CaseStatus.checking
 
     monkeypatch.setattr(graph, "record_checks", real)
+    if job == "lost":  # it died with the database
+        sql("DELETE FROM procrastinate_jobs")
+        recover()
     sql("UPDATE procrastinate_jobs SET scheduled_at = NULL")  # not in 10 seconds
     run_jobs()
 
@@ -380,8 +391,256 @@ def test_a_second_job_leaves_a_waiting_case_as_it_is(
     run_jobs()
 
     assert status(case_id) == CaseStatus.waiting_approval
-    assert job_states() == ["succeeded", "succeeded"]
+    assert job_states() == []
     assert readings.made == 1
+
+
+def run_every_attempt() -> None:
+    """The first run of a job and its five retries, without their waits."""
+    for _ in range(6):
+        sql("UPDATE procrastinate_jobs SET scheduled_at = NULL")
+        run_jobs()
+
+
+def paused(case_id: str) -> bool:
+    """Whether the graph of the case waits for a person."""
+    rows = sql(
+        "SELECT 1 FROM checkpoint_writes"
+        " WHERE thread_id = :id AND channel = '__interrupt__'",
+        id=case_id,
+    )
+    return bool(rows)
+
+
+def given_up(case_id: str, type: DocumentType = DocumentType.invoice) -> None:
+    """A person has the case, and no check of its type says anything about it."""
+    assert status(case_id) == CaseStatus.waiting_review
+    nothing = ("cannot_check", "data_missing")
+    assert results(case_id) == dict.fromkeys(CHECKS[type], nothing)
+
+
+@pytest.mark.parametrize("step", ["read", "check"])
+@pytest.mark.usefixtures("story")
+def test_a_step_that_always_fails_ends_with_a_person(
+    step: str,
+    readings: Readings,
+    ana: Person,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    case_id = readings.send(ana, reading_of("inv-12"))
+    failures: list[object] = []
+
+    def fail(*_: object) -> NoReturn:
+        failures.append(None)
+        raise RuntimeError("broken for good")
+
+    if step == "read":
+
+        async def read(content: bytes, type: DocumentType) -> Reading:  # noqa: ARG001
+            fail()
+
+        monkeypatch.setattr("app.reading.read_document", read)
+    else:
+        monkeypatch.setitem(BUILT, Rule.K3, fail)
+
+    run_every_attempt()
+
+    assert len(failures) == 6
+    given_up(case_id)
+    assert paused(case_id)
+    assert job_states() == ["failed"]
+    (logged,) = [r for r in caplog.records if r.name == tasks.__name__]
+    assert logged.exc_info
+    assert str(logged.exc_info[1]) == "broken for good"
+    runs = sql("SELECT status FROM run")
+    expected = RunStatus.reading_error if step == "read" else RunStatus.done
+    assert runs == [(expected,)]
+
+
+@pytest.mark.usefixtures("story")
+def test_a_job_that_came_back_too_often_is_not_run(
+    readings: Readings, ana: Person
+) -> None:
+    """Each worker that takes it dies, and recover retries it with no limit."""
+    case_id = readings.send(ana, reading_of("inv-12"))
+    sql("UPDATE procrastinate_jobs SET attempts = 6")
+
+    run_jobs()
+
+    assert readings.made == 0
+    given_up(case_id)
+    assert paused(case_id)
+
+
+@pytest.mark.parametrize("returns", [True, False], ids=["returns", "stays-away"])
+@pytest.mark.usefixtures("story")
+def test_an_erp_that_is_away_is_asked_again(
+    returns: bool,
+    readings: Readings,
+    ana: Person,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    case_id = readings.send(ana, reading_of("inv-12"))
+    real = erp_client.call
+
+    async def away(tool: str, /, **_: object) -> None:
+        raise erp_client.ErpUnavailable(tool)
+
+    monkeypatch.setattr(erp_client, "call", away)
+    run_jobs()
+    assert (status(case_id), job_states()) == (CaseStatus.checking, ["todo"])
+    assert results(case_id) == {}
+
+    if returns:
+        monkeypatch.setattr(erp_client, "call", real)
+    run_every_attempt()
+
+    if returns:
+        assert status(case_id) == CaseStatus.waiting_approval
+    else:
+        assert status(case_id) == CaseStatus.waiting_review
+        assert results(case_id)["K1"] == ("cannot_check", "erp_unavailable")
+        assert paused(case_id)
+
+
+def failed_job(case_id: str) -> None:
+    sql(
+        "INSERT INTO procrastinate_jobs (queue_name, task_name, lock, status)"
+        " VALUES ('default', 'process_case', :id, 'failed')",
+        id=case_id,
+    )
+
+
+@pytest.mark.parametrize(
+    "left_in", [CaseStatus.received, CaseStatus.reading, CaseStatus.checking]
+)
+def test_a_lost_case_whose_job_failed_is_given_up(
+    left_in: CaseStatus, session: Session, sender: uuid.UUID
+) -> None:
+    """Also when the database was away as the job tried to give the case up."""
+    read = reading_of("inv-12") if left_in == CaseStatus.checking else None
+    case_id = str(stored_case(session, sender, read, status=left_in).id)
+    failed_job(case_id)
+
+    recover()
+    given_up(case_id)
+    run_jobs()
+    recover()
+
+    assert paused(case_id)
+    assert job_states() == ["failed"]  # not queued again
+
+
+def test_a_case_that_cannot_be_recovered_does_not_stop_the_others(
+    session: Session,
+    sender: uuid.UUID,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    for _ in range(2):
+        failed_job(str(stored_case(session, sender, None).id))
+    real = tasks.give_up
+    tried: list[uuid.UUID] = []
+
+    def first_fails(session: Session, case_id: uuid.UUID) -> None:
+        tried.append(case_id)
+        if len(tried) == 1:
+            raise RuntimeError("this one cannot")
+        real(session, case_id)
+
+    monkeypatch.setattr(tasks, "give_up", first_fails)
+
+    recover()
+
+    assert status(str(tried[0])) == CaseStatus.received
+    assert status(str(tried[1])) == CaseStatus.waiting_review
+    assert str(tried[0]) in caplog.text
+
+
+@pytest.mark.parametrize("job", ["lost", "stalled"])
+def test_two_recoveries_at_once_queue_a_case_once(
+    job: str, readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    readings.send(ana, reading_of("inv-12"))
+    if job == "lost":
+        sql("DELETE FROM procrastinate_jobs")
+    else:
+        sql("UPDATE procrastinate_jobs SET status = 'doing'")  # with no worker
+    real_stalled = tasks.app.job_manager.get_stalled_jobs
+    real_lost = tasks._lost_cases
+
+    # Slow, so that without a lock both would see the same cases and jobs
+    async def stalled(**arguments: Any) -> Any:
+        found = await real_stalled(**arguments)
+        await asyncio.sleep(0.5)
+        return found
+
+    def lost() -> Any:
+        found = real_lost()
+        time.sleep(0.5)
+        return found
+
+    monkeypatch.setattr(tasks.app.job_manager, "get_stalled_jobs", stalled)
+    monkeypatch.setattr(tasks, "_lost_cases", lost)
+
+    async def two_workers() -> None:
+        async with tasks.app.open_async():
+            await asyncio.gather(tasks.recover(0), tasks.recover(0))
+
+    asyncio.run(asyncio.wait_for(two_workers(), WAIT_SECONDS))
+
+    assert job_states() == ["todo"]
+
+
+@pytest.mark.usefixtures("story")
+def test_finished_jobs_do_not_pile_up(readings: Readings, ana: Person) -> None:
+    tasks.queue_case(uuid.uuid4())  # there is no such case, so its job fails
+    sql("UPDATE procrastinate_jobs SET attempts = 5")
+    case_id = readings.send(ana, reading_of("inv-12"))
+    sql("DELETE FROM procrastinate_jobs WHERE lock = :id", id=case_id)
+
+    async def queue_recover() -> None:
+        async with tasks.app.open_async():
+            await tasks.recover.defer_async(timestamp=0)
+
+    for _ in range(3):
+        asyncio.run(asyncio.wait_for(queue_recover(), WAIT_SECONDS))
+        run_jobs()
+
+    assert status(case_id) == CaseStatus.waiting_approval
+    # A periodic run that the worker queued as it stopped may still wait
+    finished = sql(
+        "SELECT task_name, status::text FROM procrastinate_jobs WHERE status <> 'todo'"
+    )
+    assert finished == [("process_case", "failed")]
+
+
+@pytest.mark.usefixtures("story")
+def test_a_late_check_writes_nothing_over_a_routed_case(
+    session: Session, sender: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A worker is frozen before it gathers, and another one routes the case."""
+    case = stored_case(session, sender, reading_of("inv-12"), status=CaseStatus.reading)
+    case_id = str(case.id)
+    real = graph.gather
+
+    async def away(tool: str, /, **_: object) -> None:
+        raise erp_client.ErpUnavailable(tool)
+
+    async def late(session: Session, case: WorkCase) -> Facts:
+        monkeypatch.setattr(graph, "gather", real)
+        other = asyncio.to_thread(graph.check, {"case_id": case_id})
+        await asyncio.wait_for(other, WAIT_SECONDS)
+        monkeypatch.setattr(erp_client, "call", away)
+        return await real(session, case)
+
+    monkeypatch.setattr(graph, "gather", late)
+
+    graph.check({"case_id": case_id})
+
+    assert status(case_id) == CaseStatus.waiting_approval
+    assert {result for result, _ in results(case_id).values()} == {"pass"}
 
 
 @pytest.mark.usefixtures("story")

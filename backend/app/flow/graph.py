@@ -21,6 +21,7 @@ from sqlmodel import Session
 from app import reading
 from app.core.config import settings
 from app.core.db import engine
+from app.flow.erp import ErpUnavailable
 from app.flow.facts import gather
 from app.flow.store import record_checks, run_checks, save_reading
 from app.models import Document, Run, WorkCase, get_datetime_utc
@@ -62,7 +63,8 @@ def read(state: State) -> None:
         session.commit()
 
 
-def check(state: State) -> None:
+def check(state: State, *, retry_erp: bool = False) -> None:
+    """With `retry_erp`, an ERP that does not answer fails the step."""
     with Session(engine) as session:
         case, _ = _load(session, state)
         if case.status not in (CaseStatus.reading, CaseStatus.checking):
@@ -73,6 +75,13 @@ def check(state: State) -> None:
             change_status(session, case, CaseStatus.checking)
             session.commit()
         facts = asyncio.run(gather(session, case))
+        if retry_erp and not facts.erp_answered:
+            raise ErpUnavailable("no answer: the case is to be checked again")
+        # Another worker may have routed the case meanwhile. The lock holds the
+        # row until the commit
+        session.refresh(case, with_for_update=True)
+        if case.status not in (CaseStatus.reading, CaseStatus.checking):
+            return
         record_checks(session, case, facts, run_checks(facts))
         session.commit()
 
@@ -81,12 +90,16 @@ def wait(state: State) -> None:
     interrupt(state["case_id"])  # nothing is written in this step
 
 
-async def advance(case_id: uuid.UUID) -> None:
+async def advance(case_id: uuid.UUID, *, retry_erp: bool = False) -> None:
     """Takes a case as far as it can go without a person."""
     config: RunnableConfig = {"configurable": {"thread_id": str(case_id)}}
+
+    def check_step(state: State) -> None:
+        check(state, retry_erp=retry_erp)
+
     async with AsyncPostgresSaver.from_conn_string(settings.LIBPQ_URL) as saver:
         builder = StateGraph(State)  # ty: ignore[invalid-argument-type]  # a TypedDict
-        builder.add_sequence([("read", read), ("check", check), ("wait", wait)])
+        builder.add_sequence([("read", read), ("check", check_step), ("wait", wait)])
         builder.add_edge(START, "read")
         graph = builder.compile(checkpointer=saver)
         snapshot = await graph.aget_state(config)
