@@ -453,7 +453,7 @@ def test_a_file_that_passes_the_memory_limit_is_refused(
 ) -> None:
     # With so much time, only the limit of memory can end it under 5 seconds
     monkeypatch.setattr(settings, "OPENING_SECONDS", 60)
-    monkeypatch.setattr(settings, "OPENING_MEMORY_MB", 512)
+    monkeypatch.setattr(settings, "OPENING_MEMORY_MB", 256)
     assert safety.check(workbook(), SHEET, "a.xlsx") == 1  # enough for a good one
 
     assert refusal(build(), SHEET) == "too_large"
@@ -463,7 +463,7 @@ def test_the_hidden_text_of_one_such_tab_fits_the_memory_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(settings, "OPENING_SECONDS", 60)
-    monkeypatch.setattr(settings, "OPENING_MEMORY_MB", 512)
+    monkeypatch.setattr(settings, "OPENING_MEMORY_MB", 256)
 
     assert safety.check(hidden_text_of_tabs(1), SHEET, "a.xlsx") == 1
 
