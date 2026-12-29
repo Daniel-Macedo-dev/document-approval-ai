@@ -106,9 +106,11 @@ export function Decision({
   const note = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!focusDue.current || isPending || loading) return
+    // Success can be rendered before its case: the button has yet to go
+    if (isSuccess && approvable) return
     focusDue.current = false
     if (document.activeElement === document.body) note.current?.focus()
-  }, [isPending, loading])
+  }, [isPending, loading, isSuccess, approvable])
 
   const approve = (event: MouseEvent) => {
     // Not the second click of a double click: the button may have gone and come
