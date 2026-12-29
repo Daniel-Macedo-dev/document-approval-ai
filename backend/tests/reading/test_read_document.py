@@ -1221,3 +1221,85 @@ def test_the_next_line_starts_under_the_lowest_line_of_the_one_before(
             for name in NUMBERS:
                 _, bottom = corner(reading, f"lines.{number}.{name}")
                 assert bottom == pytest.approx(y, abs=3), (number, name)
+
+
+@pytest.mark.parametrize("given", [0, 1])
+@pytest.mark.parametrize(
+    ("name", "field"), [("inv-29", "due_date"), ("inv-16", "order_number")]
+)
+def test_a_second_value_that_the_answer_left_out_is_given(
+    model: FakeModel, name: str, field: str, given: int
+) -> None:
+    reply = truth_answer(name)
+    both: list[str] = reply[f"{field}s"]  # type: ignore[assignment]
+    reply[f"{field}s"] = [both[given]]
+    model.reply = reply
+
+    reading = read(dataset.pdf_path(name).read_bytes())
+
+    first, second = (fields(reading)[key] for key in (field, f"{field}.2"))
+    assert (first.original_text, second.original_text) == (both[given], both[1 - given])
+    for found in (first, second):
+        assert (found.state, found.page) == (FieldState.found, 1)
+    assert first.boxes != second.boxes
+
+
+@pytest.mark.parametrize(
+    ("added", "field", "second"),
+    [
+        # The label above the value, and in a column of its own
+        ([(300, 560, "Vencimento"), (300, 548, "15/01/2027")], "due_date", True),
+        ([(40, 560, "Vencimento:"), (200, 560, "15/01/2027")], "due_date", True),
+        # The number of an instalment names its date
+        ([(40, 560, "002 15/01/2027 600,00")], "due_date", True),
+        ([(40, 560, "Pedidos: PO-4471, PO-9000")], "order_number", True),
+        # A date or a number of something else
+        ([(40, 560, "Entrega do pedido em 15/01/2027")], "due_date", False),
+        ([(40, 560, "Data de entrega: 15/01/2027")], "due_date", False),
+        (
+            [(40, 560, "Vencimento:"), (40, 548, "Entrega: 15/01/2027")],
+            "due_date",
+            False,
+        ),
+        ([(40, 560, "Pedido em 15/01/2027, NOTA 9000")], "order_number", False),
+        ([(40, 560, "Pedido anterior: 2, nota PO-9000")], "order_number", False),
+    ],
+)
+def test_only_a_value_that_the_page_names_is_a_second_one(
+    model: FakeModel, added: list[tuple[float, float, str]], field: str, second: bool
+) -> None:
+    page = [*invoice_page(), *(Write(x, y, words) for x, y, words in added)]
+    model.reply = answer()
+
+    found = fields(read(make_pdf(page)))
+
+    assert found[field].state == FieldState.found
+    assert (f"{field}.2" in found) == second
+    if second:
+        assert found[f"{field}.2"].state == FieldState.found
+
+
+@pytest.mark.parametrize(
+    ("added", "changes", "field"),
+    [
+        # More than one other
+        (
+            ["Vencimento 15/01/2027", "Vencimento 15/02/2027"],
+            {},
+            "due_date",
+        ),
+        (["Pedido PO-9000 e PO-9001"], {}, "order_number"),
+        # The page names another one and not the one given
+        ([], {"due_dates": ["17/11/2026"]}, "due_date"),
+    ],
+)
+def test_a_value_beside_others_that_the_page_names_is_unclear(
+    model: FakeModel, added: list[str], changes: dict[str, object], field: str
+) -> None:
+    lines = [Write(40, 560 - 14 * n, words) for n, words in enumerate(added)]
+    model.reply = answer(**changes)
+
+    found = fields(read(make_pdf([*invoice_page(), *lines])))
+
+    assert found[field].state == FieldState.unclear
+    assert f"{field}.2" not in found

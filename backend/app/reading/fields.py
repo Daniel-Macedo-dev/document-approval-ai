@@ -6,7 +6,7 @@ from itertools import combinations, pairwise, product
 
 from app.core.config import settings
 from app.reading.answer import InvoiceAnswer
-from app.reading.pdf import Word
+from app.reading.pdf import Word, normalize
 from app.reading.search import Place, Text
 from app.reading.values import convert
 from app.schemas.cases import ReadField
@@ -24,6 +24,12 @@ _CHARGES = {
 }
 _LABELS = {label for labels in _CHARGES.values() for label in labels} | {"icms"}
 _AMOUNTS = {*_COLUMNS, *_CHARGES, "total"}  # money and quantities
+# What names a due date or an order number on a page. On a DANFE the number of an
+# instalment names its date
+_NAMED_BY = {
+    "due_date": r"\bven[cç]\w*|\bvcto\b|(?<![\w.,/-])00\d\b",
+    "order_number": r"\bpedidos?\b|\bordem de compra\b",
+}
 
 Line = dict[str, str | None]
 
@@ -137,17 +143,101 @@ def _columns(places: dict[str, list[Place]]) -> dict[str, Place]:
     return _in_order(places, [name for name in names if name not in doubted])
 
 
+def _key(name: str, value: str) -> str:
+    """The same for two ways of writing one value."""
+    return re.sub(r"\W", "", convert(name, value) or value).upper().lstrip("0")
+
+
 def _one_or_two(name: str, printed: list[str]) -> Line:
     """The first value and, when the answer has a different one, the second."""
-
-    def key(value: str) -> str:
-        return re.sub(r"\W", "", convert(name, value) or value).upper().lstrip("0")
-
     values = [value for value in map(_clean, printed) if value]
     found: Line = {name: values[0] if values else None}
-    if other := next((v for v in values if key(v) != key(values[0])), None):
+    first = _key(name, values[0]) if values else ""
+    if other := next((v for v in values if _key(name, v) != first), None):
         found[f"{name}.2"] = other
     return found
+
+
+def _near(place: Place, words: list[Word]) -> list[Word]:
+    """The words of the page that may label a place: a watermark is none."""
+    return [
+        word
+        for word in words
+        if word.page == place.page and word.chars[0].size <= 1.5 * place.size
+    ]
+
+
+def _on_line(place: Place, words: list[Word]) -> list[Word]:
+    """Those left of a place on its line, from left to right."""
+    left = [
+        word
+        for word in _near(place, words)
+        if abs(word.chars[0].y - place.y) <= 0.5 * place.size
+        and word.chars[0].box[0] < place.x
+    ]
+    return sorted(left, key=lambda word: word.chars[0].box[0])
+
+
+def _above(place: Place, cells: list[list[Word]], height: float) -> list[Word]:
+    """The cell that heads the column of a place: of those above it by `height`
+    at most, the one furthest right that starts before the place ends."""
+    heads = {cell[0].chars[0]: cell for cell in cells}
+    over = [
+        word
+        for word in _near(place, [cell[0] for cell in cells])
+        if 0.5 * place.size < word.chars[0].y - place.y <= height
+        and word.chars[0].box[0] < place.boxes[0][2]
+    ]
+    best = max(over, key=lambda word: word.chars[0].box[0], default=None)
+    return heads[best.chars[0]] if best else []
+
+
+def _shape(name: str, value: str) -> str:
+    """A pattern for the values written the way this one is."""
+    if name == "due_date":
+        return r"\d{2}/\d{2}/\d{4}"
+    # With letters in front, a number of any length; alone, one as long as this
+    return re.sub(
+        r"\d+",
+        lambda run: r"\d+" if value[0].isalpha() else rf"\d{{{len(run[0])}}}",
+        re.escape(normalize(value)),
+    )
+
+
+def _named(name: str, value: str, text: Text) -> dict[str, tuple[str, Place]]:
+    """By key, each value written like this one that the page names as its kind."""
+    shape = _shape(name, value)
+    # the label, and then no digit but those of the values listed before
+    label = rf"(?:{_NAMED_BY[name]})\D{{0,25}}?(?:(?:{shape})(?: e | ?[,/;&+] ?))*$"
+    found: dict[str, tuple[str, Place]] = {}
+    for written in text.written(shape):
+        for place in text.find(written):
+            captions = [_on_line(place, text.words)]
+            if place.cell[0] == place.span[0]:  # it opens its cell: a label above
+                captions.append(_above(place, text.cells, 2 * place.size))
+            if any(
+                re.search(label, "".join(f"{w.text} " for w in words), re.IGNORECASE)
+                for words in captions
+            ):
+                found.setdefault(_key(name, written), (written, place))
+    return found
+
+
+def _left_out(name: str, header: Line, text: Text) -> dict[str, Place | None]:
+    """When the answer has one value and the page names another: adds the second
+    to `header` and gives its place, or, when it is not clear which the values
+    are, takes the place of the first away."""
+    value = header[name]
+    if value is None or f"{name}.2" in header:
+        return {}
+    others = _named(name, value, text)
+    own = others.pop(_key(name, value), None)
+    if not others:
+        return {}
+    if own is None or len(others) > 1:
+        return {name: None}
+    ((header[f"{name}.2"], place),) = others.values()
+    return {f"{name}.2": place}
 
 
 def _label(place: Place, words: list[Word]) -> str | None:
@@ -293,14 +383,22 @@ def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
     rows = _rows(text, lines)
     lists = {"due_date": answer.due_dates, "order_number": answer.order_numbers}
     header: Line = {}
+    settled: dict[str, Place | None] = {}  # places the answer alone does not give
     for name in names.header:
         if name in lists:
             header |= _one_or_two(name, lists[name])
+            settled |= _left_out(name, header, text)
         else:
             header[name] = _clean(getattr(answer, name))
     total = _header_place("total", header["total"], text, rows)
     fields = [
-        _field(name, printed, _header_place(name, printed, text, rows, total))
+        _field(
+            name,
+            printed,
+            settled[name]
+            if name in settled
+            else _header_place(name, printed, text, rows, total),
+        )
         for name, printed in header.items()
     ]
     for number, (line, row) in enumerate(zip(lines, rows, strict=True), start=1):

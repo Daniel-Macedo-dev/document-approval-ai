@@ -59,14 +59,20 @@ def _gap(last: Char, char: Char) -> str:
 class Text:
     def __init__(self, words: list[Word]) -> None:
         self.words = words
+        self.cells: list[list[Word]] = []  # words that stand close on one line
         letters: list[str] = []
         self._chars: list[tuple[int, Char] | None] = []
         last: Word | None = None
         for word in words:
-            if last:  # "\f": a value never runs from one page to the next
-                same = word.page == last.page
-                letters.append(_gap(last.chars[-1], word.chars[0]) if same else "\f")
+            gap = "\f"  # a value never runs from one page to the next
+            if last:
+                if word.page == last.page:
+                    gap = _gap(last.chars[-1], word.chars[0])
+                letters.append(gap)
                 self._chars.append(None)
+            if gap != " ":
+                self.cells.append([])
+            self.cells[-1].append(word)
             last = word
             for char in word.chars:
                 letters.extend(char.text)
@@ -119,6 +125,11 @@ class Text:
             x, y, size = first.box[0], first.y, first.size
             places.append(Place(page, boxes, x, y, size, (start, end), cell))
         return places
+
+    def written(self, shape: str) -> list[str]:
+        """Each whole word or number of the text that the pattern `shape` matches."""
+        found = re.finditer(f"{_BEFORE}(?:{shape}){_AFTER}", self.text)
+        return list(dict.fromkeys(match[0] for match in found))
 
     def lowest_baseline(self, place: Place) -> float:
         """That of the lowest line of a place."""
