@@ -853,3 +853,31 @@ def test_a_line_that_starts_on_two_lines_takes_no_number_of_the_next_row(
     model.reply = answer(lines=[first])
 
     assert line_states(read(make_pdf(page)), *NUMBERS) == states
+
+
+def test_a_size_is_no_quantity_when_the_next_row_holds_the_same_number(
+    model: FakeModel,
+) -> None:
+    rows = [
+        ("DG-05", "Desengraxante industrial 5 L", "40", "74,50", "2.980,00"),
+        ("SL-18", "Solvente de limpeza 18 L", "5", "212,00", "1.060,00"),
+    ]
+    page: list[Write | Box] = [
+        Write(x, y, cell)
+        for y, cells in zip((650, 638), rows, strict=True)
+        for x, cell in zip((40, 110, 300, 390, 480), cells, strict=True)
+    ]
+    first = {
+        "item": "DG-05",
+        "description": "Desengraxante industrial",
+        "quantity": "5",
+        "unit_price": "40",
+        "line_total": "2.980,00",
+    }
+    model.reply = answer(lines=[first])
+
+    reading = read(make_pdf(page))
+
+    assert line_states(reading, "description", *NUMBERS) == (
+        ["unclear"] * 3 + ["found"]
+    )

@@ -246,12 +246,12 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
             for p in places[n]
             if not any(d.cell[0] < p.span[0] < d.cell[1] for d in descriptions)
         ]
-    misread = quantities and not places["quantity"]
-    # The numbers of a line are on its baseline: one just below belongs to the
-    # next row, also when the answer gives no number of this one
+    # The numbers of a line are beside its start: one below belongs to the next
+    # row, also when the answer gives no number of this one
     if row:
         for n in _COLUMNS:
             places[n] = [p for p in places[n] if _beside(p, row.anchor, text)]
+    misread = quantities and not places["quantity"]
     chosen = _columns(places)
     chosen |= {n: places[n][0] for n in ("item", "description") if places[n]}
     # With the quantity taken from the description, the model may be one column
