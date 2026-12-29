@@ -1,11 +1,15 @@
-# ruff: noqa: ARG001  (the arguments are the contract; nothing reads them yet)
+# ruff: noqa: ARG001  (the arguments of the routes not built yet are the contract)
 import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from sqlmodel import col, func, select
 
-from app.api.deps import get_current_user
-from app.api.refusal import REFUSALS, RefusalRoute, not_built
+from app.api.deps import CurrentUser, SessionDep, get_current_user
+from app.api.refusal import REFUSALS, RefusalRoute, Refused, not_built
+from app.decisions.rules import only_sent_by, visible
+from app.flow.view import case_row, case_view, checks_of, supplier_names, with_erp
+from app.models import Document, User, WorkCase
 from app.schemas.cases import (
     Case,
     CaseList,
@@ -13,6 +17,7 @@ from app.schemas.cases import (
     HistoryEntry,
     SheetColumnsUpdate,
 )
+from app.schemas.errors import RefusalCode
 from app.statuses import CaseStatus, DocumentType
 
 router = APIRouter(
@@ -26,6 +31,8 @@ router = APIRouter(
 
 @router.get("")
 def read_cases(
+    session: SessionDep,
+    user: CurrentUser,
     status: Annotated[list[CaseStatus] | None, Query()] = None,
     type: DocumentType | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
@@ -34,15 +41,47 @@ def read_cases(
     """
     List cases, newest first.
     """
-    not_built()
+    query = (
+        select(WorkCase, Document, User)
+        .join(Document, col(Document.id) == col(WorkCase.document_id))
+        .join(User, col(User.id) == col(Document.uploaded_by))
+    )
+    if sender := only_sent_by(user):
+        query = query.where(Document.uploaded_by == sender)
+    if status:
+        query = query.where(col(WorkCase.status).in_(status))
+    if type:
+        query = query.where(Document.type == type)
+    total = session.exec(select(func.count()).select_from(query.subquery())).one()
+    rows = session.exec(
+        query.order_by(col(Document.received_at).desc(), col(WorkCase.id))
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    checks = checks_of(session, [case for case, _, _ in rows])
+    names = supplier_names(
+        {case.supplier_cnpj for case, _, _ in rows if case.supplier_cnpj}
+    )
+    return CaseList(
+        items=[
+            case_row(case, document, sender, checks.get(case.current_run_id, []), names)
+            for case, document, sender in rows
+        ],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.get("/{id}")
-def read_case(id: uuid.UUID) -> Case:
+def read_case(id: uuid.UUID, session: SessionDep, user: CurrentUser) -> Case:
     """
     Get one case with everything the screen shows.
     """
-    not_built()
+    case = session.get(WorkCase, id)
+    if not case or not visible(user, session.get_one(Document, case.document_id)):
+        raise Refused(RefusalCode.not_found, "There is no such case.")
+    return with_erp(case_view(session, case, user))
 
 
 @router.post("/{id}/decisions")

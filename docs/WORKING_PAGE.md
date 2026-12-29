@@ -1,6 +1,6 @@
 # Working page
 
-This page describes the planned product. The document features are not all built yet: today the application has login, user administration by an administrator, settings, and the path of a file from the upload to the point where a person must decide. The other addresses and shapes exist, and they answer "not implemented"; the ERP tools answer.
+This page describes the planned product. The document features are not all built yet: today the application has login, user administration by an administrator, settings, the path of a file from the upload to the point where a person must decide, and the list of cases and the view of one case. Decisions are not built. The other addresses and shapes exist, and they answer "not implemented"; the ERP tools answer.
 
 The rules in detail are in [RULES.md](RULES.md) and the policies in [policies](policies).
 
@@ -123,7 +123,7 @@ Two notes on these tables:
 
 ### API
 
-All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. The routes below check the login. `POST /documents` and `GET /documents/{id}/file` are built: only a real PDF is taken (anything else is `unsafe_file`), and a sender gets only their own file, `not_found` for the others. The rest answer 501 `not_implemented` and check no role yet. Money leaves the API as text with two decimals.
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. The routes below check the login. `POST /documents`, `GET /documents/{id}/file`, `GET /cases` and `GET /cases/{id}` are built. Only a real PDF is taken (anything else is `unsafe_file`), and a sender gets only their own file, `not_found` for the others. The rest, also `POST /cases/{id}/decisions`, answer 501 `not_implemented` and check no role yet. Money leaves the API as text with two decimals.
 
 | Route | Request | Answer |
 |---|---|---|
@@ -137,6 +137,10 @@ All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and 
 | `GET /metrics` | | `period`, `cases` by status, `model_calls` (`total`, `by_step`, `by_day`), `evaluations` |
 | `GET /policy-limits` | | a list of `code`, `value`, `passage` |
 | `PUT /policy-limits` | `code`, `value`, `sentence` (the new policy text, which contains the value) | `code`, `value`, `passage` |
+
+**Who sees which cases.** A sender sees only the cases of the documents they sent; for any other, and for an unknown `id`, the answer is `not_found`. A reviewer, an approver and an administrator see all. When the ERP does not answer, both routes still answer, with `supplier_name` and `payable` null.
+
+**What `allowed_actions` lists.** An approver, on a case in `waiting_approval`: `reject`, `send_back`, and `approve` when the case can be approved ([RULES.md](RULES.md), "Decision"), they did not send the document and, for an invoice, the total as read is within the limit of their level. A reviewer, on a case in `waiting_review`: `reject`, `send_back`, and `pass_to_approver` when the case can be approved and, for an invoice, the total is not above the level 2 limit. A total with more than 2 decimals is not money, so it cannot be approved. Everyone else, and every other status: none.
 
 A row of the case list has `id`, `status`, `type`, `number`, `supplier_name`, `total`, `sender`, `received_at` and `reasons` (rule and reason of each check that is not `pass`).
 

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,10 +12,14 @@ import { useTranslation } from "react-i18next"
 import { type CaseList, CasesService } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import useAuth from "@/hooks/useAuth"
 import { QueueTable } from "./QueueTable"
+import { SendDocument } from "./SendDocument"
 
 export function QueuePage() {
   const { t } = useTranslation("home")
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
   const { data, isError, isFetching, errorUpdatedAt, refetch } = useQuery({
     queryKey: ["cases", "queue", page],
@@ -49,9 +53,16 @@ export function QueuePage() {
     else setPage(to)
   }
 
+  // The new document is the newest one, so it is on the first page
+  const showSent = () => {
+    setPage(1)
+    queryClient.invalidateQueries({ queryKey: ["cases", "queue"] })
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("pageTitle")}</h1>
+      {user?.role === "sender" && <SendDocument onSent={showSent} />}
       {list ? (
         <>
           <div role="status">{stale && <Problem text={t("stale")} />}</div>

@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test"
 import { type Case, type CaseList, UsersService } from "../src/client"
 import { answers, missingId, serve, serveMissing } from "./answers/cases"
 import { edges, empty, full, queueUrl, serveQueue } from "./answers/queue"
+import { pdf, serveUser, unsafe, uploadUrl } from "./answers/upload"
 import { superuserToken } from "./utils/adminApi"
 
 const see = (page: Page, text: string) =>
@@ -183,6 +184,45 @@ const queueGrey = async (page: Page) => {
   await page.addStyleTag({ content: "html { filter: grayscale(1) }" })
 }
 
+const hint = "Escolha o tipo e solte aqui"
+
+const queueAs =
+  (role: "sender" | "approver", answer: CaseList, text: string) =>
+  async (page: Page) => {
+    await serveUser(page, role)
+    await queue(answer, text)(page)
+  }
+
+const sender = async (page: Page) => {
+  await queueAs("sender", full, "Nota fiscal 000810")(page)
+  await see(page, hint)
+}
+
+// The sender chooses a type and gives a file with a long name
+const give = async (page: Page) => {
+  await sender(page)
+  await page.getByRole("combobox", { name: "Tipo do documento" }).click()
+  await page.getByRole("option", { name: "Nota fiscal" }).click()
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(pdf("nota-fiscal-000820-metalurgica-ficticia-do-vale.pdf"))
+}
+
+// The server does not answer while the screen is captured
+const sending = async (page: Page) => {
+  await page.route(uploadUrl, () => {})
+  await give(page)
+  await expect(page.getByRole("status").first()).toContainText("Enviando")
+}
+
+const refused = async (page: Page) => {
+  await page.route(uploadUrl, (route) =>
+    route.fulfill({ status: 403, json: unsafe }),
+  )
+  await give(page)
+  await expect(page.getByRole("alert")).toContainText("foi recusado")
+}
+
 type Go = (page: Page) => Promise<unknown>
 
 // The one list of captures (page, state, role, how to reach it): a new screen
@@ -215,4 +255,19 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["queue", "empty", "admin", queue(empty, "Nenhum documento na fila")],
   ["queue", "server-error", "admin", queueError],
   ["queue", "full-grey", "admin", queueGrey],
+  ["queue", "sender", "admin", sender],
+  [
+    "queue",
+    "approver",
+    "admin",
+    queueAs("approver", full, "Nota fiscal 000810"),
+  ],
+  ["queue", "sending", "admin", sending],
+  ["queue", "refused", "admin", refused],
+  [
+    "queue",
+    "sender-empty",
+    "admin",
+    queueAs("sender", empty, "Nenhum documento na fila"),
+  ],
 ]

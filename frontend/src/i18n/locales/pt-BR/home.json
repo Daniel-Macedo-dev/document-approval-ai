@@ -13,5 +13,18 @@
   "pageTitle": "Fila",
   "problem": "Não foi possível carregar a fila",
   "retry": "Tentar novamente",
-  "stale": "A fila pode estar desatualizada"
+  "stale": "A fila pode estar desatualizada",
+  "upload": {
+    "again": "Enviar de novo",
+    "choose": "Escolher arquivo",
+    "failed": "{{name}} não foi enviado",
+    "hint": "Escolha o tipo e solte aqui",
+    "needType": "{{name}} não foi enviado. Escolha o tipo do documento e indique o arquivo de novo",
+    "noAnswer": "{{name}} não foi enviado: o servidor não respondeu",
+    "oneAtATime": "Um arquivo por vez. Não enviado: {{name}}",
+    "refused": "{{name}}: {{reason}}",
+    "sending": "Enviando {{name}}",
+    "sent": "{{name}} foi enviado",
+    "type": "Tipo do documento"
+  }
 }
