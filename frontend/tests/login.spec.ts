@@ -295,18 +295,18 @@ test("A refused action keeps the person logged in", async ({ page }) => {
   const { id } = await logInAsNewUser(page)
   await setSuperuser(id, true)
   await page.goto("/admin")
-  await page.getByRole("button", { name: "Add User" }).click()
+  await page.getByRole("button", { name: "Novo usuário" }).click()
 
   // The page is already open when the person loses the right to use it
   await setSuperuser(id, false)
   const password = randomPassword()
-  await page.getByPlaceholder("Email").fill(randomEmail())
-  await page.getByPlaceholder("Password").first().fill(password)
-  await page.getByPlaceholder("Password").last().fill(password)
-  await page.getByRole("button", { name: "Save" }).click()
+  await page.getByPlaceholder("E-mail").fill(randomEmail())
+  await page.getByPlaceholder("Senha").first().fill(password)
+  await page.getByPlaceholder("Senha").last().fill(password)
+  await page.getByRole("button", { name: "Salvar" }).click()
 
   await expect(
-    page.getByText("The user doesn't have enough privileges"),
+    page.getByText("Você não tem permissão para esta ação"),
   ).toBeVisible()
   await expect(page).toHaveURL("/admin")
   expect(
