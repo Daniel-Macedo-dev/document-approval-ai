@@ -54,6 +54,12 @@ def test_a_whole_word_or_number_is_found(page: str, value: str) -> None:
         ("- 5,00", "5,00"),
         ("–5,00", "5,00"),  # en dash
         ("—5,00", "5,00"),  # em dash
+        # A dash beside "R$" is a sign for a number without cents too
+        ("- R$ 50", "50"),
+        ("R$ - 50", "50"),
+        ("R$ -50", "50"),
+        ("R$- 50", "50"),
+        ("- R$ 1.250", "1.250"),
         ("1 250,00", "250,00"),
         ("1 250,00", "1"),
     ],
@@ -93,7 +99,7 @@ def test_a_number_broken_at_the_end_of_a_line_is_not_read_in_parts() -> None:
     assert (text.find("50"), text.find("1.250")) == ([], [])
 
 
-@pytest.mark.parametrize("left", ["4", "-"])
+@pytest.mark.parametrize("left", ["4", "-", "R$ -"])
 def test_a_cell_far_to_the_left_is_no_part_of_the_number(left: str) -> None:
     text = text_of(Write(40, 700, left), Write(110, 700, "250,00"))
 

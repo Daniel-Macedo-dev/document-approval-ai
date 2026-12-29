@@ -72,19 +72,23 @@ class Text:
         self._cut_end = {seam.start(seam.lastindex or 0) for seam in seams}
         self._cut_start = {seam.end(seam.lastindex or 0) for seam in seams}
 
-    def find(self, value: str | None) -> list[Place]:
-        """Every place of the value, in the order of the file."""
+    def find(self, value: str | None, *, amount: bool = False) -> list[Place]:
+        """Every place of the value, in the order of the file. An `amount`, money
+        or a quantity, is left out where the page may show it as negative."""
         wanted = " ".join(normalize(value or "").split())
         if not wanted:
             return []
         pattern = re.escape(wanted).replace(r"\ ", "[ \t\n]")
         if wanted[-1].isdecimal():
             pattern = f"{pattern}(?!{_DASH})"
-        signed = None  # a minus sign, also ahead of "R$", makes it another number
+        signed = None  # a minus sign makes it another number
         if wanted[0].isdecimal() or wanted.startswith("R$"):
-            # Money stays negative with a space after its sign
-            space = " ?" if "," in wanted or wanted.startswith("R$") else ""
-            signed = re.compile(rf"{_DASH}{space}(?:R\$[ \t]?)?$")
+            # A dash beside "R$" is always a sign. With only a space after it, it
+            # is one for amounts, but may be a separator before an identifier
+            space = " ?" if amount or "," in wanted or wanted.startswith("R$") else ""
+            signed = re.compile(
+                rf"(?:{_DASH} ?R\$[ \t]?|R\$ ?{_DASH} ?|{_DASH}{space})$"
+            )
         places: list[Place] = []
         for match in re.finditer(_BEFORE + pattern + _AFTER, self.text):
             start, end = match.span()

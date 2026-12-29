@@ -23,6 +23,7 @@ _CHARGES = {
     "other_charges": ("outras", "seguro"),
 }
 _LABELS = {label for labels in _CHARGES.values() for label in labels} | {"icms"}
+_AMOUNTS = {*_COLUMNS, *_CHARGES, "total"}  # money and quantities
 
 Line = dict[str, str | None]
 
@@ -203,7 +204,7 @@ def _header_place(
         others = {re.sub(r"\D", "", found) for found in _CNPJ.findall(text.text)}
         if convert(name, printed) == buyer and others - {buyer}:
             return None
-    places = text.find(printed)
+    places = text.find(printed, amount=name in _AMOUNTS)
     outside = [p for p in places if not any(row and row.holds(p) for row in rows)]
     if name == "total":  # the last one outside the lines, never that of a line
         return max(outside, key=lambda p: (p.page, -p.y), default=None)
@@ -228,7 +229,7 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     places = {
         name: [
             p
-            for p in text.find(value)
+            for p in text.find(value, amount=name in _AMOUNTS)
             # a wrapped description, centred on its row, starts higher
             if row and row.holds(p, 1.5 if name == "description" else 0.8)
         ]

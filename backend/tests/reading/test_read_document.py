@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -278,6 +279,53 @@ def test_a_charge_found_only_in_a_product_line_is_unclear(model: FakeModel) -> N
     model.reply = answer(discount="0,50")
 
     assert state_of(read(), "discount") == [FieldState.unclear]
+
+
+def printed_as(old: str, new: str) -> list[Write | Box]:
+    """invoice_page() with one of its texts printed another way."""
+    return [
+        replace(item, words=new)
+        if isinstance(item, Write) and item.words == old
+        else item
+        for item in invoice_page()
+    ]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "changes", "name", "state"),
+    [
+        # A dash and a space put money and quantities in doubt
+        ("Total R$ 1.280,40", "Total - 1.280", {"total": "1.280"}, "total", "unclear"),
+        (
+            "36 cx",
+            "- 5 cx",
+            {"lines": line(1, quantity="5")},
+            "lines.1.quantity",
+            "unclear",
+        ),
+        # Before an identifier it may be no more than a separator
+        ("NOTA 000123", "NOTA - 000123", {}, "number", "found"),
+        (
+            "Pedido PO-4471",
+            "Pedido - 4471",
+            {"order_numbers": ["4471"]},
+            "order_number",
+            "found",
+        ),
+        ("P-204", "- 204", {"lines": line(1, item="204")}, "lines.1.item", "found"),
+    ],
+)
+def test_a_dash_is_a_sign_for_amounts_and_not_for_identifiers(
+    model: FakeModel,
+    old: str,
+    new: str,
+    changes: dict[str, object],
+    name: str,
+    state: str,
+) -> None:
+    model.reply = answer(**changes)
+
+    assert state_of(read(make_pdf(printed_as(old, new))), name) == [state]
 
 
 def truth_answer(name: str) -> dict[str, object]:
