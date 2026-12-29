@@ -234,7 +234,8 @@ const sentKeys = `supplier recipient_cnpj supplier_cnpj supplier_name status
   taxes discount lines.1.unit_price lines.1.line_total amount item items up_to
   ordered delivered already_counted quantity sum units order_total maximum
   charged percent earlier_documents case_id number received_at payable_id
-  payment_date`.split(/\s+/)
+  payment_date pages pages_read max_items due_date valid_from valid_until
+  payment_term_days unit_price contract days`.split(/\s+/)
 const sentStatuses = {
   supplier: ["active", "inactive"],
   status: `open closed cancelled received reading checking waiting_review
@@ -248,7 +249,10 @@ const sentMissing = `buyer_cnpj,supplier_cnpj,supplier_name,recipient_cnpj,
   total,counted cases,model,reading,erp,number,amendment_number,delivery of P-204,
   contract price,one contract price,
   LINE_ROUNDING_TOLERANCE,QUANTITY_TOLERANCE,TOTAL_TOLERANCE_PERCENT,
-  UNIT_PRICE_TOLERANCE,DUE_DATE_EARLY_TOLERANCE`.split(/,\s*/)
+  UNIT_PRICE_TOLERANCE,DUE_DATE_EARLY_TOLERANCE,pages,MAX_ITEMS_PER_DOCUMENT,
+  complete reading,issue_date,due_date,due_date.2,one due date,
+  contract due date,accepted contract,payment_term_days,one payment term,
+  a change,approved contract,valid_from,valid_until`.split(/,\s*/)
 
 test("Everything the checks send has words and its own format", async ({
   page,
@@ -256,6 +260,9 @@ test("Everything the checks send has words and its own format", async ({
   const special: Record<string, string> = {
     received_at: "2026-11-21T13:00:00.123456+00:00",
     payment_date: "2026-12-20",
+    due_date: "2026-12-17",
+    valid_from: "2026-01-01",
+    valid_until: "2026-12-31",
     sum: "51.125",
   }
   const found = [
@@ -284,6 +291,9 @@ test("Everything the checks send has words and its own format", async ({
   const check = page.getByRole("region", { name: /K7/ })
   await expect(check.getByText("51,125")).toBeVisible()
   await expect(check.getByText("20/12/2026")).toBeVisible()
+  for (const date of ["17/12/2026", "01/01/2026", "31/12/2026"]) {
+    await expect(check.getByText(date)).toBeVisible()
+  }
   await expect(check.getByText(/21\/11\/2026\D+\d{2}:00/)).toBeVisible()
   await expect(check.getByText("Preço unitário (item 1)").first()).toBeVisible()
   await expect(
