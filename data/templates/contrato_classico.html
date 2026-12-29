@@ -1,0 +1,15 @@
+{% extends "contrato_base.html" %}
+{% set prices = "text" %}
+{% set buyer_first = true %}
+{% block style %}
+  @page { margin: 22mm 24mm; }
+  body { font: 11pt "Liberation Serif", serif; }
+  .letterhead { text-align: center; border-bottom: 4px double #13315c; padding-bottom: 8px; }
+  .letterhead strong { font-size: 17pt; color: #13315c; }
+  h1 { text-align: center; font-size: 14pt; }
+  h2 { text-align: center; font-variant: small-caps; }
+  p { text-align: justify; }
+{% endblock %}
+{% block head %}
+<div class="letterhead"><strong>{{ supplier.name }}</strong><br>{{ supplier.place[0] }} · {{ supplier.place[1] }} · {{ supplier.place[2] }}/{{ supplier.place[3] }}</div>
+{% endblock %}

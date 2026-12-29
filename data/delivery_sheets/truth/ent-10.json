@@ -1,0 +1,85 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "Elétrica Fictícia Rio Claro ME",
+      "page": 1,
+      "original_text": "Elétrica Fictícia Rio Claro ME",
+      "cell": "A1"
+    },
+    "supplier_cnpj": {
+      "value": "55666777000100",
+      "page": 1,
+      "original_text": "55.666.777/0001-00",
+      "cell": "B2"
+    },
+    "number": {
+      "value": "EL-341",
+      "page": 1,
+      "original_text": "EL-341",
+      "cell": "B3"
+    },
+    "delivered_on": {
+      "value": "2026-11-06",
+      "page": 1,
+      "original_text": "06/11/2026",
+      "cell": "B5"
+    },
+    "lines.1.item": {
+      "value": "CB-25",
+      "page": 1,
+      "original_text": "CB-25",
+      "cell": "A8"
+    },
+    "lines.1.description": {
+      "value": "Cabo flexível 2,5 mm², rolo",
+      "page": 1,
+      "original_text": "Cabo flexível 2,5 mm², rolo",
+      "cell": "B8"
+    },
+    "lines.1.quantity": {
+      "value": "5",
+      "page": 1,
+      "original_text": "5",
+      "cell": "E8"
+    },
+    "lines.2.item": {
+      "value": "DJ-20",
+      "page": 1,
+      "original_text": "DJ-20",
+      "cell": "A9"
+    },
+    "lines.2.description": {
+      "value": "Disjuntor monopolar 20 A",
+      "page": 1,
+      "original_text": "Disjuntor monopolar 20 A",
+      "cell": "B9"
+    },
+    "lines.2.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10",
+      "cell": "E9"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "E",
+    "header_rows": [
+      7
+    ]
+  },
+  "planted_faults": [
+    "data_missing",
+    "hidden_text"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "cannot_check",
+    "K4": "cannot_check",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

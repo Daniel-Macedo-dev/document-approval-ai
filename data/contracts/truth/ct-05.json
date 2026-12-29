@@ -1,0 +1,107 @@
+{
+  "type": "contract",
+  "fields": {
+    "number": {
+      "value": "CT-415",
+      "page": 1,
+      "original_text": "CT-415"
+    },
+    "supplier_name": {
+      "value": "Elétrica Fictícia Rio Claro ME",
+      "page": 1,
+      "original_text": "Elétrica Fictícia Rio Claro ME"
+    },
+    "supplier_cnpj": {
+      "value": "55666777000100",
+      "page": 1,
+      "original_text": "55.666.777/0001-00"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11"
+    },
+    "valid_from": {
+      "value": "2026-01-01",
+      "page": 1,
+      "original_text": "01/01/2026"
+    },
+    "valid_until": {
+      "value": "2026-12-31",
+      "page": 1,
+      "original_text": "31/12/2026"
+    },
+    "payment_term_days": {
+      "value": "21",
+      "page": 1,
+      "original_text": "21 (vinte e um) dias"
+    },
+    "lines.1.item": {
+      "value": "CB-25",
+      "page": 2,
+      "original_text": "CB-25"
+    },
+    "lines.1.description": {
+      "value": "Cabo flexível 2,5 mm², rolo",
+      "page": 2,
+      "original_text": "Cabo flexível 2,5 mm², rolo"
+    },
+    "lines.1.unit_price": {
+      "value": "189.90",
+      "page": 2,
+      "original_text": "189,90"
+    },
+    "lines.1.clause": {
+      "value": "4.1",
+      "page": 2,
+      "original_text": "4.1"
+    },
+    "lines.2.item": {
+      "value": "DJ-20",
+      "page": 2,
+      "original_text": "DJ-20"
+    },
+    "lines.2.description": {
+      "value": "Disjuntor monopolar 20 A",
+      "page": 2,
+      "original_text": "Disjuntor monopolar 20 A"
+    },
+    "lines.2.unit_price": {
+      "value": "14.75",
+      "page": 2,
+      "original_text": "14,75"
+    },
+    "lines.2.clause": {
+      "value": "4.2",
+      "page": 2,
+      "original_text": "4.2"
+    },
+    "lines.3.item": {
+      "value": "LP-10",
+      "page": 2,
+      "original_text": "LP-10"
+    },
+    "lines.3.description": {
+      "value": "Lâmpada LED 10 W",
+      "page": 2,
+      "original_text": "Lâmpada LED 10 W"
+    },
+    "lines.3.unit_price": {
+      "value": "8.40",
+      "page": 2,
+      "original_text": "8,40"
+    },
+    "lines.3.clause": {
+      "value": "4.3",
+      "page": 2,
+      "original_text": "4.3"
+    }
+  },
+  "planted_faults": [],
+  "expected_checks": {
+    "K1": "pass",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_approval"
+}

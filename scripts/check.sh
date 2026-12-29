@@ -167,7 +167,8 @@ check_data() {
   cp -R "$tmp/run1/pictures" data/build/pictures
 
   local changed=0 part
-  for part in reference invoices/pdf invoices/truth; do
+  for part in reference invoices/pdf invoices/truth contracts/pdf contracts/truth \
+    delivery_sheets/xlsx delivery_sheets/truth; do
     if ! diff -rq "data/$part" "$tmp/run1/$part"; then
       changed=1
       rm -rf "data/$part"

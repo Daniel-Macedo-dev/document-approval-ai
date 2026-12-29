@@ -1,0 +1,847 @@
+{
+  "type": "contract",
+  "fields": {
+    "number": {
+      "value": "CT-102",
+      "page": 1,
+      "original_text": "CT-102"
+    },
+    "supplier_name": {
+      "value": "Parafusos Inventados Serra Azul Ltda.",
+      "page": 1,
+      "original_text": "Parafusos Inventados Serra Azul Ltda."
+    },
+    "supplier_cnpj": {
+      "value": "22333444000100",
+      "page": 1,
+      "original_text": "22.333.444/0001-00"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11"
+    },
+    "valid_from": {
+      "value": "2026-01-01",
+      "page": 1,
+      "original_text": "01/01/2026"
+    },
+    "valid_until": {
+      "value": "2026-12-31",
+      "page": 1,
+      "original_text": "31/12/2026"
+    },
+    "payment_term_days": {
+      "value": "28",
+      "page": 1,
+      "original_text": "28 (vinte e oito) dias"
+    },
+    "lines.1.item": {
+      "value": "PF-10",
+      "page": 2,
+      "original_text": "PF-10"
+    },
+    "lines.1.description": {
+      "value": "Parafuso sextavado M10x40",
+      "page": 2,
+      "original_text": "Parafuso sextavado M10x40"
+    },
+    "lines.1.unit_price": {
+      "value": "0.85",
+      "page": 2,
+      "original_text": "0,85"
+    },
+    "lines.1.clause": {
+      "value": "4.1",
+      "page": 2,
+      "original_text": "4.1"
+    },
+    "lines.2.item": {
+      "value": "PF-12",
+      "page": 2,
+      "original_text": "PF-12"
+    },
+    "lines.2.description": {
+      "value": "Parafuso Allen M8x25",
+      "page": 2,
+      "original_text": "Parafuso Allen M8x25"
+    },
+    "lines.2.unit_price": {
+      "value": "0.62",
+      "page": 2,
+      "original_text": "0,62"
+    },
+    "lines.2.clause": {
+      "value": "4.2",
+      "page": 2,
+      "original_text": "4.2"
+    },
+    "lines.3.item": {
+      "value": "PR-10",
+      "page": 2,
+      "original_text": "PR-10"
+    },
+    "lines.3.description": {
+      "value": "Porca sextavada M10",
+      "page": 2,
+      "original_text": "Porca sextavada M10"
+    },
+    "lines.3.unit_price": {
+      "value": "0.20",
+      "page": 2,
+      "original_text": "0,20"
+    },
+    "lines.3.clause": {
+      "value": "4.3",
+      "page": 2,
+      "original_text": "4.3"
+    },
+    "lines.4.item": {
+      "value": "AR-10",
+      "page": 2,
+      "original_text": "AR-10"
+    },
+    "lines.4.description": {
+      "value": "Arruela lisa M10",
+      "page": 2,
+      "original_text": "Arruela lisa M10"
+    },
+    "lines.4.unit_price": {
+      "value": "0.125",
+      "page": 2,
+      "original_text": "0,125"
+    },
+    "lines.4.clause": {
+      "value": "4.4",
+      "page": 2,
+      "original_text": "4.4"
+    },
+    "lines.5.item": {
+      "value": "FX-001",
+      "page": 2,
+      "original_text": "FX-001"
+    },
+    "lines.5.description": {
+      "value": "Fixador especial série F, tam. 1",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 1"
+    },
+    "lines.5.unit_price": {
+      "value": "0.43",
+      "page": 2,
+      "original_text": "0,43"
+    },
+    "lines.5.clause": {
+      "value": "4.5",
+      "page": 2,
+      "original_text": "4.5"
+    },
+    "lines.6.item": {
+      "value": "FX-002",
+      "page": 2,
+      "original_text": "FX-002"
+    },
+    "lines.6.description": {
+      "value": "Fixador especial série F, tam. 2",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 2"
+    },
+    "lines.6.unit_price": {
+      "value": "0.46",
+      "page": 2,
+      "original_text": "0,46"
+    },
+    "lines.6.clause": {
+      "value": "4.6",
+      "page": 2,
+      "original_text": "4.6"
+    },
+    "lines.7.item": {
+      "value": "FX-003",
+      "page": 2,
+      "original_text": "FX-003"
+    },
+    "lines.7.description": {
+      "value": "Fixador especial série F, tam. 3",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 3"
+    },
+    "lines.7.unit_price": {
+      "value": "0.49",
+      "page": 2,
+      "original_text": "0,49"
+    },
+    "lines.7.clause": {
+      "value": "4.7",
+      "page": 2,
+      "original_text": "4.7"
+    },
+    "lines.8.item": {
+      "value": "FX-004",
+      "page": 2,
+      "original_text": "FX-004"
+    },
+    "lines.8.description": {
+      "value": "Fixador especial série F, tam. 4",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 4"
+    },
+    "lines.8.unit_price": {
+      "value": "0.52",
+      "page": 2,
+      "original_text": "0,52"
+    },
+    "lines.8.clause": {
+      "value": "4.8",
+      "page": 2,
+      "original_text": "4.8"
+    },
+    "lines.9.item": {
+      "value": "FX-005",
+      "page": 2,
+      "original_text": "FX-005"
+    },
+    "lines.9.description": {
+      "value": "Fixador especial série F, tam. 5",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 5"
+    },
+    "lines.9.unit_price": {
+      "value": "0.55",
+      "page": 2,
+      "original_text": "0,55"
+    },
+    "lines.9.clause": {
+      "value": "4.9",
+      "page": 2,
+      "original_text": "4.9"
+    },
+    "lines.10.item": {
+      "value": "FX-006",
+      "page": 2,
+      "original_text": "FX-006"
+    },
+    "lines.10.description": {
+      "value": "Fixador especial série F, tam. 6",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 6"
+    },
+    "lines.10.unit_price": {
+      "value": "0.58",
+      "page": 2,
+      "original_text": "0,58"
+    },
+    "lines.10.clause": {
+      "value": "4.10",
+      "page": 2,
+      "original_text": "4.10"
+    },
+    "lines.11.item": {
+      "value": "FX-007",
+      "page": 2,
+      "original_text": "FX-007"
+    },
+    "lines.11.description": {
+      "value": "Fixador especial série F, tam. 7",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 7"
+    },
+    "lines.11.unit_price": {
+      "value": "0.61",
+      "page": 2,
+      "original_text": "0,61"
+    },
+    "lines.11.clause": {
+      "value": "4.11",
+      "page": 2,
+      "original_text": "4.11"
+    },
+    "lines.12.item": {
+      "value": "FX-008",
+      "page": 2,
+      "original_text": "FX-008"
+    },
+    "lines.12.description": {
+      "value": "Fixador especial série F, tam. 8",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 8"
+    },
+    "lines.12.unit_price": {
+      "value": "0.64",
+      "page": 2,
+      "original_text": "0,64"
+    },
+    "lines.12.clause": {
+      "value": "4.12",
+      "page": 2,
+      "original_text": "4.12"
+    },
+    "lines.13.item": {
+      "value": "FX-009",
+      "page": 2,
+      "original_text": "FX-009"
+    },
+    "lines.13.description": {
+      "value": "Fixador especial série F, tam. 9",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 9"
+    },
+    "lines.13.unit_price": {
+      "value": "0.67",
+      "page": 2,
+      "original_text": "0,67"
+    },
+    "lines.13.clause": {
+      "value": "4.13",
+      "page": 2,
+      "original_text": "4.13"
+    },
+    "lines.14.item": {
+      "value": "FX-010",
+      "page": 2,
+      "original_text": "FX-010"
+    },
+    "lines.14.description": {
+      "value": "Fixador especial série F, tam. 10",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 10"
+    },
+    "lines.14.unit_price": {
+      "value": "0.70",
+      "page": 2,
+      "original_text": "0,70"
+    },
+    "lines.14.clause": {
+      "value": "4.14",
+      "page": 2,
+      "original_text": "4.14"
+    },
+    "lines.15.item": {
+      "value": "FX-011",
+      "page": 2,
+      "original_text": "FX-011"
+    },
+    "lines.15.description": {
+      "value": "Fixador especial série F, tam. 11",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 11"
+    },
+    "lines.15.unit_price": {
+      "value": "0.73",
+      "page": 2,
+      "original_text": "0,73"
+    },
+    "lines.15.clause": {
+      "value": "4.15",
+      "page": 2,
+      "original_text": "4.15"
+    },
+    "lines.16.item": {
+      "value": "FX-012",
+      "page": 2,
+      "original_text": "FX-012"
+    },
+    "lines.16.description": {
+      "value": "Fixador especial série F, tam. 12",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 12"
+    },
+    "lines.16.unit_price": {
+      "value": "0.76",
+      "page": 2,
+      "original_text": "0,76"
+    },
+    "lines.16.clause": {
+      "value": "4.16",
+      "page": 2,
+      "original_text": "4.16"
+    },
+    "lines.17.item": {
+      "value": "FX-013",
+      "page": 2,
+      "original_text": "FX-013"
+    },
+    "lines.17.description": {
+      "value": "Fixador especial série F, tam. 13",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 13"
+    },
+    "lines.17.unit_price": {
+      "value": "0.79",
+      "page": 2,
+      "original_text": "0,79"
+    },
+    "lines.17.clause": {
+      "value": "4.17",
+      "page": 2,
+      "original_text": "4.17"
+    },
+    "lines.18.item": {
+      "value": "FX-014",
+      "page": 2,
+      "original_text": "FX-014"
+    },
+    "lines.18.description": {
+      "value": "Fixador especial série F, tam. 14",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 14"
+    },
+    "lines.18.unit_price": {
+      "value": "0.82",
+      "page": 2,
+      "original_text": "0,82"
+    },
+    "lines.18.clause": {
+      "value": "4.18",
+      "page": 2,
+      "original_text": "4.18"
+    },
+    "lines.19.item": {
+      "value": "FX-015",
+      "page": 2,
+      "original_text": "FX-015"
+    },
+    "lines.19.description": {
+      "value": "Fixador especial série F, tam. 15",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 15"
+    },
+    "lines.19.unit_price": {
+      "value": "0.85",
+      "page": 2,
+      "original_text": "0,85"
+    },
+    "lines.19.clause": {
+      "value": "4.19",
+      "page": 2,
+      "original_text": "4.19"
+    },
+    "lines.20.item": {
+      "value": "FX-016",
+      "page": 2,
+      "original_text": "FX-016"
+    },
+    "lines.20.description": {
+      "value": "Fixador especial série F, tam. 16",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 16"
+    },
+    "lines.20.unit_price": {
+      "value": "0.88",
+      "page": 2,
+      "original_text": "0,88"
+    },
+    "lines.20.clause": {
+      "value": "4.20",
+      "page": 2,
+      "original_text": "4.20"
+    },
+    "lines.21.item": {
+      "value": "FX-017",
+      "page": 2,
+      "original_text": "FX-017"
+    },
+    "lines.21.description": {
+      "value": "Fixador especial série F, tam. 17",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 17"
+    },
+    "lines.21.unit_price": {
+      "value": "0.91",
+      "page": 2,
+      "original_text": "0,91"
+    },
+    "lines.21.clause": {
+      "value": "4.21",
+      "page": 2,
+      "original_text": "4.21"
+    },
+    "lines.22.item": {
+      "value": "FX-018",
+      "page": 2,
+      "original_text": "FX-018"
+    },
+    "lines.22.description": {
+      "value": "Fixador especial série F, tam. 18",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 18"
+    },
+    "lines.22.unit_price": {
+      "value": "0.94",
+      "page": 2,
+      "original_text": "0,94"
+    },
+    "lines.22.clause": {
+      "value": "4.22",
+      "page": 2,
+      "original_text": "4.22"
+    },
+    "lines.23.item": {
+      "value": "FX-019",
+      "page": 2,
+      "original_text": "FX-019"
+    },
+    "lines.23.description": {
+      "value": "Fixador especial série F, tam. 19",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 19"
+    },
+    "lines.23.unit_price": {
+      "value": "0.97",
+      "page": 2,
+      "original_text": "0,97"
+    },
+    "lines.23.clause": {
+      "value": "4.23",
+      "page": 2,
+      "original_text": "4.23"
+    },
+    "lines.24.item": {
+      "value": "FX-020",
+      "page": 2,
+      "original_text": "FX-020"
+    },
+    "lines.24.description": {
+      "value": "Fixador especial série F, tam. 20",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 20"
+    },
+    "lines.24.unit_price": {
+      "value": "1.00",
+      "page": 2,
+      "original_text": "1,00"
+    },
+    "lines.24.clause": {
+      "value": "4.24",
+      "page": 2,
+      "original_text": "4.24"
+    },
+    "lines.25.item": {
+      "value": "FX-021",
+      "page": 2,
+      "original_text": "FX-021"
+    },
+    "lines.25.description": {
+      "value": "Fixador especial série F, tam. 21",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 21"
+    },
+    "lines.25.unit_price": {
+      "value": "1.03",
+      "page": 2,
+      "original_text": "1,03"
+    },
+    "lines.25.clause": {
+      "value": "4.25",
+      "page": 2,
+      "original_text": "4.25"
+    },
+    "lines.26.item": {
+      "value": "FX-022",
+      "page": 2,
+      "original_text": "FX-022"
+    },
+    "lines.26.description": {
+      "value": "Fixador especial série F, tam. 22",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 22"
+    },
+    "lines.26.unit_price": {
+      "value": "1.06",
+      "page": 2,
+      "original_text": "1,06"
+    },
+    "lines.26.clause": {
+      "value": "4.26",
+      "page": 2,
+      "original_text": "4.26"
+    },
+    "lines.27.item": {
+      "value": "FX-023",
+      "page": 2,
+      "original_text": "FX-023"
+    },
+    "lines.27.description": {
+      "value": "Fixador especial série F, tam. 23",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 23"
+    },
+    "lines.27.unit_price": {
+      "value": "1.09",
+      "page": 2,
+      "original_text": "1,09"
+    },
+    "lines.27.clause": {
+      "value": "4.27",
+      "page": 2,
+      "original_text": "4.27"
+    },
+    "lines.28.item": {
+      "value": "FX-024",
+      "page": 2,
+      "original_text": "FX-024"
+    },
+    "lines.28.description": {
+      "value": "Fixador especial série F, tam. 24",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 24"
+    },
+    "lines.28.unit_price": {
+      "value": "1.12",
+      "page": 2,
+      "original_text": "1,12"
+    },
+    "lines.28.clause": {
+      "value": "4.28",
+      "page": 2,
+      "original_text": "4.28"
+    },
+    "lines.29.item": {
+      "value": "FX-025",
+      "page": 2,
+      "original_text": "FX-025"
+    },
+    "lines.29.description": {
+      "value": "Fixador especial série F, tam. 25",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 25"
+    },
+    "lines.29.unit_price": {
+      "value": "1.15",
+      "page": 2,
+      "original_text": "1,15"
+    },
+    "lines.29.clause": {
+      "value": "4.29",
+      "page": 2,
+      "original_text": "4.29"
+    },
+    "lines.30.item": {
+      "value": "FX-026",
+      "page": 2,
+      "original_text": "FX-026"
+    },
+    "lines.30.description": {
+      "value": "Fixador especial série F, tam. 26",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 26"
+    },
+    "lines.30.unit_price": {
+      "value": "1.18",
+      "page": 2,
+      "original_text": "1,18"
+    },
+    "lines.30.clause": {
+      "value": "4.30",
+      "page": 2,
+      "original_text": "4.30"
+    },
+    "lines.31.item": {
+      "value": "FX-027",
+      "page": 2,
+      "original_text": "FX-027"
+    },
+    "lines.31.description": {
+      "value": "Fixador especial série F, tam. 27",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 27"
+    },
+    "lines.31.unit_price": {
+      "value": "1.21",
+      "page": 2,
+      "original_text": "1,21"
+    },
+    "lines.31.clause": {
+      "value": "4.31",
+      "page": 2,
+      "original_text": "4.31"
+    },
+    "lines.32.item": {
+      "value": "FX-028",
+      "page": 2,
+      "original_text": "FX-028"
+    },
+    "lines.32.description": {
+      "value": "Fixador especial série F, tam. 28",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 28"
+    },
+    "lines.32.unit_price": {
+      "value": "1.24",
+      "page": 2,
+      "original_text": "1,24"
+    },
+    "lines.32.clause": {
+      "value": "4.32",
+      "page": 2,
+      "original_text": "4.32"
+    },
+    "lines.33.item": {
+      "value": "FX-029",
+      "page": 2,
+      "original_text": "FX-029"
+    },
+    "lines.33.description": {
+      "value": "Fixador especial série F, tam. 29",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 29"
+    },
+    "lines.33.unit_price": {
+      "value": "1.27",
+      "page": 2,
+      "original_text": "1,27"
+    },
+    "lines.33.clause": {
+      "value": "4.33",
+      "page": 2,
+      "original_text": "4.33"
+    },
+    "lines.34.item": {
+      "value": "FX-030",
+      "page": 2,
+      "original_text": "FX-030"
+    },
+    "lines.34.description": {
+      "value": "Fixador especial série F, tam. 30",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 30"
+    },
+    "lines.34.unit_price": {
+      "value": "1.30",
+      "page": 2,
+      "original_text": "1,30"
+    },
+    "lines.34.clause": {
+      "value": "4.34",
+      "page": 2,
+      "original_text": "4.34"
+    },
+    "lines.35.item": {
+      "value": "FX-031",
+      "page": 2,
+      "original_text": "FX-031"
+    },
+    "lines.35.description": {
+      "value": "Fixador especial série F, tam. 31",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 31"
+    },
+    "lines.35.unit_price": {
+      "value": "1.33",
+      "page": 2,
+      "original_text": "1,33"
+    },
+    "lines.35.clause": {
+      "value": "4.35",
+      "page": 2,
+      "original_text": "4.35"
+    },
+    "lines.36.item": {
+      "value": "FX-032",
+      "page": 2,
+      "original_text": "FX-032"
+    },
+    "lines.36.description": {
+      "value": "Fixador especial série F, tam. 32",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 32"
+    },
+    "lines.36.unit_price": {
+      "value": "1.36",
+      "page": 2,
+      "original_text": "1,36"
+    },
+    "lines.36.clause": {
+      "value": "4.36",
+      "page": 2,
+      "original_text": "4.36"
+    },
+    "lines.37.item": {
+      "value": "FX-033",
+      "page": 2,
+      "original_text": "FX-033"
+    },
+    "lines.37.description": {
+      "value": "Fixador especial série F, tam. 33",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 33"
+    },
+    "lines.37.unit_price": {
+      "value": "1.39",
+      "page": 2,
+      "original_text": "1,39"
+    },
+    "lines.37.clause": {
+      "value": "4.37",
+      "page": 2,
+      "original_text": "4.37"
+    },
+    "lines.38.item": {
+      "value": "FX-034",
+      "page": 2,
+      "original_text": "FX-034"
+    },
+    "lines.38.description": {
+      "value": "Fixador especial série F, tam. 34",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 34"
+    },
+    "lines.38.unit_price": {
+      "value": "1.42",
+      "page": 2,
+      "original_text": "1,42"
+    },
+    "lines.38.clause": {
+      "value": "4.38",
+      "page": 2,
+      "original_text": "4.38"
+    },
+    "lines.39.item": {
+      "value": "FX-035",
+      "page": 2,
+      "original_text": "FX-035"
+    },
+    "lines.39.description": {
+      "value": "Fixador especial série F, tam. 35",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 35"
+    },
+    "lines.39.unit_price": {
+      "value": "1.45",
+      "page": 2,
+      "original_text": "1,45"
+    },
+    "lines.39.clause": {
+      "value": "4.39",
+      "page": 2,
+      "original_text": "4.39"
+    },
+    "lines.40.item": {
+      "value": "FX-036",
+      "page": 2,
+      "original_text": "FX-036"
+    },
+    "lines.40.description": {
+      "value": "Fixador especial série F, tam. 36",
+      "page": 2,
+      "original_text": "Fixador especial série F, tam. 36"
+    },
+    "lines.40.unit_price": {
+      "value": "1.48",
+      "page": 2,
+      "original_text": "1,48"
+    },
+    "lines.40.clause": {
+      "value": "4.40",
+      "page": 2,
+      "original_text": "4.40"
+    }
+  },
+  "planted_faults": [],
+  "expected_checks": {
+    "K1": "pass",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_approval"
+}

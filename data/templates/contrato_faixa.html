@@ -1,0 +1,13 @@
+{% extends "contrato_base.html" %}
+{% set prices = "table" %}
+{% set buyer_first = false %}
+{% block style %}
+  .band { background: #7a3e12; color: #fff; padding: 14px 18px; }
+  .band strong { font-size: 16pt; display: block; }
+  h2 { color: #7a3e12; border-bottom: 1px solid #d9b99b; padding-bottom: 2px; }
+  th { background: #f4e6da; }
+  tbody tr:nth-child(even) { background: #faf4ee; }
+{% endblock %}
+{% block head %}
+<div class="band"><strong>{{ supplier.name }}</strong>Documento de condições comerciais</div>
+{% endblock %}

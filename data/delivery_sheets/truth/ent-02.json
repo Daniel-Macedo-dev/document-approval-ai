@@ -1,0 +1,95 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "number": {
+      "value": "8815",
+      "page": 1,
+      "original_text": "8815",
+      "cell": "A1"
+    },
+    "supplier_name": {
+      "value": "Parafusos Inventados Serra Azul Ltda.",
+      "page": 1,
+      "original_text": "Parafusos Inventados Serra Azul Ltda.",
+      "cell": "A2"
+    },
+    "supplier_cnpj": {
+      "value": "22333444000100",
+      "page": 1,
+      "original_text": "22.333.444/0001-00",
+      "cell": "A3"
+    },
+    "order_number": {
+      "value": "PO-4503",
+      "page": 1,
+      "original_text": "PO-4503",
+      "cell": "A4"
+    },
+    "delivered_on": {
+      "value": "2026-10-02",
+      "page": 1,
+      "original_text": "02/10/2026",
+      "cell": "B5"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11",
+      "cell": "B6"
+    },
+    "lines.1.item": {
+      "value": "PF-10",
+      "page": 1,
+      "original_text": "PF-10",
+      "cell": "A10"
+    },
+    "lines.1.description": {
+      "value": "Parafuso sextavado M10x40",
+      "page": 1,
+      "original_text": "Parafuso sextavado M10x40",
+      "cell": "B10"
+    },
+    "lines.1.quantity": {
+      "value": "1200",
+      "page": 1,
+      "original_text": "1200",
+      "cell": "D10"
+    },
+    "lines.2.item": {
+      "value": "PR-10",
+      "page": 1,
+      "original_text": "PR-10",
+      "cell": "A11"
+    },
+    "lines.2.description": {
+      "value": "Porca sextavada M10",
+      "page": 1,
+      "original_text": "Porca sextavada M10",
+      "cell": "B11"
+    },
+    "lines.2.quantity": {
+      "value": "2000",
+      "page": 1,
+      "original_text": "2000",
+      "cell": "D11"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "D",
+    "header_rows": [
+      8,
+      9
+    ]
+  },
+  "planted_faults": [],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K4": "pass",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_approval"
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  @page { size: {{ widths.values() | sum + 40 }}px {{ sheet.max_row * 24 + 70 }}px; margin: 20px; }
+  body { margin: 0; font-family: Carlito, "Liberation Sans"; }
+  table { table-layout: fixed; border-collapse: collapse; width: {{ widths.values() | sum }}px; }
+  td { height: 20px; padding: 0 4px; border: 1px solid #e3e5e8; white-space: nowrap; }
+  .boxed { border-color: #9aa0a6; }
+</style>
+<p style="margin: 0 0 6px; font-size: 8pt">{{ sheet.title }}</p>
+<table>
+  {% for width in widths.values() %}
+  <col style="width: {{ width }}px">
+  {% endfor %}
+  {% for cells in sheet.iter_rows() %}
+  <tr>
+    {% for cell in cells if cell.column in widths and (cell.row, cell.column) not in covered %}
+    <td colspan="{{ spans.get((cell.row, cell.column), 1) }}" {% if cell.border.left.style %}class="boxed" {% endif %}style="
+      text-align: {{ cell.alignment.horizontal or ('right' if cell.data_type == 'n' and cell.value is not none else 'left') }};
+      font-size: {{ cell.font.sz or 11 }}pt;
+      {% if cell.font.bold %}font-weight: bold;{% endif %}
+      {% if cell.font.color and cell.font.color.type == 'rgb' %}color: #{{ cell.font.color.rgb[-6:] }};{% endif %}
+      {% if cell.fill.fill_type == 'solid' %}background: #{{ cell.fill.fgColor.rgb[-6:] }};{% endif %}
+    ">{% if cell.is_date %}{{ cell.value.strftime("%d/%m/%Y") }}{% elif cell.value is not none %}{{ cell.value }}{% endif %}</td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+</table>

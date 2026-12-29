@@ -1,0 +1,66 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "Tintas Campo Novo",
+      "page": 1,
+      "original_text": "Tintas Campo Novo",
+      "cell": "A1"
+    },
+    "number": {
+      "value": "TC-077",
+      "page": 1,
+      "original_text": "TC-077",
+      "cell": "A2"
+    },
+    "order_number": {
+      "value": "PO-4514",
+      "page": 1,
+      "original_text": "PO-4514",
+      "cell": "A2"
+    },
+    "delivered_on": {
+      "value": "2026-11-05",
+      "page": 1,
+      "original_text": "05/11/2026",
+      "cell": "B3"
+    },
+    "lines.1.item": {
+      "value": "TN-01",
+      "page": 1,
+      "original_text": "TN-01",
+      "cell": "A6"
+    },
+    "lines.1.description": {
+      "value": "Tinta epóxi cinza 18 L",
+      "page": 1,
+      "original_text": "Tinta epóxi cinza 18 L",
+      "cell": "B6"
+    },
+    "lines.1.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10",
+      "cell": "C6"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "C",
+    "header_rows": [
+      5
+    ]
+  },
+  "planted_faults": [
+    "data_missing"
+  ],
+  "expected_checks": {
+    "K1": "cannot_check",
+    "K2": "cannot_check",
+    "K4": "cannot_check",
+    "K7": "cannot_check",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

@@ -25,6 +25,8 @@ EXTRAS = ("freight", "other_charges", "taxes", "discount")
 # The ones each layout prints; a layout that is not here prints none
 PRINTS = {"danfe": EXTRAS, "quimica": ("discount",)}
 TOTALS = (*EXTRAS, "total")
+# A copy takes its page from its source, so any other key would be ignored
+COPY_KEYS = set("id copy_of layout about faults expected route status".split())
 LINE = ("item", "description", "quantity", "unit_price", "line_total")
 OUTCOMES = {"P": "pass", "F": "fail", "C": "cannot_check"}
 Row = dict[str, Any]
@@ -184,6 +186,8 @@ def generate(out: Path, catalog: Row) -> list[dict[str, str]]:
     for spec in common.read_json(common.DATA / "invoices" / "specs.json"):
         name = spec["id"]
         if source := spec.get("copy_of"):
+            if ignored := ", ".join(sorted(set(spec) - COPY_KEYS)):
+                raise SystemExit(f"{name}: a copy does not use {ignored}")
             shutil.copyfile(pdfs / f"{source}.pdf", pdfs / f"{name}.pdf")
             fields = common.read_json(truths / f"{source}.json")["fields"]
         else:

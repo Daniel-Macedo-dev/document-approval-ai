@@ -1,0 +1,83 @@
+{
+  "vale": {
+    "tab": "Romaneio", "colour": "13315C", "widths": [20, 46, 18],
+    "top": [["ROMANEIO DE ENTREGA"], ["{supplier_name}"], ["{address}"], ["CNPJ:", "{supplier_cnpj}"], ["Romaneio nº:", "{number}"],
+            ["Pedido de compra:", "{order_number}"], ["Data da entrega:", "{delivered_on}"], ["Cliente:", "{buyer}"], ["CNPJ do cliente:", "{recipient_cnpj}"], []],
+    "header": [["Código", "Descrição", "Qtde entregue"]],
+    "line": ["{item}", "{description}", "{quantity}"],
+    "bottom": [[], ["Conferido por:", ""], ["Motorista:", "{contact}"]]
+  },
+  "serra": {
+    "tab": "Aviso", "colour": "B3541E", "widths": [20, 46, 12, 12],
+    "top": [["AVISO DE ENTREGA Nº {number}"], ["{supplier_name}"], ["CNPJ {supplier_cnpj}"],
+            ["Entrega referente ao pedido de compra {order_number}, feito pelo seu setor de compras."], ["Data:", "{delivered_on}"], ["CNPJ do cliente:", "{recipient_cnpj}"], []],
+    "header": [["Material", null, "Quantidade", null], ["Ref. do item", "Especificação do Material", "Pedida", "Entregue"]],
+    "line": ["{item}", "{description}", "{ordered}", "{quantity}"],
+    "bottom": [[], ["Contato:", "{contact}"]]
+  },
+  "serra_nova": {
+    "tab": "Entrega", "colour": "3D3D3D", "widths": [16, 44, 10, 10],
+    "top": [["{supplier_name}"], ["Relação de material entregue"], ["Documento nº:", "{number}"], ["OC:", "{order_number}"], ["Entregue em:", "{delivered_on}"], []],
+    "header": [["Item", "Descrição", "Ped.", "Entr."]],
+    "line": ["{item}", "{description}", "{ordered}", "{quantity}"],
+    "bottom": [[], ["Expedição:", "{contact}"]]
+  },
+  "rolamentos": {
+    "tab": "Guia", "colour": "1F6F8B", "widths": [18, 40, 16, 16],
+    "top": [["{supplier_name}"], ["{address}"], ["CNPJ:", "{supplier_cnpj}"], ["Guia de entrega:", "{number}"], ["Nº do pedido:", "{order_number}"], ["Expedição:", "{delivered_on}"], []],
+    "header": [["Ref.", "Material", "Qtd. Pedida", "Qtd. Entregue"]],
+    "line": ["{item}", "{description}", "{ordered}", "{quantity}"],
+    "bottom": [[], ["Recebido por:", ""]]
+  },
+  "embalagens": {
+    "tab": "Conferência", "colour": "5A7D2B", "widths": [22, 40, 10, 12, 12],
+    "top": [["CONFERÊNCIA DE CARGA · {supplier_name}"], ["CNPJ do fornecedor:", "{supplier_cnpj}"], ["Nº do documento:", "{number}"], ["Ordem de compra:", "{order_number}"],
+            ["Data de saída:", "{delivered_on}"], ["CNPJ do cliente:", "{recipient_cnpj}"], []],
+    "header": [["Cód.", "Produto", "Ped.", "Faturado", "Entregue"]],
+    "line": ["{item}", "{description}", "{ordered}", "{invoiced}", "{quantity}"],
+    "bottom": [[], ["Responsável:", "{contact}"]]
+  },
+  "quimica": {
+    "tab": "Entregas", "colour": "0F6B5C", "widths": [14, 16, 46, 10],
+    "top": [["{supplier_name}"], ["CNPJ {supplier_cnpj}"], ["Relatório de entrega {number}"], ["Data:", "{delivered_on}"], []],
+    "header": [["OC", "Ref. do item", "Especificação do Material", "Entr."]],
+    "line": ["{order}", "{item}", "{description}", "{quantity}"],
+    "bottom": [[], ["Emitido por:", "{contact}"]],
+    "extra": {"tab": "Observações", "rows": ["Observações da expedição", "Descarregar somente pela doca lateral.", "Conferir os lacres antes de abrir os volumes."]}
+  },
+  "usinagem": {
+    "tab": "Saída", "colour": "6B2D2D", "widths": [22, 40, 22],
+    "top": [["COMPROVANTE DE SAÍDA DE MATERIAL"], ["Emitente:", "{supplier_name}"], ["CNPJ:", "{supplier_cnpj}"], ["Comprovante:", "{number}"], ["Pedido do cliente:", "{order_number}"], ["Saída em:", "{delivered_on}"], []],
+    "header": [["Item", "Descrição", "Quantidade entregue"]],
+    "line": ["{item}", "{description}", "{quantity}"],
+    "bottom": [[], ["Portaria:", ""]]
+  },
+  "tintas": {
+    "tab": "Plan1", "colour": "8A2D6B", "widths": [22, 36, 18],
+    "top": [["{supplier_name}"], ["Entrega {number} · pedido {order_number}"], ["Data:", "{delivered_on}"], []],
+    "header": [["Código do produto", "Produto", "Volume entregue"]],
+    "line": ["{item}", "{description}", "{quantity}"],
+    "bottom": [[], ["Obrigado pela preferência."]]
+  },
+  "eletrica": {
+    "tab": "Separação", "colour": "A66A00", "widths": [16, 40, 22, 6, 16], "hidden": [3],
+    "top": [["{supplier_name}"], ["CNPJ:", "{supplier_cnpj}"], ["Entrega nº:", "{number}"], ["Pedido:", "{order_number}"], ["Data:", "{delivered_on}"], []],
+    "header": [["Cód.", "Descrição", "Controle interno", "Un.", "Qtde entregue"]],
+    "line": ["{item}", "{description}", "Separar na bancada", "un", "{quantity}"],
+    "bottom": [[], ["Separado por:", "{contact}"]]
+  },
+  "pedra": {
+    "tab": "Remessa", "colour": "5B1A1A", "widths": [16, 46, 16],
+    "top": [["{supplier_name}"], ["CNPJ {supplier_cnpj}"], ["Conforme sua ordem de compra {order_number}, seguem os materiais abaixo."], ["Remessa nº:", "{number}"], ["Data:", "{delivered_on}"], []],
+    "header": [["Material", null, "Quantidade"], ["Cód.", "Descrição", "Entregue"]],
+    "line": ["{item}", "{description}", "{quantity}"],
+    "bottom": [[], ["Faturamento:", "{contact}"]]
+  },
+  "borrachas": {
+    "tab": "Perfis", "colour": "2E2E5B", "widths": [16, 46, 22],
+    "top": [["ENTREGA DE PERFIS E VEDAÇÕES"], ["{supplier_name}"], ["CNPJ:", "{supplier_cnpj}"], ["Documento:", "{number}"], ["Pedido:", "{order_number}"], ["Data:", "{delivered_on}"], []],
+    "header": [["Item", "Especificação do Material", "Quantidade entregue"]],
+    "line": ["{item}", "{description}", "{quantity}"],
+    "bottom": [[], ["Conferente:", "{contact}"]]
+  }
+}
