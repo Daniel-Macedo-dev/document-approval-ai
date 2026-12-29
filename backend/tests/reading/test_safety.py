@@ -1,0 +1,515 @@
+"""Dangerous files, built here: each is refused with its own reason."""
+
+import hashlib
+import io
+import subprocess
+import sys
+import time
+import warnings
+import zipfile
+import zlib
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import openpyxl
+import pypdfium2
+import pytest
+from openpyxl.workbook import Workbook
+
+from app.core.config import settings
+from app.reading import safety
+from app.statuses import DocumentType
+
+INVOICE = DocumentType.invoice
+SHEET = DocumentType.delivery_sheet
+DATA = Path(__file__).parents[3] / "data"
+FILES = [
+    *sorted(DATA.glob("invoices/pdf/*.pdf")),
+    *sorted(DATA.glob("contracts/pdf/*.pdf")),
+    *sorted(DATA.glob("delivery_sheets/xlsx/*.xlsx")),
+]
+TYPES = "[Content_Types].xml"
+FIRST_TAB = "xl/worksheets/sheet1.xml"
+# The 32 bytes that pad a password, from the PDF specification
+PADDING = bytes.fromhex(
+    "28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a"
+)
+
+
+def refusal(content: bytes, type: DocumentType = INVOICE, name: str = "a") -> str:
+    """The detail code of a refusal, which takes under 5 seconds."""
+    started = time.monotonic()
+    with pytest.raises(safety.Unsafe) as refused:
+        safety.check(content, type, name)
+    assert time.monotonic() - started < 5
+    return str(refused.value)
+
+
+def pdf_of(pages: int) -> bytes:
+    document = pypdfium2.PdfDocument.new()
+    for _ in range(pages):
+        document.new_page(595, 842)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    document.close()
+    return buffer.getvalue()
+
+
+def _rc4(key: bytes, data: bytes) -> bytes:
+    state, j = list(range(256)), 0
+    for i in range(256):
+        j = (j + state[i] + key[i % len(key)]) % 256
+        state[i], state[j] = state[j], state[i]
+    i = j = 0
+    mixed = bytearray()
+    for byte in data:
+        i = (i + 1) % 256
+        j = (j + state[i]) % 256
+        state[i], state[j] = state[j], state[i]
+        mixed.append(byte ^ state[(state[i] + state[j]) % 256])
+    return bytes(mixed)
+
+
+def locked_pdf(password: bytes) -> bytes:
+    """One page, under the standard security handler of revision 2."""
+
+    def padded(word: bytes) -> bytes:
+        return (word + PADDING)[:32]
+
+    owner = _rc4(hashlib.md5(padded(b"owner")).digest()[:5], padded(password))
+    permissions = (-4).to_bytes(4, "little", signed=True)
+    identity = bytes(range(16))
+    seed = padded(password) + owner + permissions + identity
+    user = _rc4(hashlib.md5(seed).digest()[:5], PADDING)
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>",
+        f"<< /Filter /Standard /V 1 /R 2 /P -4 /O <{owner.hex()}> /U <{user.hex()}> >>",
+    ]
+    content = b"%PDF-1.4\n"
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(content))
+        content += f"{number} 0 obj\n{body}\nendobj\n".encode()
+    table = "".join(f"{offset:010} 00000 n \n" for offset in offsets)
+    ids = f"[<{identity.hex()}> <{identity.hex()}>]"
+    end = (
+        f"xref\n0 5\n0000000000 65535 f \n{table}"
+        f"trailer\n<< /Size 5 /Root 1 0 R /Encrypt 4 0 R /ID {ids} >>\n"
+        f"startxref\n{len(content)}\n%%EOF\n"
+    )
+    return content + end.encode()
+
+
+def saved(book: Workbook) -> bytes:
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+def workbook(tabs: int = 1) -> bytes:
+    book = openpyxl.Workbook()
+    book.worksheets[0]["A1"] = "Código"
+    for _ in range(tabs - 1):
+        book.create_sheet()
+    return saved(book)
+
+
+def parts_of(content: bytes) -> dict[str, bytes]:
+    with zipfile.ZipFile(io.BytesIO(content)) as source:
+        return {name: source.read(name) for name in source.namelist()}
+
+
+def package(parts: dict[str, bytes], method: int = zipfile.ZIP_DEFLATED) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", method) as made:
+        for name, data in parts.items():
+            made.writestr(name, data)
+    return buffer.getvalue()
+
+
+def with_parts(parts: dict[str, bytes]) -> bytes:
+    """A workbook with these parts added or replaced."""
+    return package(parts_of(workbook()) | parts)
+
+
+def listed_wrong(flag_bits: int = 0, crc: int = 0) -> bytes:
+    """A workbook whose list of parts is wrong about the part of the types."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as made:
+        for name, data in parts_of(workbook()).items():
+            made.writestr(name, data)
+        info = made.getinfo(TYPES)  # the list is written as the file is closed
+        info.flag_bits |= flag_bits
+        info.CRC ^= crc
+    return buffer.getvalue()
+
+
+def macro_types(word: str = "macroEnabled") -> bytes:
+    """The part of the types, said to be of a workbook with macros."""
+    types = parts_of(workbook())[TYPES]
+    changed = types.replace(b"sheet.main+xml", f"sheet.{word}.main+xml".encode())
+    assert changed != types
+    return changed
+
+
+def macro_typed(encoding: str = "utf-8", word: str = "macroEnabled") -> bytes:
+    return with_parts({TYPES: macro_types(word).decode().encode(encoding)})
+
+
+def two_types(name: str) -> bytes:
+    """The types twice: with macros under `name`, then plain under their own."""
+    buffer = io.BytesIO()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # of a name used twice
+        with zipfile.ZipFile(buffer, "w") as made:
+            made.writestr(name, macro_types())
+            for part, data in parts_of(workbook()).items():
+                made.writestr(part, data)
+    return buffer.getvalue()
+
+
+def with_type(part: str, content_type: str) -> bytes:
+    """A workbook with one more part, said to be of this content type."""
+    override = f'<Override PartName="/{part}" ContentType="{content_type}"/></Types>'
+    types = parts_of(workbook())[TYPES]
+    changed = types.replace(b"</Types>", override.encode())
+    assert changed != types
+    return with_parts({TYPES: changed, part: b"<x/>"})
+
+
+def false_size(data: bytes, size: int, crc: int | None = None) -> bytes:
+    """A workbook with one more part, listed with a size that is not its own.
+
+    With no `crc`, the list keeps the true one.
+    """
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as made:
+        for name, part in parts_of(workbook()).items():
+            made.writestr(name, part)
+        made.writestr("xl/extra.bin", data)
+        info = made.getinfo("xl/extra.bin")  # the list is written as the file is closed
+        info.file_size = size
+        if crc is not None:
+            info.CRC = crc
+    return buffer.getvalue()
+
+
+def declared_empty(crc: int | None = None) -> bytes:
+    """A large part that the list of parts gives no bytes."""
+    return false_size(bytes(2 * settings.XLSX_MAX_UNPACKED_BYTES), 0, crc)
+
+
+def merged_everything() -> bytes:
+    """A tiny file with one merged range over every cell that a tab can have."""
+    tab = parts_of(workbook())[FIRST_TAB]
+    merged = b'<mergeCells count="1"><mergeCell ref="A1:XFD1048576"/></mergeCells>'
+    assert b"</sheetData>" in tab
+    changed = tab.replace(b"</sheetData>", b"</sheetData>" + merged)
+    return with_parts({FIRST_TAB: changed})
+
+
+def hidden_text(tabs: int, cells: int, text: str) -> bytes:
+    """Tabs of hidden cells that share one long text, which the reader joins."""
+    space = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    rows = "".join(
+        f'<row r="{n}"><c r="A{n}" t="s"><v>0</v></c></row>'
+        for n in range(1, cells + 1)
+    )
+    tab = (
+        f'<worksheet {space}><cols><col min="1" max="1" hidden="1"/></cols>'
+        f"<sheetData>{rows}</sheetData></worksheet>"
+    )
+    strings = f"<sst {space}><si><t>{text}</t></si></sst>"
+    parts = parts_of(workbook(tabs))
+    types = parts[TYPES]
+    if b"sharedStrings" not in types:
+        override = (
+            b'<Override PartName="/xl/sharedStrings.xml" ContentType="application/'
+            b'vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+        )
+        types = types.replace(b"</Types>", override + b"</Types>")
+    for n in range(1, tabs + 1):
+        name = f"xl/worksheets/sheet{n}.xml"
+        assert name in parts
+        parts[name] = tab.encode()
+    return package(parts | {TYPES: types, "xl/sharedStrings.xml": strings.encode()})
+
+
+def much_hidden_text() -> bytes:
+    return hidden_text(1, 2000, "a " * 100_000 + "a")
+
+
+def hidden_text_of_tabs(tabs: int) -> bytes:
+    """Each tab holds 40 MB of hidden text, in long words to keep lists short."""
+    return hidden_text(tabs, 400, "a" * 100_000)
+
+
+@pytest.mark.parametrize(
+    ("build", "type", "detail"),
+    [
+        pytest.param(
+            lambda: b"%PDF-" + bytes(settings.UPLOAD_MAX_BYTES),
+            INVOICE,
+            "too_large",
+            id="bytes",
+        ),
+        pytest.param(
+            lambda: pdf_of(settings.UPLOAD_MAX_PAGES + 1),
+            INVOICE,
+            "too_many_pages",
+            id="pages",
+        ),
+        pytest.param(
+            lambda: workbook(settings.UPLOAD_MAX_PAGES + 1),
+            SHEET,
+            "too_many_pages",
+            id="tabs",
+        ),
+        pytest.param(
+            lambda: locked_pdf(b"secret"),
+            INVOICE,
+            "password_protected",
+            id="pdf-password",
+        ),
+        pytest.param(
+            lambda: safety._OLE + "EncryptedPackage".encode("utf-16-le"),
+            SHEET,
+            "password_protected",
+            id="xlsx-password",
+        ),
+        pytest.param(
+            lambda: listed_wrong(flag_bits=1),
+            SHEET,
+            "password_protected",
+            id="zip-password",
+        ),
+        pytest.param(lambda: b"%PDF-1.7", INVOICE, "damaged", id="header-only"),
+        pytest.param(lambda: pdf_of(0), INVOICE, "damaged", id="no-pages"),
+        pytest.param(lambda: b"PK\x03\x04 cut", SHEET, "damaged", id="cut-zip"),
+        pytest.param(
+            lambda: package(parts_of(workbook()), zipfile.ZIP_BZIP2),
+            SHEET,
+            "damaged",
+            id="zip-method",
+        ),
+        pytest.param(lambda: listed_wrong(crc=1), SHEET, "damaged", id="bad-part"),
+        pytest.param(
+            lambda: with_parts({"xl/workbook.xml": b"<not closed"}),
+            SHEET,
+            "damaged",
+            id="bad-xml",
+        ),
+        pytest.param(lambda: b"\x89PNG\r\n\x1a\n", INVOICE, "wrong_type", id="png"),
+        pytest.param(lambda: b"", INVOICE, "wrong_type", id="empty"),
+        pytest.param(workbook, INVOICE, "wrong_type", id="xlsx-as-pdf"),
+        pytest.param(lambda: pdf_of(1), SHEET, "wrong_type", id="pdf-as-xlsx"),
+        pytest.param(lambda: safety._OLE, SHEET, "wrong_type", id="old-xls"),
+        pytest.param(
+            lambda: package({"a.txt": b"a"}), SHEET, "wrong_type", id="other-zip"
+        ),
+        pytest.param(
+            lambda: with_parts(
+                {f"xl/part{n}": b"" for n in range(settings.XLSX_MAX_PARTS)}
+            ),
+            SHEET,
+            "compressed_bomb",
+            id="many-parts",
+        ),
+        pytest.param(
+            lambda: with_parts({"xl/big.bin": bytes(settings.XLSX_MAX_UNPACKED_BYTES)}),
+            SHEET,
+            "compressed_bomb",
+            id="unpacks-large",
+        ),
+        pytest.param(
+            lambda: with_parts({"xl/vbaProject.bin": b"x"}),
+            SHEET,
+            "macros",
+            id="vba",
+        ),
+        pytest.param(
+            lambda: with_parts({"other/VBAPROJECT.BIN": b"x"}),
+            SHEET,
+            "macros",
+            id="vba-elsewhere",
+        ),
+        pytest.param(
+            lambda: with_parts({"xl/macrosheets/sheet1.xml": b"<x/>"}),
+            SHEET,
+            "macros",
+            id="macro-sheet",
+        ),
+        pytest.param(macro_typed, SHEET, "macros", id="macro-type"),
+        pytest.param(
+            lambda: macro_typed("utf-16"), SHEET, "macros", id="macro-type-utf-16"
+        ),
+        pytest.param(
+            lambda: macro_typed(word="macro&#69;nabled"),
+            SHEET,
+            "macros",
+            id="macro-type-by-reference",
+        ),
+        pytest.param(
+            lambda: with_type("xl/code.bin", "application/vnd.ms-office.vbaProject"),
+            SHEET,
+            "macros",
+            id="vba-under-another-name",
+        ),
+        pytest.param(
+            lambda: with_type(
+                "xl/other/sheet9.xml", "application/vnd.ms-excel.macrosheet+xml"
+            ),
+            SHEET,
+            "macros",
+            id="macro-sheet-elsewhere",
+        ),
+        pytest.param(declared_empty, SHEET, "damaged", id="false-size"),
+        pytest.param(
+            lambda: declared_empty(crc=0), SHEET, "damaged", id="false-size-empty-crc"
+        ),
+        pytest.param(
+            lambda: false_size(b"declared, and more", 8, zlib.crc32(b"declared")),
+            SHEET,
+            "damaged",
+            id="false-size-short",
+        ),
+        pytest.param(
+            lambda: false_size(b"true", 5), SHEET, "damaged", id="false-size-long"
+        ),
+        pytest.param(lambda: two_types(TYPES), SHEET, "damaged", id="name-twice"),
+        pytest.param(
+            lambda: two_types(TYPES.lower()), SHEET, "damaged", id="name-in-other-case"
+        ),
+    ],
+)
+def test_a_dangerous_file_is_refused_with_its_reason(
+    build: Callable[[], bytes], type: DocumentType, detail: str
+) -> None:
+    assert refusal(build(), type) == detail
+
+
+@pytest.mark.parametrize("name", ["a\0.pdf", "a\ud800.pdf"], ids=["nul", "surrogate"])
+def test_a_name_that_the_database_cannot_hold_is_refused(name: str) -> None:
+    assert refusal(pdf_of(1), name=name) == "bad_name"
+
+
+def test_the_locked_pdf_of_these_tests_is_a_sound_one() -> None:
+    """With an empty password it opens: only the password is what refuses it."""
+    assert safety.opened(locked_pdf(b""), INVOICE, 50) == 1
+
+
+def test_as_many_pages_or_tabs_as_the_limit_are_accepted() -> None:
+    limit = settings.UPLOAD_MAX_PAGES
+    assert safety.check(pdf_of(limit), INVOICE, "a.pdf") == limit
+    assert safety.check(workbook(limit), SHEET, "a.xlsx") == limit
+
+
+def test_the_child_needs_no_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("PROJECT_NAME", "SECRET_KEY", "DATABASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+
+    assert safety.check(pdf_of(1), INVOICE, "a.pdf") == 1
+
+
+def test_the_child_receives_only_the_named_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("SECRET_KEY", "DATABASE_URL", "ERP_WRITE_KEY"):
+        monkeypatch.setenv(name, "not for the child")
+    given: list[list[str]] = []
+    real = subprocess.run
+
+    def run(command: list[str], **options: Any) -> Any:
+        given.append(sorted(options["env"]))
+        return real(command, **options)
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    assert safety.check(pdf_of(1), INVOICE, "a.pdf") == 1
+    assert given == [["OPENBLAS_NUM_THREADS", "PATH"]]
+
+
+def test_an_opening_that_takes_too_long_is_ended(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "OPENING_SECONDS", 0.01)
+
+    assert refusal(pdf_of(1)) == "too_large"
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        merged_everything,
+        much_hidden_text,
+        pytest.param(lambda: hidden_text_of_tabs(16), id="hidden-text-of-all-tabs"),
+    ],
+)
+def test_a_file_that_passes_the_memory_limit_is_refused(
+    build: Callable[[], bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # With so much time, only the limit of memory can end it under 5 seconds
+    monkeypatch.setattr(settings, "OPENING_SECONDS", 60)
+    monkeypatch.setattr(settings, "OPENING_MEMORY_MB", 256)
+    assert safety.check(workbook(), SHEET, "a.xlsx") == 1  # enough for a good one
+
+    assert refusal(build(), SHEET) == "too_large"
+
+
+def test_the_hidden_text_of_one_such_tab_fits_the_memory_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "OPENING_SECONDS", 60)
+    monkeypatch.setattr(settings, "OPENING_MEMORY_MB", 256)
+
+    assert safety.check(hidden_text_of_tabs(1), SHEET, "a.xlsx") == 1
+
+
+def test_a_child_that_dies_refuses_the_file_and_is_logged(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    dying = tmp_path / "python"
+    dying.write_text("#!/bin/sh\necho boom >&2\nkill -9 $$\n")
+    dying.chmod(0o755)
+    monkeypatch.setattr(sys, "executable", str(dying))
+
+    assert refusal(pdf_of(1)) == "damaged"
+    assert "ended with -9: boom" in caplog.text
+
+
+def in_process(content: bytes, type: DocumentType, max_pages: int, *_: object) -> int:
+    return safety.opened(content, type, max_pages)
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda path: path.stem)
+def test_every_document_of_the_data_is_accepted(
+    path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(safety, "_open_apart", in_process)  # for speed
+    type = SHEET if path.suffix == ".xlsx" else INVOICE
+
+    assert safety.check(path.read_bytes(), type, path.name) >= 1
+
+
+def test_the_data_has_its_63_files() -> None:
+    assert len(FILES) == 30 + 18 + 15
+
+
+@pytest.mark.parametrize(
+    ("name", "type"),
+    [
+        ("invoices/pdf/inv-01.pdf", INVOICE),
+        ("contracts/pdf/ct-01.pdf", DocumentType.contract),
+        ("contracts/pdf/ct-02.pdf", DocumentType.amendment),
+        ("delivery_sheets/xlsx/ent-01.xlsx", SHEET),
+    ],
+)
+def test_the_child_accepts_a_document_of_each_type(
+    name: str, type: DocumentType
+) -> None:
+    assert safety.check((DATA / name).read_bytes(), type, "a") >= 1
