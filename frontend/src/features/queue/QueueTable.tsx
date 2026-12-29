@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import type { CaseRow } from "@/client"
@@ -65,9 +66,16 @@ function Row({ row }: { row: CaseRow }) {
   )
 
   return (
-    <TableRow className="hover:bg-transparent max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3">
+    <TableRow className="relative max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3">
       <TableCell className={`${cell} font-medium max-md:order-1`}>
-        {words.documentType[row.type]} {row.number?.trim() || missing}
+        {/* The one link of the row, stretched over all of it */}
+        <Link
+          to="/cases/$id"
+          params={{ id: row.id }}
+          className="underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-hidden focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+        >
+          {words.documentType[row.type]} {row.number?.trim() || missing}
+        </Link>
       </TableCell>
       <TableCell className={`${line} max-md:order-4`}>
         {row.supplier_name?.trim() || (

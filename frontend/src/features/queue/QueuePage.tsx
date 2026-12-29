@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { getRouteApi, useRouter } from "@tanstack/react-router"
 import {
   ChevronLeft,
   ChevronRight,
@@ -6,7 +7,7 @@ import {
   ChevronsRight,
   CircleAlert,
 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { type CaseList, CasesService } from "@/client"
@@ -16,11 +17,17 @@ import useAuth from "@/hooks/useAuth"
 import { QueueTable } from "./QueueTable"
 import { SendDocument } from "./SendDocument"
 
+const route = getRouteApi("/_layout/")
+
 export function QueuePage() {
   const { t } = useTranslation("home")
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const [page, setPage] = useState(1)
+  const { page = 1 } = route.useSearch()
+  const navigate = route.useNavigate()
+  const router = useRouter()
+  const setPage = (to: number) =>
+    navigate({ search: to > 1 ? { page: to } : {} })
   const { data, isError, isFetching, errorUpdatedAt, refetch } = useQuery({
     queryKey: ["cases", "queue", page],
     // The timeout turns a server that never answers into a failed request
@@ -36,8 +43,17 @@ export function QueuePage() {
   const [last, setLast] = useState<CaseList>()
   // The list may have become shorter than the page asked for
   const pages = data && Math.max(Math.ceil(data.total / data.page_size), 1)
-  if (pages && !isFetching && page > pages) setPage(pages)
-  else if (data && data !== last && page <= (pages ?? 1)) setLast(data)
+  const beyond = pages !== undefined && !isFetching && page > pages
+  // It replaces the address, so that going back does not return to it
+  useEffect(() => {
+    if (beyond && pages) {
+      navigate({
+        search: pages > 1 ? { page: pages } : {},
+        replace: true,
+      })
+    }
+  }, [beyond, pages, navigate])
+  if (data && data !== last && page <= (pages ?? 1)) setLast(data)
   const list = data && page <= (pages ?? 1) ? data : last
 
   // With no rows for this page, a new request forgets the error of the one
@@ -53,16 +69,21 @@ export function QueuePage() {
     else setPage(to)
   }
 
-  // The new document is the newest one, so it is on the first page
-  const showSent = () => {
-    setPage(1)
+  const reload = () => {
     queryClient.invalidateQueries({ queryKey: ["cases", "queue"] })
+  }
+  // The new document is the newest one, so it is on the first page. This screen
+  // stays while the next one loads: only the history already has its address
+  const showSent = () => {
+    if (router.history.location.pathname === "/") setPage(1)
   }
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("pageTitle")}</h1>
-      {user?.role === "sender" && <SendDocument onSent={showSent} />}
+      {user?.role === "sender" && (
+        <SendDocument onSent={reload} onSentInView={showSent} />
+      )}
       {list ? (
         <>
           <div role="status">{stale && <Problem text={t("stale")} />}</div>

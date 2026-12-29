@@ -48,6 +48,8 @@ A case status is not a result: it has an icon and a word in neutral colours. Onl
 
 - Under the status of a case that waits, its reason in words, in secondary text; with more reasons, the first and how many more.
 - "—" is what has not been read yet, or a total the type does not have; "Não informado" is what is missing.
+- A row opens its document. It has one link, the document's type and number, stretched over the row: the focus outlines the whole row, and it opens in a new tab like any link.
+- The page number is in the address, so going back from a document returns to the same page.
 - It asks the server again every 5 seconds. A request that fails keeps the rows and says that they may be old.
 - A sender has one quiet line above it to send a file: the document type, with no default, and a drop field with a button (stacked on a phone).
 - What happens to the file is said under that line, with an icon and words in neutral colours.
@@ -73,7 +75,9 @@ A case status is not a result: it has an icon and a word in neutral colours. Onl
 - Beside the one filled button: the supplier, and the total that will be posted (only an invoice has one).
 - What happened is said in the bar, with an icon, in neutral colours. With no answer from the server it says neither that it failed nor that it worked: the case is loaded again, and only then is the button offered; the bar names the status the case has.
 - An approval is only of values the person had in front of them before the press. The second click of a double click sends nothing, and a case that may be approved is not loaded again by coming back to the tab or to the network.
-- When the button that was pressed goes and comes back, the focus is on what happened, not on the button.
+- A case opened again shows the values kept from before, and offers the button only when the fresh ones are there.
+- When the values on the screen are no longer the ones the person had, however they arrived, the bar says that the data changed, also with no action to offer. Not while an approval is being posted.
+- When the button that was pressed goes and comes back, the focus is on what happened, not on the button. It moves there once for each decision or retry, never again at a later load.
 
 ## Words
 

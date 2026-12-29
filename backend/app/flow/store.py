@@ -34,6 +34,8 @@ from app.statuses import (
     change_status,
 )
 
+# What a check that was not run says is missing
+NOT_RUN: dict[str, str | int] = {"missing": "check"}
 # The passage that a check cites when it is given up without being run
 GIVEN_UP: dict[Rule, tuple[str, str]] = {
     Rule.K1: ("POL-01", "2.1"),
@@ -161,6 +163,29 @@ def record_checks(
         change_status(session, case, route)
 
 
+def not_run(session: Session, type: DocumentType) -> dict[Rule, CheckOutput]:
+    """What stands for the checks of a type when they are not run."""
+    codes = {policy.id: policy.code for policy in _in_force(session)}
+    query = select(PolicyPassage).where(col(PolicyPassage.policy_id).in_(codes))
+    passages = {(codes[p.policy_id], p.section): p.id for p in session.exec(query)}
+    cited = dict(GIVEN_UP)
+    if type == DocumentType.delivery_sheet:
+        cited[Rule.K4] = ("POL-04", "3.2")
+    outputs = {}
+    for rule in CHECKS[type]:
+        finding = Finding(
+            reason=Reason.data_missing,
+            expected={},
+            found=NOT_RUN,
+            fields=[],
+            passage_id=passages[cited[rule]],
+        )
+        outputs[rule] = CheckOutput(
+            result=CheckOutcome.cannot_check, findings=[finding]
+        )
+    return outputs
+
+
 def give_up(session: Session, case_id: uuid.UUID) -> None:
     """Hands to a person a case that the flow could not take to its route.
 
@@ -177,23 +202,5 @@ def give_up(session: Session, case_id: uuid.UUID) -> None:
         nothing_read = as_reading(document, None, [])
         save_reading(session, case, document, nothing_read, get_datetime_utc())
     assert case.current_run_id
-    codes = {policy.id: policy.code for policy in _in_force(session)}
-    query = select(PolicyPassage).where(col(PolicyPassage.policy_id).in_(codes))
-    passages = {(codes[p.policy_id], p.section): p.id for p in session.exec(query)}
-    cited = dict(GIVEN_UP)
-    if document.type == DocumentType.delivery_sheet:
-        cited[Rule.K4] = ("POL-04", "3.2")
-    outputs = {}
-    for rule in CHECKS[document.type]:
-        finding = Finding(
-            reason=Reason.data_missing,
-            expected={},
-            found={"missing": "check"},
-            fields=[],
-            passage_id=passages[cited[rule]],
-        )
-        outputs[rule] = CheckOutput(
-            result=CheckOutcome.cannot_check, findings=[finding]
-        )
-    save_checks(session, case.current_run_id, outputs)
+    save_checks(session, case.current_run_id, not_run(session, document.type))
     change_status(session, case, CaseStatus.waiting_review)

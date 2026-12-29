@@ -29,7 +29,7 @@ from app.models import (
     WorkCase,
 )
 from app.schemas.errors import RefusalCode
-from app.statuses import CaseStatus, CheckOutcome, DocumentType, Role, Rule
+from app.statuses import Action, CaseStatus, CheckOutcome, DocumentType, Role, Rule
 from tests.checks.make import (
     MISSING,
     OTHER,
@@ -219,7 +219,7 @@ def test_the_refusal_says_why(
 
     def why(name: str) -> RefusalCode | None:
         user = session.get_one(User, people[name].id)
-        return refusal(session, user, case, document)
+        return refusal(session, user, case, document, Action.approve)
 
     assert why("reviewer") == RefusalCode.not_allowed
     assert why("level_1") == RefusalCode.above_limit
@@ -284,10 +284,11 @@ def test_an_approver_without_a_level_approves_no_invoice(
         approval_level=None,
     )
 
-    assert refusal(session, user, case, document) == RefusalCode.above_limit
+    approve = Action.approve
+    assert refusal(session, user, case, document, approve) == RefusalCode.above_limit
     # The level is all that is missing
     user.approval_level = 1
-    assert refusal(session, user, case, document) is None
+    assert refusal(session, user, case, document, approve) is None
 
 
 @pytest.mark.parametrize(

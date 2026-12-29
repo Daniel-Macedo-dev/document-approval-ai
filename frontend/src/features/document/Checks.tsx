@@ -57,6 +57,10 @@ function Finding({
         </Link>
       )
     }
+    // How K5 writes the end of a contract that states none
+    if (key === "valid_until" && value === "None") {
+      return t("common:notInformed")
+    }
     // These keys hold a code of the server, not a text of the document
     if (["supplier", "order", "status"].includes(key)) {
       if (value in words.status) {
