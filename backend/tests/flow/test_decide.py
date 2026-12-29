@@ -10,11 +10,13 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from sqlmodel import Session, text
 
 from app.checks import BUILT
 from app.core.config import settings
 from app.decisions import approve as approving
 from app.flow import graph as flow
+from app.models import WorkCase
 from app.statuses import Action, CaseStatus, Role, Rule
 from tests.flow import test_approve as approval
 from tests.flow.story import (
@@ -29,8 +31,10 @@ from tests.flow.story import (
     sql,
 )
 from tests.flow.test_approve import (
+    VALE,
     approved_after_a_change,
     failed,
+    for_review,
     passed_on,
     refused,
     stored_results,
@@ -54,11 +58,13 @@ ACCEPTED: dict[Action, dict[Role, CaseStatus]] = {
         Role.reviewer: CaseStatus.waiting_review,
         Role.approver: CaseStatus.waiting_approval,
     },
+    Action.pass_to_approver: {Role.reviewer: CaseStatus.waiting_review},
 }
 AFTER = {
     Action.approve: CaseStatus.approved,
     Action.reject: CaseStatus.rejected,
     Action.send_back: CaseStatus.sent_back,
+    Action.pass_to_approver: CaseStatus.waiting_approval,
 }
 REFUSING = (Action.reject, Action.send_back)
 # The pauses of a graph and its next steps
@@ -137,7 +143,7 @@ def test_every_decision_of_every_role_in_every_status(
 
 
 @pytest.mark.usefixtures("erp")
-def test_a_reject_and_a_send_back_need_a_reason(
+def test_every_decision_but_an_approval_needs_a_reason(
     readings: Readings, ana: Person, carla: Person
 ) -> None:
     case_id = waiting(ana, readings, reading_of("inv-12"))
@@ -149,7 +155,7 @@ def test_a_reject_and_a_send_back_need_a_reason(
         {"reason": " \t\n"},
     )
 
-    for action, reason in product(REFUSING, without):
+    for action, reason in product((*REFUSING, Action.pass_to_approver), without):
         body = {"action": action, "seen_fingerprint": seen, **reason}
         answer = carla.decide(case_id, body)
 
@@ -464,13 +470,22 @@ def test_a_case_refused_before_its_graph_paused_still_ends(
 
 
 def break_down(monkeypatch: pytest.MonkeyPatch, broken: str) -> None:
-    """From now on a check, or the gathering of its data, always raises."""
+    """From now on a check, or the gathering of its data, always raises. With
+    "database", a query of the gathering of a decision is refused by the database,
+    which aborts the transaction it is in.
+    """
 
     def raising(*_: object) -> NoReturn:
         raise RuntimeError("broken for good")
 
+    async def refused_query(session: Session, _: WorkCase) -> NoReturn:
+        session.connection().execute(text("SELECT 1 / 0"))
+        raise AssertionError("the database refuses the query")
+
     if broken == "check":
         monkeypatch.setitem(BUILT, Rule.K3, raising)
+    elif broken == "database":
+        monkeypatch.setattr(approving, "gather", refused_query)
     else:
         monkeypatch.setattr(flow, "gather", raising)
         monkeypatch.setattr(approving, "gather", raising)
@@ -501,6 +516,13 @@ def test_a_case_given_up_for_a_check_that_always_raises_is_refused(
     seen = case["seen_fingerprint"]
     assert refused(carla.approve(case_id, seen)) == "wrong_status"
 
+    if broken == "check":  # the other checks can run now: they are shown first
+        assert refused(bruno.approve(case_id, seen, action)) == "data_changed"
+        case = bruno.case(case_id)
+        assert failed(case) == {"K3": "data_missing"}
+        assert decisions() == 0
+        seen = case["seen_fingerprint"]
+
     answer = bruno.approve(case_id, seen, action)
 
     assert answer.status_code == 200, answer.text
@@ -513,7 +535,7 @@ def test_a_case_given_up_for_a_check_that_always_raises_is_refused(
     assert jobs_of(case_id) == ["failed"]  # the old one, and no new one
 
 
-@pytest.mark.parametrize("broken", ["check", "gather"])
+@pytest.mark.parametrize("broken", ["check", "gather", "database"])
 @pytest.mark.parametrize("action", REFUSING)
 @pytest.mark.usefixtures("erp")
 def test_what_cannot_be_checked_again_is_not_approved_but_can_be_refused(
@@ -565,3 +587,220 @@ def test_a_change_that_can_still_be_seen_is_shown_before_a_refusal(
     answer = bruno.approve(case_id, action=action)
     assert answer.status_code == 200, answer.text
     assert answer.json()["status"] == AFTER[action]
+
+
+@pytest.mark.parametrize("same_person", [True, False])
+@pytest.mark.usefixtures("erp")
+def test_of_two_passes_at_the_same_moment_one_passes_the_case_on(
+    same_person: bool, client: TestClient, readings: Readings, ana: Person
+) -> None:
+    case_id = for_review(ana, readings, reading_of("inv-01"))
+    bruno = Person(client, Role.reviewer)
+    other = bruno if same_person else Person(client, Role.reviewer)
+    people = (bruno, other)
+    seen = bruno.case(case_id)["seen_fingerprint"]
+    action = Action.pass_to_approver
+
+    answers = while_they_wait(
+        *(partial(person.approve, case_id, seen, action) for person in people)
+    )
+
+    assert sorted(answer.status_code for answer in answers) == [200, 403]
+    (winner,) = [
+        person
+        for person, answer in zip(people, answers, strict=True)
+        if answer.status_code == 200
+    ]
+    # Sent again, as after a lost answer
+    assert refused(winner.approve(case_id, seen, action)) == "wrong_status"
+    assert denials(case_id) == ["wrong_status", "wrong_status"]
+    assert sql("SELECT action, person_id FROM decision") == [(action, winner.id)]
+    assert status_of(case_id) == CaseStatus.waiting_approval
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_pass_on_from_an_old_page_saves_nothing(
+    client: TestClient, readings: Readings, ana: Person
+) -> None:
+    case_id = for_review(ana, readings, reading_of("inv-01"))
+    bruno = Person(client, Role.reviewer)
+    seen = bruno.case(case_id)["seen_fingerprint"]
+    sql("UPDATE extracted_field SET value = 'other' WHERE field = 'supplier_name'")
+    before = stored_results()
+
+    answer = bruno.approve(case_id, seen, Action.pass_to_approver)
+
+    assert refused(answer) == "data_changed"
+    assert denials(case_id) == ["data_changed"]
+    assert decisions() == 0
+    assert status_of(case_id) == CaseStatus.waiting_review
+    assert stored_results() == before
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_case_with_a_fail_is_passed_on_and_approved_once(
+    client: TestClient, readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = for_review(ana, readings, reading_of("inv-01"))
+    bruno = Person(client, Role.reviewer)
+    case = bruno.case(case_id)
+    assert case["allowed_actions"] == ["reject", "send_back", "pass_to_approver"]
+    seen = case["seen_fingerprint"]
+    before = stored_results()
+
+    answer = bruno.approve(case_id, seen, Action.pass_to_approver)
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["status"] == "waiting_approval"
+    run_jobs()  # the graph stays at its pause
+    assert graph_of(case_id) == PAUSED
+    recover()
+    assert jobs_of(case_id) == []
+    assert carla.case(case_id)["status"] == "waiting_approval"
+
+    approved = carla.approve(case_id)
+
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
+    run_jobs()
+    assert carla.case(case_id)["status"] == "posted"
+    assert refused(carla.approve(case_id)) == "wrong_status"
+    run_jobs()
+    # Due on a Thursday, so paid on that day
+    assert payables() == [(f"{VALE}:812", "6195.00", "2026-12-17", "PO4471")]
+    assert stored_results() == before  # passing on changes no result
+    query = "SELECT action, reason, person_id FROM decision ORDER BY decided_at"
+    assert sql(query) == [
+        (Action.pass_to_approver, REASON, bruno.id),
+        (Action.approve, None, carla.id),
+    ]
+    query = "SELECT seen_fingerprint FROM decision WHERE person_id = :id"
+    assert sql(query, id=bruno.id) == [(seen,)]
+
+
+@pytest.mark.parametrize("action", REFUSING)
+@pytest.mark.usefixtures("erp")
+def test_a_passed_on_case_that_is_then_refused_ends_its_graph(
+    action: Action,
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+) -> None:
+    case_id = for_review(ana, readings, reading_of("inv-01"))
+    bruno = Person(client, Role.reviewer)
+    passed = bruno.approve(case_id, action=Action.pass_to_approver)
+    assert passed.status_code == 200, passed.text
+    run_jobs()
+
+    assert carla.approve(case_id, action=action).status_code == 200
+    run_jobs()
+
+    assert graph_of(case_id) == ENDED
+    assert jobs_of(case_id) == []
+    assert status_of(case_id) == AFTER[action]
+    assert payables() == []
+
+
+@pytest.mark.parametrize(
+    ("total", "level", "not_passed", "not_approved"),
+    [
+        ("10000.00", 1, None, None),
+        ("10000.01", 1, None, "above_limit"),
+        ("50000.00", 2, None, None),
+        ("50000.01", 2, "above_limit", None),
+    ],
+)
+@pytest.mark.usefixtures("erp")
+def test_the_limits_of_a_case_that_is_passed_on(
+    total: str,
+    level: int,
+    not_passed: str | None,
+    not_approved: str | None,
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+) -> None:
+    case_id = for_review(ana, readings, reading_of("inv-12", total=total))
+    bruno = Person(client, Role.reviewer)
+    offered = bruno.case(case_id)["allowed_actions"]
+    assert ("pass_to_approver" in offered) == (not_passed is None)
+
+    passed = bruno.approve(case_id, action=Action.pass_to_approver)
+
+    if not_passed:
+        assert refused(passed) == not_passed
+        assert denials(case_id) == [not_passed]
+        assert decisions() == 0
+        assert status_of(case_id) == CaseStatus.waiting_review
+        return
+    assert passed.status_code == 200, passed.text
+    approved = Person(client, Role.approver, level=level).approve(case_id)
+    if not_approved:
+        assert refused(approved) == not_approved
+        assert status_of(case_id) == CaseStatus.waiting_approval
+    else:
+        assert approved.status_code == 200, approved.text
+        assert status_of(case_id) == CaseStatus.approved
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_case_that_nobody_can_approve_is_not_passed_on(
+    client: TestClient, readings: Readings, ana: Person
+) -> None:
+    reading = reading_of("inv-12")
+    reading.fields = [field for field in reading.fields if field.name != "due_date"]
+    case_id = for_review(ana, readings, reading)
+    bruno = Person(client, Role.reviewer)
+    assert bruno.case(case_id)["allowed_actions"] == ["reject", "send_back"]
+
+    answer = bruno.approve(case_id, action=Action.pass_to_approver)
+
+    assert refused(answer) == "not_allowed"
+    assert denials(case_id) == ["not_allowed"]
+    assert decisions() == 0
+    assert status_of(case_id) == CaseStatus.waiting_review
+
+
+@pytest.mark.usefixtures("erp")
+def test_the_sender_does_not_approve_their_document_once_passed_on(
+    client: TestClient, readings: Readings, ana: Person
+) -> None:
+    case_id = for_review(ana, readings, reading_of("inv-01"))
+    bruno = Person(client, Role.reviewer)
+    passed = bruno.approve(case_id, action=Action.pass_to_approver)
+    assert passed.status_code == 200, passed.text
+    # Only a sender sends: this one became an approver afterwards
+    change = 'UPDATE "user" SET role = :role, approval_level = 1 WHERE id = :id'
+    sql(change, id=ana.id, role=Role.approver.value)
+
+    assert refused(ana.approve(case_id)) == "own_document"
+
+    assert denials(case_id) == ["own_document"]
+    assert decisions() == 1  # the pass
+    assert status_of(case_id) == CaseStatus.waiting_approval
+    assert payables() == []
+
+
+@pytest.mark.parametrize("broken", ["check", "gather", "database"])
+@pytest.mark.usefixtures("erp")
+def test_what_cannot_be_checked_again_is_not_passed_on(
+    broken: str,
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    case_id = for_review(ana, readings, reading_of("inv-01"))
+    bruno = Person(client, Role.reviewer)
+    before = stored_results()
+    break_down(monkeypatch, broken)
+
+    answer = bruno.approve(case_id, action=Action.pass_to_approver)
+
+    assert refused(answer) == "not_allowed"
+    assert denials(case_id) == ["not_allowed"]
+    assert decisions() == 0
+    assert status_of(case_id) == CaseStatus.waiting_review
+    assert stored_results() == before
+    assert bruno.approve(case_id, action=Action.reject).status_code == 200
