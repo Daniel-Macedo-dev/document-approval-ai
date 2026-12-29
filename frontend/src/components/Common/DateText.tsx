@@ -6,6 +6,8 @@ export function formatDate(value: string, language: string) {
   const date = new Date(value)
   const isDate = /^\d{4}-\d{2}-\d{2}$/.test(value)
   if (!isDate || Number.isNaN(date.getTime())) return value
+  // "2026-02-30" would be read as 2 March: a day that does not exist stays text
+  if (date.toISOString().slice(0, 10) !== value) return value
   return new Intl.DateTimeFormat(language, {
     day: "2-digit",
     month: language === "pt-BR" ? "2-digit" : "short",
