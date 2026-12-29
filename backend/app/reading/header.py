@@ -231,7 +231,8 @@ def _header_row(
     # which would be lost with no sign
     for row, _ in found[:-1]:
         after = next(r for r, _ in found if r > row)
-        if sum(len(rows.get(n, {})) > 1 for n in range(row + 1, after)) > 1:
+        both = {role(text) for text in rows[row].values()} >= {"item", "description"}
+        if both or sum(len(rows.get(n, {})) > 1 for n in range(row + 1, after)) > 1:
             return top, False
     return top, len(found) == 1 or [row for row, counted in found if counted] == [top]
 

@@ -521,6 +521,27 @@ def test_two_tables_on_one_tab_give_no_column_and_no_line(
     assert (reading.status, reading.fields) == (RunStatus.reading_error, [])
 
 
+@pytest.mark.parametrize(
+    ("third_title", "second"),
+    [
+        ("Expedido", [["Produto", "Volumes"], ["Pallet", 3]]),
+        ("Saldo", [["Código", "Descrição", "Quantidade"], ["P-9", "Luva", 2]]),
+    ],
+    ids=["a shorter second table", "a second table of the same names"],
+)
+def test_a_first_table_of_one_line_is_not_a_block_of_titles(
+    third_title: str, second: list[list[Any]]
+) -> None:
+    first = [["Código", "Descrição", third_title], ["P-1", "Tubo", 5]]
+    made = book(*first, [], *second)
+
+    header = read_header(saved(made))
+    reading = reading_of(made)
+
+    assert (header.columns, header.header_fingerprint) == (None, "")
+    assert (reading.status, reading.fields) == (RunStatus.reading_error, [])
+
+
 def test_a_header_printed_again_is_no_doubt() -> None:
     block = ["Ref.", "Pedido", "Nota fiscal"]
     line = ["P-1", "Tubo", 5]
