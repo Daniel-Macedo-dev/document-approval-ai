@@ -15,6 +15,7 @@ _BREAK = re.compile("[\t\n\f]")  # where a cell of the page ends, see _gap
 # cell, or by a mark of the whole cell: "(-)", or a dash that ends it
 _OPENS = re.compile(r"\( ?(?:R\$[ \t]?)?$")
 _MARKED = re.compile(rf"\( ?{_DASH} ?\)|{_DASH}$")
+_RATE = re.compile(" ?%")  # a number before it is a rate, never an amount
 # Where two pieces of the text are one number: a space as the thousands mark, or
 # a point or comma that ends a line
 _SEAM = re.compile(
@@ -59,14 +60,20 @@ def _gap(last: Char, char: Char) -> str:
 class Text:
     def __init__(self, words: list[Word]) -> None:
         self.words = words
+        self.cells: list[list[Word]] = []  # words that stand close on one line
         letters: list[str] = []
         self._chars: list[tuple[int, Char] | None] = []
         last: Word | None = None
         for word in words:
-            if last:  # "\f": a value never runs from one page to the next
-                same = word.page == last.page
-                letters.append(_gap(last.chars[-1], word.chars[0]) if same else "\f")
+            gap = "\f"  # a value never runs from one page to the next
+            if last:
+                if word.page == last.page:
+                    gap = _gap(last.chars[-1], word.chars[0])
+                letters.append(gap)
                 self._chars.append(None)
+            if gap != " ":
+                self.cells.append([])
+            self.cells[-1].append(word)
             last = word
             for char in word.chars:
                 letters.extend(char.text)
@@ -78,7 +85,8 @@ class Text:
 
     def find(self, value: str | None, *, amount: bool = False) -> list[Place]:
         """Every place of the value, in the order of the file. An `amount`, money
-        or a quantity, is left out where the page may show it as negative."""
+        or a quantity, is left out where the page shows it as a rate or may show it
+        as negative."""
         wanted = " ".join(normalize(value or "").split())
         if not wanted:
             return []
@@ -104,7 +112,8 @@ class Text:
             after = _BREAK.search(self.text, end)
             cell = opens, after.start() if after else len(self.text)
             if amount and (
-                _MARKED.search(self.text[slice(*cell)])
+                _RATE.match(self.text, end)
+                or _MARKED.search(self.text[slice(*cell)])
                 or _OPENS.search(self.text, max(0, start - 6), start)
                 and ")" in self.text[end : cell[1]]
             ):
@@ -119,6 +128,11 @@ class Text:
             x, y, size = first.box[0], first.y, first.size
             places.append(Place(page, boxes, x, y, size, (start, end), cell))
         return places
+
+    def written(self, shape: str) -> list[str]:
+        """Each whole word or number of the text that the pattern `shape` matches."""
+        found = re.finditer(f"{_BEFORE}(?:{shape}){_AFTER}", self.text)
+        return list(dict.fromkeys(match[0] for match in found))
 
     def lowest_baseline(self, place: Place) -> float:
         """That of the lowest line of a place."""

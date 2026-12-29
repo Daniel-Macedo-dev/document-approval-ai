@@ -1,4 +1,5 @@
 import asyncio
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -7,6 +8,10 @@ import pytest
 
 from app.core.config import settings
 from app.reading import Reading, read_document, recordings
+from app.reading.answer import InvoiceAnswer
+from app.reading.fields import _CNPJ_LABEL, locate
+from app.reading.pdf import extract
+from app.reading.search import Text
 from app.schemas.cases import ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
 from app.truth import FIELD_NAMES
@@ -114,7 +119,6 @@ def test_the_document_reaches_the_model_as_data_without_hidden_words(
         ({"total": "1.280,4"}, "total"),
         ({"issue_date": "2026-11-17"}, "issue_date"),
         ({"supplier_cnpj": "0001-00"}, "supplier_cnpj"),
-        ({"supplier_cnpj": "11.111.111/0001-11"}, "supplier_cnpj"),
         ({"order_numbers": ["4471"]}, "order_number"),
         # A line total is no total of the document
         ({"total": "680,40"}, "total"),
@@ -424,7 +428,7 @@ def test_a_description_that_took_the_next_cell_puts_its_columns_in_doubt(
 
     names = ("description", "quantity", "unit_price", "line_total")
     assert state_of(reading, *(f"lines.1.{n}" for n in names)) == (
-        [FieldState.unclear] * 3 + [FieldState.found]
+        [FieldState.unclear] * 4
     )
 
 
@@ -445,7 +449,7 @@ def test_numbers_read_one_column_off_are_unclear(model: FakeModel) -> None:
     for number in (1, 2):
         names = ("description", "quantity", "unit_price", "line_total")
         assert state_of(reading, *(f"lines.{number}.{n}" for n in names)) == (
-            [FieldState.unclear] * 3 + [FieldState.found]
+            [FieldState.unclear] * 4
         )
 
 
@@ -499,36 +503,18 @@ def test_the_zeros_of_a_danfe_are_those_of_the_total_block(model: FakeModel) -> 
 
 
 @pytest.mark.parametrize(
-    ("changes", "doubted", "sure"),
+    "changes",
     [
-        (
-            {"unit_price": "680,40", "line_total": "18,9000"},
-            ["unit_price", "line_total"],
-            ["quantity"],
-        ),
-        (
-            {"quantity": "18,9000", "unit_price": "18,9000"},
-            ["quantity", "unit_price"],
-            ["line_total"],
-        ),
+        {"unit_price": "680,40", "line_total": "18,9000"},
+        {"quantity": "18,9000", "unit_price": "18,9000"},
     ],
 )
 def test_numbers_out_of_column_order_are_unclear(
-    model: FakeModel,
-    changes: dict[str, str],
-    doubted: list[str],
-    sure: list[str],
+    model: FakeModel, changes: dict[str, str]
 ) -> None:
     model.reply = answer(lines=line(1, **changes))
 
-    reading = read()
-
-    assert state_of(reading, *(f"lines.1.{n}" for n in doubted)) == (
-        [FieldState.unclear] * len(doubted)
-    )
-    assert state_of(reading, *(f"lines.1.{n}" for n in sure)) == (
-        [FieldState.found] * len(sure)
-    )
+    assert line_states(read(), *NUMBERS) == [FieldState.unclear] * 3
 
 
 def test_a_wrong_line_total_in_its_place_is_not_in_doubt(model: FakeModel) -> None:
@@ -726,7 +712,7 @@ FIVE_COLUMNS = ((390, "18,90"), (480, "680,40"))
 @pytest.mark.parametrize(
     ("amounts", "numbers", "total"),
     [
-        (SIX_COLUMNS, ("18,9000", "680,40", "680,40"), "found"),
+        (SIX_COLUMNS, ("18,9000", "680,40", "680,40"), "unclear"),
         (FIVE_COLUMNS, ("18,90", "680,40", None), "missing"),
     ],
 )
@@ -886,9 +872,7 @@ def test_a_size_is_no_quantity_when_the_next_row_holds_the_same_number(
 
     reading = read(make_pdf(page))
 
-    assert line_states(reading, "description", *NUMBERS) == (
-        ["unclear"] * 3 + ["found"]
-    )
+    assert line_states(reading, "description", *NUMBERS) == ["unclear"] * 4
 
 
 QUANTITY = ("36 cx", "lines.1.quantity")
@@ -1160,6 +1144,62 @@ def test_a_second_value_in_a_cell_of_a_centred_row_is_unclear(
     assert line_states(reading, doubted) == [FieldState.unclear]
 
 
+@pytest.mark.parametrize(
+    ("cells", "item", "answered", "third"),
+    [
+        # No "680,40": the price is given as quantity and as unit price
+        (
+            [
+                (40, 650, "P-204"),
+                (110, 656, "Flange usinada"),
+                (110, 644, "modelo pesado"),
+                (300, 650, "36 cx"),
+                (390, 650, "18,9000"),
+                (480, 644, "122,47"),
+            ],
+            "P-204",
+            ("18,9000", "18,9000", "122,47"),
+            "line_total",
+        ),
+        # Quantity and line total exchanged, and a "10" that is in column order
+        (
+            [
+                (40, 650, "P-204"),
+                (110, 656, "Flange usinada"),
+                (110, 644, "modelo pesado"),
+                (250, 650, "10"),
+                (300, 650, "36 cx"),
+                (390, 650, "18,9000"),
+                (480, 650, "680,40"),
+                (540, 656, "10"),
+            ],
+            "P-204",
+            ("680,40", "10", "18,9000"),
+            "unit_price",
+        ),
+    ],
+)
+def test_a_number_beside_two_in_doubt_is_unclear(
+    model: FakeModel,
+    cells: list[tuple[float, float, str]],
+    item: str,
+    answered: tuple[str, str, str],
+    third: str,
+) -> None:
+    row = {"item": item, "description": "Flange usinada modelo pesado"}
+    model.reply = answer(lines=[row | dict(zip(NUMBERS, answered, strict=True))])
+
+    reading = read(make_pdf([Write(x, y, words) for x, y, words in cells]))
+
+    assert line_states(reading, third, *NUMBERS) == [FieldState.unclear] * 4
+
+
+def test_a_number_without_a_value_does_not_count_as_in_doubt(model: FakeModel) -> None:
+    model.reply = answer(lines=line(1, quantity=None, unit_price="0,50"))
+
+    assert line_states(read(), *NUMBERS) == ["missing", "unclear", "found"]
+
+
 @pytest.mark.parametrize("second_row", [False, True])
 def test_the_next_line_starts_under_the_lowest_line_of_the_one_before(
     model: FakeModel, second_row: bool
@@ -1185,3 +1225,718 @@ def test_the_next_line_starts_under_the_lowest_line_of_the_one_before(
             for name in NUMBERS:
                 _, bottom = corner(reading, f"lines.{number}.{name}")
                 assert bottom == pytest.approx(y, abs=3), (number, name)
+
+
+@pytest.mark.parametrize("given", [0, 1])
+@pytest.mark.parametrize(
+    ("name", "field"), [("inv-29", "due_date"), ("inv-16", "order_number")]
+)
+def test_a_second_value_that_the_answer_left_out_is_given(
+    model: FakeModel, name: str, field: str, given: int
+) -> None:
+    reply = truth_answer(name)
+    both: list[str] = reply[f"{field}s"]  # type: ignore[assignment]
+    reply[f"{field}s"] = [both[given]]
+    model.reply = reply
+
+    reading = read(dataset.pdf_path(name).read_bytes())
+
+    first, second = (fields(reading)[key] for key in (field, f"{field}.2"))
+    assert (first.original_text, second.original_text) == (both[given], both[1 - given])
+    for found in (first, second):
+        assert (found.state, found.page) == (FieldState.found, 1)
+    assert first.boxes != second.boxes
+
+
+@pytest.mark.parametrize(
+    ("added", "field", "second"),
+    [
+        # The label above the value, and in a column of its own
+        ([(300, 560, "Vencimento"), (300, 548, "15/01/2027")], "due_date", True),
+        ([(40, 560, "Vencimento:"), (200, 560, "15/01/2027")], "due_date", True),
+        # The number of an instalment names its date
+        ([(40, 560, "002 15/01/2027 600,00")], "due_date", True),
+        ([(40, 560, "Pedidos: PO-4471, PO-9000")], "order_number", True),
+        # A date or a number of something else
+        ([(40, 560, "Entrega do pedido em 15/01/2027")], "due_date", False),
+        ([(40, 560, "Data de entrega: 15/01/2027")], "due_date", False),
+        (
+            [(40, 560, "Vencimento:"), (40, 548, "Entrega: 15/01/2027")],
+            "due_date",
+            False,
+        ),
+        ([(40, 560, "Pedido em 15/01/2027, NOTA 9000")], "order_number", False),
+        ([(40, 560, "Pedido anterior: 2, nota PO-9000")], "order_number", False),
+        # The number of a series or of a shop is not that of an instalment
+        ([(200, 770, "Serie 001")], "due_date", False),
+        ([(40, 560, "Loja 001 - Saida 18/11/2026")], "due_date", False),
+        # Words that are not of the label stand between it and the value
+        (
+            [(40, 560, "Vencimento: ver boleto"), (250, 560, "Entrega: 20/11/2026")],
+            "due_date",
+            False,
+        ),
+        ([(40, 560, "Pedido atendido pela nota PO-8123")], "order_number", False),
+        ([(40, 560, "Pedidos pelo ramal PO-4512")], "order_number", False),
+        # Words that are
+        ([(40, 560, "Saldo com vencimento em: 15/01/2027")], "due_date", True),
+        ([(40, 560, "Vence em 15/01/2027")], "due_date", True),
+        ([(40, 560, "Pedido do cliente: PO-9000")], "order_number", True),
+        ([(40, 560, "Pedido de compra No. PO-9000")], "order_number", True),
+    ],
+)
+def test_only_a_value_that_the_page_names_is_a_second_one(
+    model: FakeModel, added: list[tuple[float, float, str]], field: str, second: bool
+) -> None:
+    page = [*invoice_page(), *(Write(x, y, words) for x, y, words in added)]
+    model.reply = answer()
+
+    found = fields(read(make_pdf(page)))
+
+    assert found[field].state == FieldState.found
+    assert (f"{field}.2" in found) == second
+    if second:
+        assert found[f"{field}.2"].state == FieldState.found
+
+
+@pytest.mark.parametrize(
+    ("added", "changes", "field"),
+    [
+        # More than one other
+        (
+            ["Vencimento 15/01/2027", "Vencimento 15/02/2027"],
+            {},
+            "due_date",
+        ),
+        (["Pedido PO-9000 e PO-9001"], {}, "order_number"),
+        # The page names another one and not the one given
+        ([], {"due_dates": ["17/11/2026"]}, "due_date"),
+    ],
+)
+def test_a_value_beside_others_that_the_page_names_is_unclear(
+    model: FakeModel, added: list[str], changes: dict[str, object], field: str
+) -> None:
+    lines = [Write(40, 560 - 14 * n, words) for n, words in enumerate(added)]
+    model.reply = answer(**changes)
+
+    found = fields(read(make_pdf([*invoice_page(), *lines])))
+
+    assert found[field].state == FieldState.unclear
+    assert f"{field}.2" not in found
+
+
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize("name", dataset.names())
+def test_a_supplier_cnpj_left_out_is_read_from_the_block_of_the_issuer(
+    model: FakeModel, name: str, given: str | None
+) -> None:
+    model.reply = truth_answer(name) | {"supplier_cnpj": given}
+    truth = dataset.truth(name).fields["supplier_cnpj"]
+
+    found = fields(read(dataset.pdf_path(name).read_bytes()))["supplier_cnpj"]
+
+    # These two print no CNPJ of the buyer, so nothing shows where its block is
+    if name in ("inv-18", "inv-29"):
+        assert found.state == FieldState.unclear
+    else:
+        assert (found.state, found.value, found.page) == ("found", truth.value, 1)
+        assert found.boxes
+
+
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize(
+    "printed",
+    [
+        # Under the block of the buyer
+        [(600, "CNPJ 22.222.222/0001-22")],
+        [(750, "Transportadora CNPJ 22.222.222/0001-22")],
+        [(750, "CNPJ 22.222.222/0001-22"), (736, "CNPJ 33.333.333/0001-33")],
+        # Words that are no label of the supplier's stand before it
+        [(750, "Cedente Banco Exemplo CNPJ 22.222.222/0001-22")],
+        [(750, "Local de entrega CNPJ 22.222.222/0001-22")],
+        # The other one is printed without its marks
+        [(750, "CNPJ 00000014000100"), (736, "CNPJ 22.222.222/0001-22")],
+    ],
+)
+def test_a_cnpj_of_unknown_owner_is_not_given_as_the_suppliers(
+    model: FakeModel, printed: list[tuple[float, str]], given: str | None
+) -> None:
+    page: list[Write | Box] = [Write(40, y, words) for y, words in printed]
+    page.append(Write(40, 700, "Cliente CNPJ 11.111.111/0001-11"))
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+def test_a_supplier_cnpj_that_the_page_does_not_print_stays_missing(
+    model: FakeModel,
+) -> None:
+    page: list[Write | Box] = [Write(40, 700, "Cliente CNPJ 11.111.111/0001-11")]
+    model.reply = answer(supplier_cnpj=None)
+
+    assert state_of(read(make_pdf(page)), "supplier_cnpj") == [FieldState.missing]
+
+
+@pytest.mark.parametrize(
+    ("name", "field", "amount"),
+    [
+        # The freight given as another charge, and the ICMS as the freight
+        ("inv-10", "discount", "180,00"),
+        ("inv-10", "taxes", "180,00"),
+        ("inv-10", "other_charges", "180,00"),
+        ("inv-10", "freight", "1.069,20"),
+        # The total, in the box to the right of that of the IPI
+        ("inv-02", "taxes", "3.270,00"),
+    ],
+)
+def test_an_amount_under_another_label_is_no_charge(
+    model: FakeModel, name: str, field: str, amount: str
+) -> None:
+    model.reply = truth_answer(name) | {field: amount}
+
+    reading = read(dataset.pdf_path(name).read_bytes())
+
+    assert state_of(reading, field) == [FieldState.unclear]
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        [(300, 560, "50,00")],
+        [(300, 560, "Seguro"), (420, 560, "50,00")],
+        # The freight itself is close under the last line, as a number of it
+        [(300, 640, "Frete"), (420, 640, "50,00"), (300, 560, "50,00")],
+    ],
+)
+def test_an_amount_printed_without_its_label_is_no_charge(
+    model: FakeModel, added: list[tuple[float, float, str]]
+) -> None:
+    page = [*invoice_page(), *(Write(x, y, words) for x, y, words in added)]
+    model.reply = answer(freight="50,00")
+
+    assert state_of(read(make_pdf(page)), "freight") == [FieldState.unclear]
+
+
+@pytest.mark.parametrize(
+    ("printed", "field", "given"),
+    [
+        ("Desconto 5,00%", "discount", "5,00"),
+        ("Desconto 5,00 %", "discount", "5,00"),
+        ("IPI 5 %", "taxes", "5"),
+    ],
+)
+def test_a_rate_is_no_amount(
+    model: FakeModel, printed: str, field: str, given: str
+) -> None:
+    model.reply = answer(**{field: given})
+
+    reading = read(make_pdf([*invoice_page(), Write(300, 560, printed)]))
+
+    assert state_of(reading, field) == [FieldState.unclear]
+
+
+def test_an_amount_after_the_rate_in_its_label_is_found(model: FakeModel) -> None:
+    page = [*invoice_page(), Write(300, 560, "Desconto (5 %)"), Write(420, 560, "9,00")]
+    model.reply = answer(discount="9,00")
+
+    assert state_of(read(make_pdf(page)), "discount") == [FieldState.found]
+
+
+@pytest.mark.parametrize(
+    ("label", "between", "field", "state"),
+    [
+        ("Frete por conta do emitente", "Subtotal", "freight", "unclear"),
+        ("Desconto: nenhum", "Base", "discount", "unclear"),
+        # A currency sign is no word
+        ("Frete", "R$", "freight", "found"),
+    ],
+)
+def test_a_label_names_no_amount_beyond_another_cell_of_words(
+    model: FakeModel, label: str, between: str, field: str, state: str
+) -> None:
+    added = cells_at(590, (40, label), (300, between), (480, "77,00"))
+    model.reply = answer(**{field: "77,00"})
+
+    reading = read(make_pdf([*invoice_page(), *added]))
+
+    assert state_of(reading, field) == [state]
+
+
+@pytest.mark.parametrize(
+    ("label", "field"), [("Fretes", "freight"), ("Descontos", "discount")]
+)
+def test_a_label_in_the_plural_names_its_charge(
+    model: FakeModel, label: str, field: str
+) -> None:
+    added = cells_at(590, (300, label), (480, "50,00"))
+    model.reply = answer(**{field: "50,00"})
+
+    reading = read(make_pdf([*invoice_page(), *added]))
+
+    assert state_of(reading, field) == [FieldState.found]
+
+
+@pytest.mark.parametrize(
+    ("name", "changes"),
+    [
+        # The CFOP of the line
+        ("inv-02", {"quantity": "5102"}),
+        # A size in a description that the answer did not write as printed
+        ("inv-04", {"description": "Desengraxante de 5 litros", "quantity": "5"}),
+    ],
+)
+def test_a_number_of_another_column_is_no_quantity(
+    model: FakeModel, name: str, changes: dict[str, str]
+) -> None:
+    reply = truth_answer(name)
+    lines: list[dict[str, str]] = reply["lines"]  # type: ignore[assignment]
+    lines[0] |= changes
+    model.reply = reply
+
+    reading = read(dataset.pdf_path(name).read_bytes())
+
+    assert state_of(reading, "lines.1.quantity") == [FieldState.unclear]
+
+
+@pytest.mark.parametrize("row_number", ["1", "2"])
+def test_the_number_of_a_row_is_no_quantity(model: FakeModel, row_number: str) -> None:
+    rows = [
+        (700, ("Item", "Codigo", "Descricao", "Qtde", "Unitario", "Total")),
+        (680, (row_number, "P-204", "Flange", "36", "18,90", "680,40")),
+    ]
+    page: list[Write | Box] = [
+        Write(x, y, cell)
+        for y, cells in rows
+        for x, cell in zip((10, 40, 110, 300, 390, 480), cells, strict=True)
+    ]
+    row = {"item": "P-204", "description": "Flange", "quantity": row_number}
+    model.reply = answer(lines=[row | {"unit_price": "18,90", "line_total": "680,40"}])
+
+    reading = read(make_pdf(page))
+
+    assert line_states(reading, *NUMBERS) == ["unclear", "found", "found"]
+
+
+@pytest.mark.parametrize(
+    ("head", "head_x", "x"),
+    [
+        # The number at the right and in the middle of a header of two words
+        ("Qtde faturada", 290, 340),
+        ("Qtde faturada", 290, 318),
+        ("Quantidade Comercial", 270, 350),
+    ],
+)
+def test_a_quantity_under_a_header_of_two_words_is_found(
+    model: FakeModel, head: str, head_x: int, x: int
+) -> None:
+    page: list[Write | Box] = [
+        *cells_at(700, (40, "Codigo"), (110, "Descricao"), (head_x, head)),
+        *cells_at(700, (390, "Unitario"), (490, "Total")),
+        *cells_at(680, (40, "P-204"), (110, "Flange"), (x, "36")),
+        *cells_at(680, (400, "18,90"), (490, "680,40")),
+    ]
+    row = {"item": "P-204", "description": "Flange", "quantity": "36"}
+    model.reply = answer(lines=[row | {"unit_price": "18,90", "line_total": "680,40"}])
+
+    reading = read(make_pdf(page))
+
+    assert line_states(reading, *NUMBERS) == [FieldState.found] * 3
+
+
+# The size of the description given as the quantity, and the quantity as the unit
+# price: the true price stands between them and the line total
+PRICE_BETWEEN_TWO_LINES = [
+    (40, 656, "DG-05"),
+    (110, 656, "Desengraxante"),
+    (110, 644, "industrial 5 L"),
+    (300, 644, "40"),
+    (390, 650, "74,50"),
+    (480, 644, "2.980,00"),
+    (40, 632, "SL-18"),
+    (110, 632, "Solvente"),
+    (300, 632, "5"),
+    (390, 632, "212,00"),
+    (480, 632, "1.060,00"),
+]
+PRICE_PRINTED_HIGHER = [
+    (40, 656, "DG-05"),
+    (40, 644, "XL"),
+    (110, 656, "Desengraxante industrial 5 L"),
+    (300, 650, "40"),
+    (390, 656, "40"),
+    (430, 656, "74,50"),
+    (480, 650, "2.980,00"),
+]
+
+
+@pytest.mark.parametrize("size", [8, 10])
+@pytest.mark.parametrize(
+    ("cells", "item"),
+    [(PRICE_BETWEEN_TWO_LINES, "DG-05"), (PRICE_PRINTED_HIGHER, "DG-05 XL")],
+)
+def test_a_quantity_taken_as_the_unit_price_is_unclear(
+    model: FakeModel,
+    cells: list[tuple[float, float, str]],
+    item: str,
+    size: float,
+) -> None:
+    row = {
+        "item": item,
+        "description": "Desengraxante industrial",
+        "quantity": "5",
+        "unit_price": "40",
+        "line_total": "2.980,00",
+    }
+    model.reply = answer(lines=[row])
+
+    reading = read(make_pdf([Write(x, y, words, size) for x, y, words in cells]))
+
+    assert line_states(reading, *NUMBERS) == [FieldState.unclear] * 3
+
+
+# Two lines of a description one letter height apart or a little less, the
+# numbers centred on them, and two values in one of the cells
+@pytest.mark.parametrize("apart", [10, 9])
+@pytest.mark.parametrize(
+    ("column", "given", "states"),
+    [
+        (390, "18,9000", ["found", "unclear", "found"]),
+        (390, "122,47", ["found", "unclear", "found"]),
+        (480, "680,40", ["found", "found", "unclear"]),
+        (480, "122,47", ["found", "found", "unclear"]),
+    ],
+)
+def test_a_second_value_in_a_cell_of_a_row_with_close_lines_is_unclear(
+    model: FakeModel, apart: float, column: int, given: str, states: list[str]
+) -> None:
+    centre = 656 - apart / 2
+    cells = {300: "36 cx", 390: "18,9000", 480: "680,40"}
+    page: list[Write | Box] = [
+        Write(40, centre, "P-204"),
+        Write(110, 656, "Flange usinada"),
+        Write(110, 656 - apart, "modelo pesado"),
+        *(Write(x, centre, words) for x, words in cells.items() if x != column),
+        Write(column, 656, cells[column]),
+        Write(column, 656 - apart, "122,47"),
+    ]
+    name = "unit_price" if column == 390 else "line_total"
+    model.reply = answer(lines=line(1, **RIGHT | {name: given})[:1])
+
+    reading = read(make_pdf(page))
+
+    assert line_states(reading, *NUMBERS) == states
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        # On one line
+        [(40, 560, "NOTA 000123"), (200, 560, "SERIE 001"), (300, 560, "17/11/2026")],
+        # Under the heads of their columns
+        [
+            (40, 574, "Numero"),
+            (200, 574, "Serie"),
+            (300, 574, "Emissao"),
+            (40, 560, "000123"),
+            (200, 560, "001"),
+            (300, 560, "17/11/2026"),
+        ],
+        # In one cell
+        [(40, 560, "NOTA 000123 SERIE 001 17/11/2026")],
+    ],
+)
+def test_the_issue_date_after_a_series_number_is_no_due_date(
+    model: FakeModel, added: list[tuple[float, float, str]]
+) -> None:
+    page = [*invoice_page(), *(Write(x, y, words) for x, y, words in added)]
+    model.reply = answer()
+
+    found = fields(read(make_pdf(page)))
+
+    assert found["due_date"].state == FieldState.found
+    assert "due_date.2" not in found
+
+
+def test_an_instalment_after_the_amount_of_the_one_before_names_its_date(
+    model: FakeModel,
+) -> None:
+    first, second = "001 17/12/2026 640,20", "002 17/01/2027 640,20"
+    page = [*invoice_page(), *cells_at(560, (40, first), (300, second))]
+    model.reply = answer()
+
+    found = fields(read(make_pdf(page)))["due_date.2"]
+
+    assert (found.value, found.state) == ("2027-01-17", FieldState.found)
+
+
+SUPPLIER = "Fornecedor Exemplo Ltda."
+OTHER_CNPJ = "CNPJ 22.222.222/0001-22"
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        # The owner is named on the line above
+        *(
+            [(800, SUPPLIER), (750, owner), (736, OTHER_CNPJ)]
+            for owner in (
+                "Cedente Banco Exemplo",
+                "Banco Exemplo S.A.",
+                "Local de entrega",
+                "Endereco de cobranca",
+            )
+        ),
+        # Two lines above, over the name of that owner
+        [
+            (800, SUPPLIER),
+            (764, "TRANSPORTADORA"),
+            (750, "Expresso Rapido Ltda."),
+            (736, OTHER_CNPJ),
+        ],
+        # A number without the marks of a CNPJ
+        [(800, SUPPLIER), (750, "Protocolo"), (736, "78912345678901")],
+        # The supplier's name is printed only under it
+        [(750, "Cedente Banco Exemplo"), (736, OTHER_CNPJ), (600, SUPPLIER)],
+    ],
+)
+def test_the_cnpj_under_the_name_of_another_is_not_the_suppliers(
+    model: FakeModel, printed: list[tuple[float, str]]
+) -> None:
+    page: list[Write | Box] = [Write(40, y, words) for y, words in printed]
+    page.append(Write(40, 700, "Cliente CNPJ 11.111.111/0001-11"))
+    model.reply = answer(supplier_cnpj=None)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, None)
+
+
+# A carrier's label at the height of the supplier's name, its CNPJ under it
+CARRIER_BESIDE: list[tuple[float, float, str]] = [
+    (40, 800, SUPPLIER),
+    (40, 786, "Rua do Molde, 45"),
+    (300, 800, "TRANSPORTADORA"),
+    (300, 786, OTHER_CNPJ),
+]
+
+
+@pytest.mark.parametrize(
+    ("printed", "given"),
+    [
+        (CARRIER_BESIDE, None),
+        (CARRIER_BESIDE, "11.111.111/0001-11"),
+        # The carrier's name between its label and its CNPJ
+        (
+            [
+                (40, 800, SUPPLIER),
+                (300, 800, "TRANSPORTADORA"),
+                (300, 786, "Expresso Rapido Ltda."),
+                (300, 772, OTHER_CNPJ),
+            ],
+            None,
+        ),
+        # A heading whose word for the owner starts to the right of the CNPJ
+        *(
+            ([(40, 800, SUPPLIER), (40, 750, heading), (40, 736, cnpj)], None)
+            for heading, cnpj in (
+                ("DADOS DA EMPRESA TRANSPORTADORA", "22.222.222/0001-22"),
+                ("NOME / RAZAO SOCIAL DO TRANSPORTADOR", OTHER_CNPJ),
+                ("Endereco completo do local de entrega", OTHER_CNPJ),
+            )
+        ),
+    ],
+)
+def test_the_cnpj_under_the_label_of_another_is_not_the_suppliers(
+    model: FakeModel, printed: list[tuple[float, float, str]], given: str | None
+) -> None:
+    page: list[Write | Box] = [Write(x, y, words) for x, y, words in printed]
+    page.append(Write(40, 700, "Cliente CNPJ 11.111.111/0001-11"))
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize(
+    "own",
+    [
+        [(40, "CNPJ 00.000.014 / 0001-00")],
+        [(40, "CNPJ 00 000 014/0001-00")],
+        [(40, "CNPJ 00.000.014/0001- 00")],
+        [(40, "CNPJ 00.000.014/0001\u201300")],
+        # Cut in two cells
+        [(40, "CNPJ 00.000.014/"), (180, "0001-00")],
+        # With the letters of the new ones
+        [(40, "CNPJ 12.ABC.345/01DE-35")],
+    ],
+)
+def test_a_supplier_cnpj_in_another_form_is_counted(
+    model: FakeModel, own: list[tuple[float, str]], given: str | None
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        *(Write(x, 786, words) for x, words in own),
+        Write(300, 786, OTHER_CNPJ),
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+    ]
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize(
+    ("own", "dash"),
+    [
+        # Stuck to its label, with letters
+        ([(40, "CNPJ12.ABC.345/01DE-35")], "-"),
+        # Points alone, after a label with points
+        ([(40, "C.N.P.J. 00.000.014.0001.00")], "-"),
+        # Letters without the marks
+        ([(40, "CNPJ 12ABC34501DE35")], "-"),
+        # No digit in the first groups
+        ([(40, "CNPJ AB.CDE.FGH.01IJ.35")], "-"),
+        # Small letters, with an en dash
+        ([(40, "CNPJ 12.abc.345/01de-35")], "\u2013"),
+        # With letters, cut in two cells at the slash
+        ([(40, "CNPJ 12.ABC.345/"), (180, "01DE-35")], "-"),
+        # A minus sign
+        ([(40, "CNPJ 00.000.014/0001-00")], "\u2212"),
+        # One digit too many
+        ([(40, "CNPJ 000.000.014/0001-00")], "-"),
+    ],
+)
+def test_no_other_cnpj_is_taken_when_the_suppliers_is_in_a_rare_form(
+    own: list[tuple[float, str]], dash: str, given: str | None
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        *(Write(x, 786, words) for x, words in own),
+        Write(300, 786, OTHER_CNPJ),
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+    ]
+    words = extract(make_pdf(page)).words
+    # The font of the test PDF cannot write every dash: it is put into the words
+    for word in words:
+        if round(word.chars[0].y) == 786 and word.chars[0].box[0] < 300:
+            word.chars[:] = [
+                replace(c, text=c.text.replace("-", dash)) for c in word.chars
+            ]
+    reply = InvoiceAnswer.model_validate(answer(supplier_cnpj=given))
+
+    found = {f.name: f for f in locate(reply, Text(words))}["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+@pytest.mark.parametrize(
+    ("own", "other", "given"),
+    [
+        # No CNPJ of another company, and the answer has the buyer's
+        ("CNPJ 00.000.014/0001 00", [], "11.111.111/0001-11"),
+        # Words may stand between the label and its number
+        *(
+            (own, [Write(300, 786, OTHER_CNPJ)], given)
+            for own in (
+                "CNPJ/MF 00.000.014/0001 00",
+                "CNPJ/MF 12ABC34501DE35",
+                "CNPJ/MF 000.000.014/0001-00",
+                "CNPJ do emitente: 12ABC34501DE35",
+                "CNPJ do emitente: 000.000.014/0001-00",
+            )
+            for given in (None, "11.111.111/0001-11")
+        ),
+    ],
+)
+def test_a_cnpj_label_before_a_number_not_read_puts_the_suppliers_in_doubt(
+    model: FakeModel, own: str, other: list[Write], given: str | None
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        Write(40, 786, own),
+        *other,
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+    ]
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize("other", [[Write(300, 786, OTHER_CNPJ)], []])
+def test_numbers_on_two_lines_are_not_taken_as_the_suppliers_cnpj(
+    model: FakeModel, other: list[Write], given: str | None
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        *other,
+        Write(40, 770, "12.345.678"),
+        Write(40, 756, "/2026-01"),
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+    ]
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        # A label with no number after it
+        [Write(40, 600, "CNPJ do transportador:")],
+        # A product row: three numbers that are no CNPJ together
+        cells_at(600, (40, "84818099"), (200, "5102"), (300, "18,00")),
+    ],
+)
+def test_the_suppliers_cnpj_is_found_beside_text_that_is_no_cnpj(
+    model: FakeModel, added: list[Write | Box]
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        Write(40, 786, "CNPJ 00.000.014/0001-00"),
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+        *added,
+    ]
+    model.reply = answer(supplier_cnpj=None)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.value) == (FieldState.found, "00000014000100")
+
+
+def test_a_long_run_after_a_cnpj_label_is_read_quickly() -> None:
+    text = "CNPJ " + "nº " * 60 + "x"
+    started = time.perf_counter()
+
+    list(_CNPJ_LABEL.finditer(text))
+
+    assert time.perf_counter() - started < 0.5
+
+
+def test_a_stub_in_two_lines_does_not_name_the_owner(model: FakeModel) -> None:
+    name = "Fornecedor Industrial Exemplo Ltda."
+    stub = "EMISSAO: 05/10/2026 VALOR: 3.270,00 DESTINATARIO: Industria Modelo Ltda."
+    page: list[Write | Box] = [
+        Write(40, 825, f"RECEBEMOS DE {name} OS PRODUTOS DA NF-e", 8),
+        Write(40, 815, stub, 8),
+        Write(40, 765, name),
+        Write(390, 665, "CNPJ / CPF", 7),
+        Write(390, 655, "77.888.999/0001-00", 8),
+        Write(40, 635, "DESTINATARIO / REMETENTE", 8),
+        Write(390, 620, "11.111.111/0001-11", 8),
+    ]
+    model.reply = answer(supplier_name=name, supplier_cnpj=None)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.value) == (FieldState.found, "77888999000100")
