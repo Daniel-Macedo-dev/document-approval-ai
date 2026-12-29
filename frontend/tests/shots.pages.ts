@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 
-import { UsersService } from "../src/client"
+import { type Case, UsersService } from "../src/client"
+import { answers, missingId, serve, serveMissing } from "./answers/cases"
 import { superuserToken } from "./utils/adminApi"
 
 const see = (page: Page, text: string) =>
@@ -74,6 +75,20 @@ const partsGrey = async (page: Page) => {
   await page.addStyleTag({ content: "html { filter: grayscale(1) }" })
 }
 
+// A case answered by a fixed answer, not by the server
+const casePage = (answer: Case) => async (page: Page) => {
+  await serve(page, answer)
+  await page.goto(`/cases/${answer.id}`)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    answer.document.number!,
+  )
+}
+
+const documentMissing = async (page: Page) => {
+  await serveMissing(page)
+  await open(page, `/cases/${missingId}`, "Este caso não existe")
+}
+
 type Go = (page: Page) => Promise<unknown>
 
 // The one list of captures (page, state, role, how to reach it): a new screen
@@ -89,4 +104,11 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["settings", "password", "admin", password],
   ["parts", "all", "admin", parts],
   ["parts", "grey", "admin", partsGrey],
+  ["document", "812-blocked", "admin", casePage(answers.blocked)],
+  ["document", "819-waiting", "admin", casePage(answers.waiting)],
+  ["document", "819-posted", "admin", casePage(answers.posted)],
+  ["document", "reading", "admin", casePage(answers.reading)],
+  ["document", "hidden-text", "admin", casePage(answers.hiddenText)],
+  ["document", "model-error", "admin", casePage(answers.modelError)],
+  ["document", "not-found", "admin", documentMissing],
 ]
