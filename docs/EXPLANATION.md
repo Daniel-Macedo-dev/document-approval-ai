@@ -23,11 +23,27 @@ A blank text gives `empty_text` alone. A text with more than 2000 characters, co
 
 ## What is written now
 
-Code writes the text; no model does yet. Only one reason has a sentence: K6, total above the tolerance (`fail`). The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text.
+Code writes the text; no model does yet. Every `fail` reason of K1, K2, K3 and K6 has a sentence. The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text.
+
+The text is in Portuguese, with 2 to 4 sentences. Its amounts come from the findings, and it repeats nothing that the document says, such as a name, an item, a CNPJ or an order number. The policy codes and sections are those of the cited passages.
+
+Without K6:
+
+- One policy: a sentence with the facts, then "Vale a POL-02, seção 2.2: uma pessoa precisa decidir." ("seções 2.1 e 2.4" for more than one section).
+- Several policies: one sentence for each, such as "Pela POL-02, seção 2.2, …; ….", then "Uma pessoa precisa decidir."
+
+With K6, which compares the charged sum with the maximum:
+
+- When K6 is the only reason: the charged sum, a sentence with the difference from the order total (not for an order of zero) and the rule.
+- With other reasons, three sentences: all the other facts by policy ("Pela POL-01, seções 2.1 e 3.1, …; …; pela POL-02, seção 2.2, …."), the charged sum alone, and the rule of K6.
+
+The facts of a policy are joined with "; ", and the same fact is written once. Several lines that differ, or several negative values, are said with no figure and no count. No sentence but the one of the charged sum compares.
+
+In a full run of the checks, not every sentence can show yet, because other checks then have a reason with no sentence. When K2 is not `pass`, K4 and K6 are `cannot_check`, so no case with a `fail` of K2 has a text. With no supplier of the case, as for a supplier that is not registered, K7 cannot be checked.
 
 The step `explain` stores it in `run.explanation`, after the checks and the route are committed. It is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped, and the case keeps `null`.
 
-An order with a total of zero has no percent and no "R$ 0,00" in its text, and a percent that rounds to 0,00% is left out: the guard refuses both.
+The guard refuses "R$ 0,00" and a percent of 0,00%, so a zero amount and a percent that rounds to zero are left out. A total of zero is said as "o total da nota é nulo".
 
 ## Where the values come from
 
@@ -106,7 +122,7 @@ A sentence ends at `.`, `!`, `?` or `…` before a space or the end, at a blank 
 The passages of the case are the `passages` argument and the passage of each finding. A citation is judged with its whole sentence, however far apart its words are.
 
 - A policy code (`POL-03`) must be the code of a passage of the case.
-- A section ("seção 2.1", "item 2.1", "§ 2.1", "seções 2.1 e 3.2") must be the section of a passage. If the sentence names a policy, the section must be of that policy. If it names two or more, its sections are refused. A sentence about a contract may cite a section only when it names the policy.
+- A section ("seção 2.1", "item 2.1", "§ 2.1", "seções 2.1 e 3.2") must be the section of a passage. If the sentence names a policy, the section must be of that policy. If it names two or more, its sections are refused, with one exception: a sentence that starts with "Pela POL-01," is read in parts, divided at each "; pela POL-02,", and each part cites for its own policy. A sentence about a contract may cite a section only when it names the policy.
 - A clause ("cláusula 4.1", "cl. 4.1", "cláusula n.º 4.1", "cláusula contratual 4.1", "art. 4.1", "artigo 4.1") must be a clause of a contract of the findings. If the sentence names contracts, every one of them must have it.
 - A sentence that names a policy may cite a clause only when it also names a contract by its code and cites a section.
 - A dotted number with no word before it, in a sentence that names a policy or a contract, is a citation too.
@@ -127,6 +143,13 @@ When no other rule is broken, every word outside the quotes must be in the close
 - "uma pessoa" or "um aprovador" "precisa", "deve" or "vai decidir";
 - "espera" or "aguarda" "uma pessoa", also "a decisão de uma pessoa";
 - "não foi aprovado" or "não foi aprovada", only before "e espera", "e aguarda", "e precisa" or "e exige".
+
+Some words that could say what happened to a case pass only about their subject:
+
+- "fornecedor do documento está inativo";
+- "pedido citado no documento está encerrado", "… está cancelado" or "… é inexistente no ERP";
+- "total da nota é nulo" or "total da nota é negativo";
+- "valor negativo" or "valores negativos".
 
 Some other words pass only in a fixed place, such as "passa do total", "Vale a POL-03", "no dia", "antes do permitido" and "em primeiro lugar". A whole clause of a passage (split at `.`, `:` and `;`) may be said too; if the sentence names a policy, only a clause of that policy. A phrase or a clause is read word by word when "não", "nem", "nenhum", "nenhuma" or "?" stands anywhere outside it in the same sentence; for "um aprovador vai decidir", anywhere in the text.
 
