@@ -17,10 +17,15 @@ from app.truth import FIELD_NAMES
 _COLUMNS = ("quantity", "unit_price", "line_total")  # from left to right
 _QUANTITY_HEADS = {"qtd", "qtde", "qde", "quant", "quantidade"}
 # With its marks or without them
-# Also printed with spaces, another dash, or the letters of the new ones
+# Or with a slash and a dash of any kind, spaces or a cut between, or letters
 _CNPJ = re.compile(
-    r"(?<!\d)\d{2}[ .]{0,2}\d{3}[ .]{0,2}\d{3}\s?/?\s?\d{4}\s?[-\u2010-\u2015]?\s?\d{2}(?!\d)"
-    r"|\b\w{2}\.\w{3}\.\w{3}/\w{4}-\d{2}\b"
+    r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)"
+    r"|(?<!\d)[^\W_]{2}[ .\t\n]{1,3}[^\W_]{3}[ .\t\n]{1,3}[^\W_]{3}[ \t\n]?/[ \t\n]?"
+    r"[^\W_]{4}[ \t\n]?[-\u00ad\u2010-\u2015\u2212][ \t\n]?\d{2}(?!\d)"
+)
+_CNPJ_LABEL = re.compile(
+    r"(?i)c\.?\s?n\.?\s?p\.?\s?j\.?(?:\s?/\s?cpf)?(?:\W|n[ºo°])*"
+    r"(?=\w*\d|\w{2}\W{0,3}\w{3}\W{0,3}\w{3}\W{0,3}\w{4}(?:\W{0,3}|.)\d{2})"
 )
 # The label words of each charge in a totals block, the preferred one first
 _CHARGES = {
@@ -289,6 +294,11 @@ def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
         len(others) == 1
         and place
         and {".", "/", "-"} <= set(written)
+        # A label with a number that is not read as a CNPJ may be the supplier's own
+        and all(
+            _CNPJ.match(text.text, m.end()) for m in _CNPJ_LABEL.finditer(text.text)
+        )
+        and not re.search(r"[\t\n]", written)
         and any(b.page == 1 and b.y <= place.y + 0.5 * place.size for b in buyers)
         and set(re.findall(r"[^\W\d]{3,}", before)) <= known
         and not re.search(

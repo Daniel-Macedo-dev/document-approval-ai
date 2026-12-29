@@ -1,4 +1,5 @@
 import asyncio
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -7,6 +8,10 @@ import pytest
 
 from app.core.config import settings
 from app.reading import Reading, read_document, recordings
+from app.reading.answer import InvoiceAnswer
+from app.reading.fields import _CNPJ_LABEL, locate
+from app.reading.pdf import extract
+from app.reading.search import Text
 from app.schemas.cases import ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
 from app.truth import FIELD_NAMES
@@ -1783,6 +1788,104 @@ def test_a_supplier_cnpj_in_another_form_is_counted(
     found = fields(read(make_pdf(page)))["supplier_cnpj"]
 
     assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize(
+    ("own", "dash"),
+    [
+        # Stuck to its label, with letters
+        ([(40, "CNPJ12.ABC.345/01DE-35")], "-"),
+        # Points alone, after a label with points
+        ([(40, "C.N.P.J. 00.000.014.0001.00")], "-"),
+        # Letters without the marks
+        ([(40, "CNPJ 12ABC34501DE35")], "-"),
+        # No digit in the first groups
+        ([(40, "CNPJ AB.CDE.FGH.01IJ.35")], "-"),
+        # Small letters, with an en dash
+        ([(40, "CNPJ 12.abc.345/01de-35")], "\u2013"),
+        # With letters, cut in two cells at the slash
+        ([(40, "CNPJ 12.ABC.345/"), (180, "01DE-35")], "-"),
+        # A minus sign
+        ([(40, "CNPJ 00.000.014/0001-00")], "\u2212"),
+        # One digit too many
+        ([(40, "CNPJ 000.000.014/0001-00")], "-"),
+    ],
+)
+def test_no_other_cnpj_is_taken_when_the_suppliers_is_in_a_rare_form(
+    own: list[tuple[float, str]], dash: str, given: str | None
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        *(Write(x, 786, words) for x, words in own),
+        Write(300, 786, OTHER_CNPJ),
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+    ]
+    words = extract(make_pdf(page)).words
+    # The font of the test PDF cannot write every dash: it is put into the words
+    for word in words:
+        if round(word.chars[0].y) == 786 and word.chars[0].box[0] < 300:
+            word.chars[:] = [
+                replace(c, text=c.text.replace("-", dash)) for c in word.chars
+            ]
+    reply = InvoiceAnswer.model_validate(answer(supplier_cnpj=given))
+
+    found = {f.name: f for f in locate(reply, Text(words))}["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize("other", [[Write(300, 786, OTHER_CNPJ)], []])
+def test_numbers_on_two_lines_are_not_taken_as_the_suppliers_cnpj(
+    model: FakeModel, other: list[Write], given: str | None
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        *other,
+        Write(40, 770, "12.345.678"),
+        Write(40, 756, "/2026-01"),
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+    ]
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        # A label with no number after it
+        [Write(40, 600, "CNPJ do transportador:")],
+        # A product row: three numbers that are no CNPJ together
+        cells_at(600, (40, "84818099"), (200, "5102"), (300, "18,00")),
+    ],
+)
+def test_the_suppliers_cnpj_is_found_beside_text_that_is_no_cnpj(
+    model: FakeModel, added: list[Write | Box]
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        Write(40, 786, "CNPJ 00.000.014/0001-00"),
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+        *added,
+    ]
+    model.reply = answer(supplier_cnpj=None)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.value) == (FieldState.found, "00000014000100")
+
+
+def test_a_long_run_after_a_cnpj_label_is_read_quickly() -> None:
+    text = "CNPJ " + "nº " * 60 + "x"
+    started = time.perf_counter()
+
+    list(_CNPJ_LABEL.finditer(text))
+
+    assert time.perf_counter() - started < 0.5
 
 
 def test_a_stub_in_two_lines_does_not_name_the_owner(model: FakeModel) -> None:
