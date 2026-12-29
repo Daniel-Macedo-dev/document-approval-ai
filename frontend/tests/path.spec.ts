@@ -92,6 +92,8 @@ const capture = async (
       }, theme)
       await page.reload()
       await ready()
+      // Scrolled, the sticky top bar would be drawn in the middle of the image
+      await page.evaluate(() => window.scrollTo(0, 0))
       await page.screenshot({
         path: `../shots/${name}-${width}-${theme}.png`,
         fullPage: true,
