@@ -436,7 +436,8 @@ def test_numbers_read_one_column_off_are_unclear(model: FakeModel) -> None:
     first, second = lines[:2]
     first |= {"description": "Desengraxante industrial", "quantity": "5"}
     second |= {"description": "Solvente de limpeza", "quantity": "18"}
-    first["unit_price"], second["unit_price"] = "40,00", "10,00"
+    # As printed, so that the quantity cell does hold them
+    first["unit_price"], second["unit_price"] = "40", "10"
     model.reply = reply
 
     reading = read(dataset.pdf_path("inv-04").read_bytes())
