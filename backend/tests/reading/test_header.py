@@ -115,11 +115,28 @@ def test_only_a_delivered_quantity_and_an_unrivalled_column_are_proposed(
 
 
 def test_a_column_of_order_numbers_is_no_ordered_quantity() -> None:
-    found = header_of(
-        ["Pedido", "Código", "Quantidade"], ["PO-1234", "P-1", 5]
-    ).columns
+    found = header_of(["Pedido", "Código", "Quantidade"], ["PO-1234", "P-1", 5]).columns
 
     assert found and found.quantity == "C"
+
+
+@pytest.mark.parametrize(
+    ("title", "value", "quantity"),
+    [
+        ("Qtd. entregue hoje", 60, None),
+        ("Qtd. entregue hoje", None, None),
+        ("Conferido por", "Pessoa Teste", "C"),
+    ],
+    ids=["a number", "empty", "names"],
+)
+def test_a_title_not_understood_may_rival_a_bare_quantity(
+    title: str, value: Any, quantity: str | None
+) -> None:
+    found = header_of(
+        ["Código", "Descrição", "Quantidade", title], ["P-1", "Tubo", 100, value]
+    ).columns
+
+    assert found and found.quantity == quantity
 
 
 def test_no_header_gives_no_columns_and_a_reading_error() -> None:
@@ -240,6 +257,15 @@ def test_confirmed_columns_are_read_where_the_proposal_stands() -> None:
 
     assert {f.page for f in reading.fields} == {2}
     assert lines(reading) == [("A2", "P-1"), ("B2", "Tubo"), ("C2", "5")]
+
+
+def test_the_tab_whose_proposal_is_the_confirmed_columns_is_read_first() -> None:
+    made = book(["Código", "Descrição", "Qtd pedida"], ["X-1", "Velho", 9])
+    tab(made, TITLES, ["P-1", "Tubo", 5])
+
+    reading = reading_of(made, NAMED)
+
+    assert {f.page for f in reading.fields} == {2}
 
 
 def test_a_second_tab_with_the_same_header_is_not_counted_as_read() -> None:

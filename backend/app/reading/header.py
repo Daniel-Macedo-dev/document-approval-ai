@@ -13,6 +13,7 @@ from typing import Any, NamedTuple
 
 from rapidfuzz import fuzz
 
+from app.reading.values import convert
 from app.truth import SheetColumns
 
 # openpyxl carries no types, so it is loaded in a way the type checkers accept
@@ -45,7 +46,9 @@ _ORDERED = set(  # ordered, invoiced or missing: never the delivered quantity
     "previsto pendente saldo devolvido devolvida recusado recusada".split()
 )
 _SKIPPED = set("do da de o a no n nr num numero".split())
-_FILLER = _SKIPPED | set("item itens resumida resumido un und unid cx pc pcs kg".split())
+_FILLER = _SKIPPED | set(
+    "item itens resumida resumido un und unid cx pc pcs kg".split()
+)
 _WORDS = _CODE | _DESC | _QUANTITY | _DELIVERED | _ORDERED | _FILLER
 QUANTITY_ROLES = {"quantity", "delivered", "ordered"}
 
@@ -122,6 +125,20 @@ def _counts_lines(values: list[Any]) -> bool:
     return bool(numbers) and numbers == list(range(1, len(numbers) + 1))
 
 
+def _may_count(titles: list[str], values: list[Any]) -> bool:
+    """Whether a column with a title not understood may hold a quantity."""
+    words = {_known(word) for title in titles for word in _words(title)}
+    if words & _QUANTITY:
+        return True
+    other = bool(values) and all(
+        value is not None
+        and not isinstance(value, int | float)
+        and (not isinstance(value, str) or convert("quantity", value) is None)
+        for value in values
+    )
+    return bool(words & _DELIVERED) and not other
+
+
 def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     """The header is the first row that titles two columns, one of them a name.
 
@@ -176,11 +193,15 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     codes = of("item") or [
         c for c in of("plain_item") if not _counts_lines(under.get(c, []))
     ]
+    unsure = any(
+        found is None and _may_count(titles[column], under.get(column, []))
+        for column, found in roles_of.items()
+    )
     chosen = {
         "item": codes,
         "description": of("description"),
-        # with an ordered column, a bare "quantity" may be either one
-        "quantity": of("delivered") or ([] if ordered else of("quantity")),
+        # beside an ordered or unsure column, a bare "quantity" may be either one
+        "quantity": of("delivered") or ([] if ordered or unsure else of("quantity")),
     }
     letters = {
         key: get_column_letter(found[0]) if len(found) == 1 else None
