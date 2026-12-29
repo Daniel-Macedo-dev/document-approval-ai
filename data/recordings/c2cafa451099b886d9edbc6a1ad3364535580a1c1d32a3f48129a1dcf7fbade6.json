@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"000812\",\n  \"supplier_name\": \"Metalúrgica Fictícia do Vale Ltda.\",\n  \"supplier_cnpj\": \"00.000.014/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"17/11/2026\",\n  \"due_dates\": [\"17/12/2026\"],\n  \"order_numbers\": [\"PO-4471\"],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"6.195,00\",\n  \"lines\": [\n    {\n      \"item\": \"P-204\",\n      \"description\": \"Flange usinada P-204\",\n      \"quantity\": \"50\",\n      \"unit_price\": \"123,90\",\n      \"line_total\": \"6.195,00\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T03:46:28.1214287Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 17570567800,
+        "load_duration": 13988322200,
+        "prompt_eval_count": 809,
+        "prompt_eval_duration": 655210000,
+        "eval_count": 269,
+        "eval_duration": 2904769000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"000812\",\n  \"supplier_name\": \"Metalúrgica Fictícia do Vale Ltda.\",\n  \"supplier_cnpj\": \"00.000.014/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"17/11/2026\",\n  \"due_dates\": [\"17/12/2026\"],\n  \"order_numbers\": [\"PO-4471\"],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"6.195,00\",\n  \"lines\": [\n    {\n      \"item\": \"P-204\",\n      \"description\": \"Flange usinada P-204\",\n      \"quantity\": \"50\",\n      \"unit_price\": \"123,90\",\n      \"line_total\": \"6.195,00\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T03:46:28.1214287Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 17570567800,
+            "load_duration": 13988322200,
+            "prompt_eval_count": 809,
+            "prompt_eval_duration": 655210000,
+            "eval_count": 269,
+            "eval_duration": 2904769000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2bfe7-d1dd-7303-ab78-89aae0873d63-0",
+          "usage_metadata": {
+            "input_tokens": 809,
+            "output_tokens": 269,
+            "total_tokens": 1078
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
