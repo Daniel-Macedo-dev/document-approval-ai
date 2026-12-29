@@ -115,6 +115,7 @@ from app.checks.k1 import check_k1  # noqa: E402
 from app.checks.k2 import check_k2  # noqa: E402
 from app.checks.k3 import check_k3  # noqa: E402
 from app.checks.k4 import check_k4  # noqa: E402
+from app.checks.k5 import check_k5  # noqa: E402
 from app.checks.k6 import check_k6  # noqa: E402
 from app.checks.k7 import check_k7  # noqa: E402
 
@@ -124,6 +125,7 @@ BUILT: dict[Rule, Callable[[Facts], CheckOutput]] = {
     Rule.K2: check_k2,
     Rule.K3: check_k3,
     Rule.K4: check_k4,
+    Rule.K5: check_k5,
     Rule.K6: check_k6,
     Rule.K7: check_k7,
 }

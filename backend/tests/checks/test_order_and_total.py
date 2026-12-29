@@ -248,6 +248,35 @@ def test_k6_compares_with_the_maximum_that_is_not_rounded() -> None:
     assert output.findings[0].expected["maximum"] == "102.25"
 
 
+@pytest.mark.parametrize(("amount", "result"), [("2.25", PASS), ("2.26", FAIL)])
+def test_k6_a_sum_reaches_a_maximum_with_three_decimals(
+    amount: str, result: CheckOutcome
+) -> None:
+    small = order(total="100.25")  # the maximum is 102.255
+
+    output = total(amount, order=small, other_cases=[other(total="100.00")])
+
+    assert output.result == result
+
+
+@pytest.mark.parametrize(("amount", "result"), [("6195.00", PASS), ("6195.01", FAIL)])
+def test_k6_takes_the_tolerance_from_the_limit(
+    amount: str, result: CheckOutcome
+) -> None:
+    limits = {**labelled.LIMIT_VALUES, "TOTAL_TOLERANCE_PERCENT": Decimal(5)}
+
+    output = total(amount, limits=limits)
+
+    assert output.result == result
+    assert output.findings[0].expected["maximum"] == "6195.00"
+
+
+def test_k6_shows_a_tiny_shortfall_as_zero_percent() -> None:
+    output = total("5899.99")
+
+    assert output.findings[0].difference == {"amount": "-0.01", "percent": "0.00"}
+
+
 def test_k6_rounds_the_percent_half_up() -> None:
     output = total("816.20", order=order(total="800.00"))
 

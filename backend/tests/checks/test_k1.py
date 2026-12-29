@@ -117,6 +117,42 @@ def test_no_buyer_cnpj_cannot_be_checked() -> None:
     assert reasons(output) == [Reason.data_missing]
 
 
+def test_two_numbers_that_are_unusable_are_not_the_same_number() -> None:
+    unusable = SUPPLIER.model_copy(update={"cnpj": ""})
+    output = check_k1(
+        facts(
+            {"supplier_cnpj": MISSING},
+            type=SHEET,
+            supplier=unusable,
+            buyer_cnpj="",
+        )
+    )
+
+    assert output.result == CANNOT
+    assert reasons(output) == [Reason.data_missing]
+
+
+@pytest.mark.parametrize(
+    ("changes", "fields"),
+    [
+        ({"recipient_cnpj": MISSING}, ["supplier_cnpj"]),
+        (
+            {"recipient_cnpj": MISSING, "supplier_cnpj": MISSING},
+            ["supplier_name"],
+        ),
+        ({}, ["supplier_cnpj", "recipient_cnpj"]),
+        ({"supplier_cnpj": MISSING}, ["supplier_name", "recipient_cnpj"]),
+    ],
+)
+def test_a_pass_names_the_recipient_only_when_it_is_shown(
+    changes: dict[str, object], fields: list[str]
+) -> None:
+    output = check_k1(facts(changes, type=SHEET))
+
+    assert output.result == PASS
+    assert output.findings[0].fields == fields
+
+
 @pytest.mark.parametrize(
     ("status", "reason"),
     [

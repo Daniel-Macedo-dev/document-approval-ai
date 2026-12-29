@@ -193,6 +193,33 @@ def test_an_amendment_is_known_by_both_numbers(
     assert output.result == result
 
 
+@pytest.mark.parametrize("value", ["01", " 1 "])
+def test_an_amendment_number_may_have_zeros_and_spaces_around(value: str) -> None:
+    case = twin(type=AMENDMENT, amendment_number=1)
+
+    output = check_k7(
+        facts({"amendment_number": value}, type=AMENDMENT, other_cases=[case])
+    )
+
+    assert reasons(output) == [Reason.same_number]
+
+
+@pytest.mark.parametrize(
+    ("value", "digits"),
+    [("1.5", 15), ("-1", 1), ("+1", 1), ("1 5", 15), ("1a", 1), ("A-1", 1)],
+)
+def test_an_amendment_number_is_digits_only(value: str, digits: int) -> None:
+    # A case whose number is the digits of the text, which must not be read
+    case = twin(type=AMENDMENT, amendment_number=digits)
+
+    output = check_k7(
+        facts({"amendment_number": value}, type=AMENDMENT, other_cases=[case])
+    )
+
+    assert output.result == CANNOT
+    assert reasons(output) == [Reason.data_unclear]
+
+
 @pytest.mark.parametrize(
     ("value", "reason"),
     [

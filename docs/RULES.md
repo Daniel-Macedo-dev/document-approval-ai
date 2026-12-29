@@ -331,7 +331,7 @@ For K4 and K6, a case belongs to an order when it names that order (also when it
 - A freight, charge, tax or discount line that the document does not show counts as zero. A tax already included in the prices is not added.
 
 **Choice:** one cent is allowed only per line, because it comes from rounding the product; the total is a sum of printed cents and must be exact.
-**Choice:** a discount is read only for the whole invoice; a line with its own discount fails and a person looks at it.
+**Choice:** a discount is read only for the whole invoice; a line whose own discount is above the rounding tolerance fails and a person looks at it.
 **Rounding:** `quantity × unit price` half up to 2 places. **Policy:** POL-07 2.1 to 2.3.
 **Screen:** expected the recalculated line or total; found the printed value; difference in R$, "negative value" or "total of zero or less"; rule POL-07 2.1 (line), 2.2 (total) or 2.3 (sign).
 
@@ -367,10 +367,10 @@ For K4 and K6, a case belongs to an order when it names that order (also when it
 
 - **Which price:** take the supplier's approved contracts that price the item and are valid on the issue date (start and end included). Within one contract, the price in force is that of the approved amendment with the latest start date on or before the issue date that names the item; with none, the original price. The end date and the payment term in force come the same way from the latest such amendment that states them. With equal start dates, the higher amendment number wins. An amendment changes only an approved contract of the same supplier and number.
 - The contracts K5 **accepts** for an item are the approved ones of the supplier of the case that price it and are valid on the issue date.
-- **Which contract is shown:** when two or more accepted contracts give the same price, the one with the latest validity start; with equal starts, the higher contract number (its digits read as one number).
+- **Which contract is shown:** when two or more accepted contracts give the same price, the one with the latest validity start; with equal starts, the higher contract number (its digits read as one number). When contracts price the item but none is valid on the issue date and there are several, none is shown as expected. With equal starts and equal number digits, the contract number text decides which is shown, never the result.
 - **pass:** every line has such a price and `unit price ≤ price in force`.
 - **fail:** a unit price is above it by any amount; or contracts price the item but none is valid on the issue date.
-- **cannot_check:** no approved contract prices the item (including a supplier with no contract); two valid contracts give different prices; the issue date, an item code or a price is missing or unclear; no supplier of the case; there are no lines.
+- **cannot_check:** no approved contract prices the item (including a supplier with no contract); two valid contracts give different prices; the issue date, an item code or a price is missing or unclear; no supplier of the case; there are no lines. One contract or amendment that prices an item twice with different prices is `cannot_check` (contracts disagree); the same price twice is one price.
 - An item that only an amendment prices, on an invoice dated before that amendment starts, has no reference price on that date: `cannot_check`.
 
 **Choice:** a lower price passes, because it costs the company nothing.
