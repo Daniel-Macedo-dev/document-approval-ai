@@ -4,6 +4,7 @@ from sqlmodel import Session, select
 
 from app.core.security import get_password_hash, verify_password
 from app.models import User, UserCreate, UserUpdate
+from app.statuses import Role
 
 
 def create_user(*, session: Session, user_create: UserCreate) -> User:
@@ -16,9 +17,20 @@ def create_user(*, session: Session, user_create: UserCreate) -> User:
     return db_obj
 
 
+def approval_level_after(db_user: User, user_in: UserUpdate) -> int | None:
+    """The level the user would have. It goes away with the role of approver."""
+    if "approval_level" in user_in.model_fields_set:
+        return user_in.approval_level
+    if (user_in.role or db_user.role) == Role.approver:
+        return db_user.approval_level
+    return None
+
+
 def update_user(*, session: Session, db_user: User, user_in: UserUpdate) -> Any:
     user_data = user_in.model_dump(exclude_unset=True)
-    extra_data = {}
+    extra_data: dict[str, Any] = {
+        "approval_level": approval_level_after(db_user, user_in)
+    }
     if "password" in user_data:
         password = user_data["password"]
         hashed_password = get_password_hash(password)

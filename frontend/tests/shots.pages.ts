@@ -1,7 +1,16 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Page, type Route } from "@playwright/test"
 
 import { type Case, type CaseList, UsersService } from "../src/client"
-import { answers, missingId, serve, serveMissing } from "./answers/cases"
+import {
+  answers,
+  approvedAs,
+  changed,
+  missingId,
+  serve,
+  serveDecisions,
+  serveMissing,
+  toApprove,
+} from "./answers/cases"
 import { edges, empty, full, queueUrl, serveQueue } from "./answers/queue"
 import { pdf, serveUser, unsafe, uploadUrl } from "./answers/upload"
 import { superuserToken } from "./utils/adminApi"
@@ -33,13 +42,25 @@ const users = async (page: Page) => {
   const baseURL = process.env.PLAYWRIGHT_BASE_URL
   const auth = await superuserToken()
   const password = "invented-password"
-  for (const [email, full_name] of [
-    ["ana@example.com", "Ana Exemplo"],
-    ["bruno.modelo@example.com", "Bruno Modelo de Nome Bastante Comprido"],
-    ["carla@example.com", ""],
-  ]) {
+  for (const [email, full_name, role, approval_level] of [
+    ["ana@example.com", "Ana Exemplo", "sender", null],
+    [
+      "bruno.modelo@example.com",
+      "Bruno Modelo de Nome Bastante Comprido",
+      "reviewer",
+      null,
+    ],
+    ["carla@example.com", "", "approver", 1],
+  ] as const) {
     const is_active = full_name !== ""
-    const body = { email, full_name, password, is_active }
+    const body = {
+      email,
+      full_name,
+      password,
+      is_active,
+      role,
+      approval_level,
+    }
     await UsersService.createUser({ baseURL, auth, body }).catch(() => {})
   }
   await open(page, "/admin", "carla@example.com")
@@ -56,6 +77,25 @@ const userAdd = async (page: Page) => {
   await users(page)
   await press(page, "Novo usuário")
   await see(page, "Definir senha *")
+}
+
+// The form of an approver, which alone has the level
+const userAddApprover = async (page: Page) => {
+  await userAdd(page)
+  // Leaving the empty e-mail field would show its error
+  await page.getByPlaceholder("E-mail").fill("dora@example.com")
+  await page.getByLabel("Papel").click()
+  await page.getByRole("option", { name: "Aprovador" }).click()
+  await page.getByLabel("Alçada").click()
+  await page.getByRole("option", { name: "Nível 2" }).click()
+  await see(page, "Nível 2")
+}
+
+const userEditApprover = async (page: Page) => {
+  await users(page)
+  await press(page, "Ações para carla@example.com")
+  await page.getByRole("menuitem", { name: "Editar usuário" }).click()
+  await see(page, "Nível 1")
 }
 
 const userDelete = async (page: Page) => {
@@ -153,6 +193,70 @@ const queueGrey = async (page: Page) => {
   await page.addStyleTag({ content: "html { filter: grayscale(1) }" })
 }
 
+// The decision bar after a press on "Aprovar": what the server does, and the
+// words that show it has arrived
+const decided =
+  (
+    decide: (route: Route, now: { answer: Case }) => unknown,
+    text: string,
+    grey = false,
+  ) =>
+  async (page: Page) => {
+    const now = { answer: toApprove }
+    await serveDecisions(page, now, (route) => decide(route, now))
+    await caseOpened(page, now.answer)
+    if (!narrow(page)) await paperDrawn(page, now.answer)
+    await press(page, "Aprovar")
+    await see(page, text)
+    if (grey) await greyed(page)
+  }
+
+const greyed = (page: Page) =>
+  page.addStyleTag({ content: "html { filter: grayscale(1) }" })
+
+const refuse = (route: Route, code: string) =>
+  route.fulfill({ status: 403, json: { code, detail: "Invented" } })
+
+const aboveLimit = (route: Route) => refuse(route, "above_limit")
+
+const dataChanged = (route: Route, now: { answer: Case }) => {
+  now.answer = changed
+  return refuse(route, "data_changed")
+}
+
+const posted = (route: Route, now: { answer: Case }) => {
+  now.answer = approvedAs("posted")
+  return route.fulfill({ json: now.answer })
+}
+
+const readyGrey = async (page: Page) => {
+  await casePage(toApprove)(page)
+  await greyed(page)
+}
+
+// The mark on the dark head of the invoice, chosen by the value in the table
+const markOn =
+  (value: string, grey = false) =>
+  async (page: Page) => {
+    await serve(page, answers.blocked)
+    await caseOpened(page, answers.blocked)
+    await page
+      .getByRole("row")
+      .filter({ hasText: value })
+      .getByRole("button")
+      .click()
+    await paperDrawn(page, answers.blocked)
+    if (grey) await greyed(page)
+  }
+
+const cnpj = "00.000.014/0001-00"
+
+// The end of the scroll, where the bar stands after the evidence
+const readyAtEnd = async (page: Page) => {
+  await casePage(toApprove)(page)
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+}
+
 const hint = "Escolha o tipo e solte aqui"
 
 const queueAs =
@@ -202,6 +306,8 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["users", "list", "admin", users],
   ["users", "focus", "admin", usersFocus],
   ["users", "add", "admin", userAdd],
+  ["users", "add-approver", "admin", userAddApprover],
+  ["users", "edit-approver", "admin", userEditApprover],
   ["users", "delete", "admin", userDelete],
   ["settings", "profile", "admin", profile],
   ["settings", "password", "admin", password],
@@ -217,6 +323,49 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["document", "hidden-text", "admin", casePage(answers.hiddenText)],
   ["document", "model-error", "admin", casePage(answers.modelError)],
   ["document", "not-found", "admin", documentMissing],
+  ["document", "approve-ready", "admin", casePage(toApprove)],
+  ["document", "approve-ready-window", "admin", casePage(toApprove)],
+  ["document", "approve-ready-grey-window", "admin", readyGrey],
+  ["document", "approve-ready-end-window", "admin", readyAtEnd],
+  ["document", "approving-window", "admin", decided(() => {}, "Aprovando…")],
+  [
+    "document",
+    "approve-posted-window",
+    "admin",
+    decided(posted, "Aprovação registrada."),
+  ],
+  [
+    "document",
+    "approve-refused-window",
+    "admin",
+    decided(aboveLimit, "O total passa do seu limite de aprovação"),
+  ],
+  [
+    "document",
+    "approve-refused-grey-window",
+    "admin",
+    decided(aboveLimit, "O total passa do seu limite de aprovação", true),
+  ],
+  [
+    "document",
+    "approve-data-changed-window",
+    "admin",
+    decided(dataChanged, "Os dados mudaram. Confira os novos valores"),
+  ],
+  [
+    "document",
+    "approve-no-answer-window",
+    "admin",
+    decided(
+      (route) => route.abort(),
+      "Esta é a situação atual do caso: Aguardando aprovação.",
+    ),
+  ],
+  ["document", "approve-no-action", "admin", casePage(answers.waiting)],
+  ["document", "mark-number-window", "admin", markOn("000812")],
+  ["document", "mark-cnpj-window", "admin", markOn(cnpj)],
+  ["document", "mark-number-grey-window", "admin", markOn("000812", true)],
+  ["document", "mark-cnpj-grey-window", "admin", markOn(cnpj, true)],
   ["queue", "full", "admin", queue(full, "Nota fiscal 000810")],
   ["queue", "edges", "admin", queue(edges, "Nota fiscal 000827")],
   ["queue", "empty", "admin", queue(empty, "Nenhum documento na fila")],

@@ -167,6 +167,13 @@ def test_a_sheet_says_its_cells_and_columns() -> None:
     )
 
 
+@pytest.mark.parametrize("column", ["item", "description", "quantity"])
+def test_a_sheet_may_lack_a_column(column: str) -> None:
+    TruthFile.model_validate_json(
+        truth_of("delivery_sheet", columns=COLUMNS | {column: None})
+    )
+
+
 @pytest.mark.parametrize(
     "changes",
     [{"columns": COLUMNS}, {"fields": {"number": FIELD | {"cell": "D7"}}}],
@@ -188,6 +195,7 @@ def test_only_a_sheet_has_cells_and_columns(
         {"columns": COLUMNS | {"item": "1"}},
         {"columns": COLUMNS | {"header_rows": []}},
         {"columns": COLUMNS | {"header_rows": [0]}},
+        {"columns": COLUMNS | dict.fromkeys(["item", "description", "quantity"])},
         {"fields": {"number": FIELD | {"cell": "7D"}}},
     ],
     ids=[
@@ -196,6 +204,7 @@ def test_only_a_sheet_has_cells_and_columns(
         "a column that is not a letter",
         "no header row",
         "row zero",
+        "no column at all",
         "a cell that is not one",
     ],
 )

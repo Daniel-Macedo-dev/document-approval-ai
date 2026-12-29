@@ -1,0 +1,59 @@
+"""The worker of the kill tests: the real one, with a fixed reading and a hold.
+
+MARKS is a file that gets one line for each reading and write. HOLD says where a
+step waits, so that the test can kill the process there. NO_KEY makes every
+write have another key, as an ERP without the unique key would see it.
+"""
+
+import asyncio
+import os
+import uuid
+from pathlib import Path
+from typing import Any
+
+from app import reading
+from app.flow import erp, tasks
+from app.reading import Reading
+from app.statuses import DocumentType
+from tests.flow.story import reading_of
+
+HOLD = os.environ.get("HOLD")  # "read", "before_write" or "written"
+SECONDS = float(os.environ.get("HOLD_SECONDS", "300"))
+
+
+async def reached(point: str) -> None:
+    with Path(os.environ["MARKS"]).open("a") as marks:
+        marks.write(f"{point}\n")
+    if HOLD == point:
+        # Blocks only the thread of the step: the heartbeat goes on
+        await asyncio.sleep(SECONDS)
+
+
+async def read_document(content: bytes, type: DocumentType) -> Reading:  # noqa: ARG001
+    await reached("read")
+    return reading_of("inv-12")
+
+
+real_call = erp.call
+
+
+async def call(tool: str, /, **arguments: Any) -> Any:
+    if tool != "create_payable":
+        return await real_call(tool, **arguments)
+    await reached("before_write")
+    if os.environ.get("NO_KEY"):
+        arguments["write_key"] = uuid.uuid4().hex
+    result = await real_call(tool, **arguments)
+    await reached("written")
+    return result
+
+
+async def main() -> None:
+    reading.read_document = read_document
+    erp.call = call
+    async with tasks.app.open_async():
+        await tasks.app.run_worker_async()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

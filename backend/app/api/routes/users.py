@@ -8,7 +8,7 @@ from app import crud
 from app.api.deps import (
     CurrentUser,
     SessionDep,
-    get_current_active_superuser,
+    get_current_administrator,
 )
 from app.api.refusal import RefusalRoute, Refused
 from app.core.security import get_password_hash, verify_password
@@ -22,13 +22,14 @@ from app.models import (
 )
 from app.schemas.errors import RefusalCode
 from app.schemas.users import UserPublic, UsersPublic
+from app.statuses import Role
 
 router = APIRouter(prefix="/users", tags=["users"], route_class=RefusalRoute)
 
 
 @router.get(
     "/",
-    dependencies=[Depends(get_current_active_superuser)],
+    dependencies=[Depends(get_current_administrator)],
     response_model=UsersPublic,
 )
 def read_users(session: SessionDep, skip: int = 0, limit: int = 100) -> Any:
@@ -49,7 +50,7 @@ def read_users(session: SessionDep, skip: int = 0, limit: int = 100) -> Any:
 
 
 @router.post(
-    "/", dependencies=[Depends(get_current_active_superuser)], response_model=UserPublic
+    "/", dependencies=[Depends(get_current_administrator)], response_model=UserPublic
 )
 def create_user(*, session: SessionDep, user_in: UserCreate) -> Any:
     """
@@ -122,7 +123,7 @@ def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
     """
     Delete own user.
     """
-    if current_user.is_superuser:
+    if current_user.role == Role.administrator:
         raise Refused(
             RefusalCode.not_allowed, "Super users are not allowed to delete themselves"
         )
@@ -141,10 +142,7 @@ def read_user_by_id(
     user = session.get(User, user_id)
     if user == current_user:
         return user
-    if not current_user.is_superuser:
-        raise Refused(
-            RefusalCode.not_allowed, "The user doesn't have enough privileges"
-        )
+    get_current_administrator(current_user)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user
@@ -152,7 +150,7 @@ def read_user_by_id(
 
 @router.patch(
     "/{user_id}",
-    dependencies=[Depends(get_current_active_superuser)],
+    dependencies=[Depends(get_current_administrator)],
     response_model=UserPublic,
 )
 def update_user(
@@ -174,13 +172,20 @@ def update_user(
         )
     # Or the only administrator could leave nobody able to administer. A flag
     # that was sent must be true, so an explicit null is refused as well.
-    if db_user == current_user and any(
-        field in user_in.model_fields_set and getattr(user_in, field) is not True
-        for field in ("is_active", "is_superuser")
+    if db_user == current_user and (
+        ("is_active" in user_in.model_fields_set and user_in.is_active is not True)
+        or user_in.role not in (None, Role.administrator)
     ):
+        raise Refused(
+            RefusalCode.not_allowed,
+            "Administrators cannot switch off or demote their own account",
+        )
+    role = user_in.role or db_user.role
+    level = crud.approval_level_after(db_user, user_in)
+    if (role == Role.approver) != (level is not None):
         raise HTTPException(
-            status_code=400,
-            detail="Administrators cannot switch off or demote their own account",
+            status_code=422,
+            detail="An approver, and nobody else, has an approval level",
         )
     if user_in.email:
         existing_user = crud.get_user_by_email(session=session, email=user_in.email)
@@ -193,7 +198,7 @@ def update_user(
     return db_user
 
 
-@router.delete("/{user_id}", dependencies=[Depends(get_current_active_superuser)])
+@router.delete("/{user_id}", dependencies=[Depends(get_current_administrator)])
 def delete_user(
     session: SessionDep, current_user: CurrentUser, user_id: uuid.UUID
 ) -> Message:
