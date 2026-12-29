@@ -1,17 +1,17 @@
 name: CI
 
-# A run starts only when a pull request is opened, reopened or marked ready for
-# review. A push to an open pull request and a merge to main start none.
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
-# A newer run of a pull request cancels the older one.
+# A newer push to a pull request cancels the older run. Each run on main has a
+# group of its own, so it is never cancelled.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
