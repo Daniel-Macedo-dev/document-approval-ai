@@ -505,11 +505,14 @@ def stored_payables() -> list[tuple[Any, ...]]:
 def test_an_order_that_does_not_fit_is_written_with_a_warning(
     capfd: pytest.CaptureFixture[str],
     wide_log: None,  # noqa: ARG001
-    erp_server: ErpServer,  # noqa: ARG001
+    erp_server: ErpServer,
     change: dict[str, str | None],
     warning: str | None,
 ) -> None:
     arguments = CALLS["create_payable"] | change
+    # Started again here: capfd reads only what a server started in the test logs
+    erp_server.stop()
+    erp_server.start()
 
     (answer,) = ask(("create_payable", arguments))
 
@@ -540,11 +543,14 @@ def test_an_order_that_does_not_fit_is_written_with_a_warning(
 def test_a_key_that_exists_with_other_data_changes_nothing(
     capfd: pytest.CaptureFixture[str],
     wide_log: None,  # noqa: ARG001
-    erp_server: ErpServer,  # noqa: ARG001
+    erp_server: ErpServer,
     change: dict[str, str],
     differs: str | None,
 ) -> None:
     first = CALLS["create_payable"]
+    # Started again here: capfd reads only what a server started in the test logs
+    erp_server.stop()
+    erp_server.start()
     (created,) = ask(("create_payable", first))
     held = stored_payables()
 
