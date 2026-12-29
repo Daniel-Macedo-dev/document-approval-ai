@@ -13,7 +13,8 @@ from sqlmodel import Session
 from app.core import security
 from app.core.config import settings
 from app.main import app
-from tests.utils.user import create_random_user
+from app.statuses import Role
+from tests.utils.user import create_person, create_random_user
 
 API = settings.API_V1_STR
 ID = "00000000-0000-0000-0000-000000000000"
@@ -56,6 +57,15 @@ SAMPLES: dict[tuple[str, str], dict[str, Any]] = {
         "json": {"code": "QUANTITY_TOLERANCE", "value": "1", "sentence": "1 unidade"}
     },
 }
+# Who may call each of them
+CALLERS: dict[tuple[str, str], tuple[Role, ...]] = {
+    ("post", f"{API}/cases/{{id}}/decisions"): (Role.reviewer, Role.approver),
+    ("get", f"{API}/cases/{{id}}/history"): tuple(Role),
+    ("put", f"{API}/cases/{{id}}/sheet-columns"): (Role.reviewer,),
+    ("get", f"{API}/metrics"): (Role.reviewer, Role.approver, Role.administrator),
+    ("get", f"{API}/policy-limits"): (Role.administrator,),
+    ("put", f"{API}/policy-limits"): (Role.administrator,),
+}
 
 
 def url(path: str) -> str:
@@ -82,23 +92,17 @@ def test_every_new_route_has_a_sample_request() -> None:
 
 @pytest.mark.parametrize(("method", "path"), SAMPLES)
 def test_a_new_route_answers_not_implemented(
-    client: TestClient,
-    normal_user_token_headers: dict[str, str],
-    method: str,
-    path: str,
+    client: TestClient, db: Session, method: str, path: str
 ) -> None:
-    r = client.request(
-        method,
-        url(path),
-        headers=normal_user_token_headers,
-        **SAMPLES[method, path],
-    )
+    for role in CALLERS[method, path]:
+        _, headers = create_person(db, role)
+        r = client.request(method, url(path), headers=headers, **SAMPLES[method, path])
 
-    assert r.status_code == 501, r.text
-    assert r.json() == {
-        "code": "not_implemented",
-        "detail": "This feature is not built yet.",
-    }
+        assert r.status_code == 501, r.text
+        assert r.json() == {
+            "code": "not_implemented",
+            "detail": "This feature is not built yet.",
+        }
 
 
 def test_every_login_problem_is_401(client: TestClient, db: Session) -> None:

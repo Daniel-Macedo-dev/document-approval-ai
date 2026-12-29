@@ -11,14 +11,18 @@ from sqlalchemy import event
 from sqlmodel import Session, col, select
 
 from app import crud
+from app.checks import Payable
 from app.checks.common import as_decimal, read
+from app.checks.k7 import check_k7
 from app.core.config import settings
 from app.core.db import engine
 from app.decisions.rules import refusal
+from app.flow.store import save_checks
 from app.models import (
     CheckResult,
     ContractTerm,
     Document,
+    Policy,
     PolicyPassage,
     User,
     UserCreate,
@@ -26,7 +30,16 @@ from app.models import (
 )
 from app.schemas.errors import RefusalCode
 from app.statuses import CaseStatus, CheckOutcome, DocumentType, Role, Rule
-from tests.checks.make import MISSING, OTHER, UNCLEAR, VALE, VALE_NAME, reading_of
+from tests.checks.make import (
+    MISSING,
+    OTHER,
+    UNCLEAR,
+    VALE,
+    VALE_NAME,
+    facts,
+    other,
+    reading_of,
+)
 from tests.flow.make import stored_case
 from tests.utils.erp import ErpServer, empty_erp, erp_database
 from tests.utils.user import user_authentication_headers
@@ -547,6 +560,225 @@ def test_the_view_writes_out_the_passage_and_the_contract(
         "page": 2,
     }
     assert finding["passage"]["policy_code"].startswith("POL-")
+
+
+def test_a_sender_is_not_told_about_the_earlier_case_of_another(
+    session: Session,
+    client: TestClient,
+    sender: uuid.UUID,
+    people: dict[str, Person],
+) -> None:
+    ana = Person(client, Role.sender)
+    type, status = DocumentType.contract, CaseStatus.approved
+    theirs = a_case(session, sender, CONTRACT, (), type, status)
+    own = a_case(session, ana.id, checks=())
+    term = ContractTerm(
+        case_id=theirs.id,
+        supplier_cnpj=VALE,
+        contract_number="CT-031",
+        amendment_number=0,
+        valid_from=date(2026, 1, 1),
+    )
+    session.add(term)
+    session.commit()
+
+    def earlier(case: WorkCase) -> dict[str, str | int]:
+        return {
+            "case_id": str(case.id),
+            "number": "000819",
+            "received_at": "2026-12-01T10:00:00+00:00",
+            "status": "approved",
+        }
+
+    paid: dict[str, str | int] = {
+        "payable_id": 7,
+        "number": "000819",
+        "amount": "5900.00",
+        "payment_date": "2026-12-17",
+    }
+    above: Stored = (Rule.K5, CheckOutcome.fail, "price_above_contract", {})
+    twice: Stored = (Rule.K7, CheckOutcome.fail, "same_number", earlier(theirs))
+    case = a_case(session, ana.id, checks=(above, twice))
+    query = select(CheckResult).where(CheckResult.run_id == case.current_run_id)
+    rows = {row.rule: row for row in session.exec(query)}
+    k5, k7 = rows[Rule.K5], rows[Rule.K7]
+    k5.findings = [k5.findings[0] | {"contract_term_id": str(term.id)}]
+    first = k7.findings[0]
+    k7.findings = [first, first | {"found": earlier(own)}, first | {"found": paid}]
+    session.add_all([k5, k7])
+    session.commit()
+
+    view = ana.case(case.id)
+    contract, duplicate = view["checks"]
+
+    assert [f["found"] for f in duplicate["findings"]] == [
+        {"number": "000819"},
+        earlier(own),
+        paid,
+    ]
+    assert duplicate["findings"][0]["reason"] == "same_number"
+    assert contract["findings"][0]["contract"]["case_id"] == str(theirs.id)
+    for name in ("reviewer", "level_1", "level_2", "administrator"):
+        seen = people[name].case(case.id)
+        assert seen["checks"][1]["findings"][0]["found"] == earlier(theirs), name
+        assert seen["seen_fingerprint"] == view["seen_fingerprint"], name
+    session.refresh(k7)
+    assert k7.findings[0]["found"] == earlier(theirs)
+
+
+def test_the_passage_does_not_tell_the_status_of_a_hidden_case(
+    session: Session,
+    client: TestClient,
+    sender: uuid.UUID,
+    people: dict[str, Person],
+) -> None:
+    ana = Person(client, Role.sender)
+    theirs = a_case(session, sender, checks=())
+    own = a_case(session, ana.id, checks=())
+    of_k7 = select(PolicyPassage).join(Policy).where(Policy.code == "POL-06")
+    passages = {passage.section: passage for passage in session.exec(of_k7)}
+    duplicate: Stored = (Rule.K7, CheckOutcome.fail, "same_number", {})
+    case = a_case(session, ana.id, checks=(duplicate,))
+    query = select(CheckResult).where(CheckResult.run_id == case.current_run_id)
+    k7 = session.exec(query).one()
+    stored = [
+        k7.findings[0]
+        | {
+            "found": {"case_id": str(earlier.id), "number": "000819"},
+            "passage_id": str(passages[section].id),
+        }
+        for earlier in (theirs, own)
+        for section in ("3.1", "3.2")
+    ]
+    k7.findings = stored
+    session.add(k7)
+    session.commit()
+
+    def written(*sections: str) -> list[tuple[str, str, str]]:
+        return [(str(passages[s].id), s, passages[s].text) for s in sections]
+
+    def shown(view: Any) -> list[tuple[str, str, str]]:
+        found = [finding["passage"] for finding in view["checks"][0]["findings"]]
+        return [(p["id"], p["section"], p["text"]) for p in found]
+
+    view = ana.case(case.id)
+
+    assert shown(view) == written("2.1", "2.2", "3.1", "3.2")
+    for name in ("reviewer", "level_1", "level_2", "administrator"):
+        seen = people[name].case(case.id)
+        assert shown(seen) == written("3.1", "3.2", "3.1", "3.2"), name
+        assert seen["seen_fingerprint"] == view["seen_fingerprint"], name
+    session.refresh(k7)
+    assert k7.findings == stored
+
+
+@pytest.mark.parametrize("billed", [True, False])  # a payable of the number
+@pytest.mark.parametrize(
+    ("same_file", "beside", "statuses"),
+    [
+        (True, None, list(CaseStatus)),
+        # With another hidden case of the same number, of another file
+        (True, "theirs", list(CaseStatus)),
+        # With the sender's own case of the same number, of another file
+        (True, "own", list(CaseStatus)),
+        # A case that was sent back does not count by its number
+        (False, None, [s for s in CaseStatus if s != CaseStatus.sent_back]),
+    ],
+)
+def test_a_hidden_case_looks_the_same_to_the_sender_in_every_status(
+    session: Session,
+    client: TestClient,
+    sender: uuid.UUID,
+    people: dict[str, Person],
+    same_file: bool,
+    beside: str | None,
+    statuses: list[CaseStatus],
+    billed: bool,
+) -> None:
+    ana = Person(client, Role.sender)
+    # No supplier: the list and the view then have nothing to ask the ERP
+    theirs = a_case(session, sender, checks=(), supplier=None)
+    newer = a_case(session, sender, checks=(), supplier=None)
+    own = a_case(session, ana.id, checks=(), supplier=None)
+    case = a_case(session, ana.id, checks=(), supplier=None)
+    of_k7 = select(PolicyPassage).join(Policy).where(Policy.code == "POL-06")
+    passages = {
+        p.section: {
+            "id": str(p.id),
+            "policy_code": "POL-06",
+            "section": p.section,
+            "text": p.text,
+        }
+        for p in session.exec(of_k7)
+    }
+    ids = {("POL-06", s): uuid.UUID(p["id"]) for s, p in passages.items()}
+    sections = {passage: section for (_, section), passage in ids.items()}
+    paid: dict[str, str | int] = {
+        "payable_id": 7,
+        "number": "000819",
+        "amount": "5900.00",
+        "payment_date": "2026-12-17",
+    }
+    payable = Payable.model_validate(
+        paid | {"supplier_cnpj": VALE, "invoice_number": "000819", "order_number": None}
+    )
+
+    def checked(earlier: WorkCase, status: CaseStatus) -> list[tuple[Any, ...]]:
+        """Stores what K7 gives with this earlier case, and gives it back."""
+        fingerprint = ("f" if same_file else "0") * 64  # the case has "f"
+        seen = other(
+            id=earlier.id, status=status, number="000819", fingerprint=fingerprint
+        )
+        others = [seen]
+        if beside:  # posted, and received after the one above
+            second = newer if beside == "theirs" else own
+            others.append(other(minutes=-30, id=second.id, number="000819"))
+        payables = [payable] if billed else []
+        output = check_k7(
+            facts(case_id=case.id, other_cases=others, payables=payables, passages=ids)
+        )
+        assert case.current_run_id
+        save_checks(session, case.current_run_id, {Rule.K7: output})
+        session.commit()
+        return [
+            (f.reason, f.found, passages[sections[f.passage_id]])
+            for f in output.findings
+        ]
+
+    def shown(person: Person) -> list[tuple[Any, ...]]:
+        findings = person.case(case.id)["checks"][0]["findings"]
+        return [(f["reason"], f["found"], f["passage"]) for f in findings]
+
+    def listed(person: Person) -> list[str]:
+        """The reasons in the row of the case, in the list of this person."""
+        items = person.cases(page_size=100)["items"]
+        (row,) = [item for item in items if item["id"] == str(case.id)]
+        return [failed["reason"] for failed in row["reasons"]]
+
+    first = "same_file" if same_file else "same_number"
+    passage = passages["2.1" if same_file else "2.2"]
+    hidden = [(first, {"number": "000819"}, passage)]
+    in_the_row = [first]
+    if billed:  # the payable stays, on the page and in the row
+        hidden.append(("same_number", paid, passages["4.2"]))
+        if same_file:
+            in_the_row.append("same_number")
+    for status in statuses:
+        written = checked(theirs, status)
+        # Sent back, the number finding names the newer case, when there is one
+        both = same_file and (beside is not None or status != CaseStatus.sent_back)
+        assert len(written) == 1 + both + billed, status
+        assert shown(ana) == hidden, status
+        assert listed(ana) == in_the_row, status
+        for name in ("reviewer", "level_1", "level_2", "administrator"):
+            assert shown(people[name]) == written, (name, status)
+        if both:
+            assert listed(people["reviewer"]) == ["same_file", "same_number"], status
+        if not beside:
+            written = checked(own, status)
+            assert shown(ana) == written, status
+            # The row drops the number of an own case too, to ask nothing per row
+            assert listed(ana) == in_the_row, status
 
 
 def test_the_erp_gives_the_supplier_name_and_the_payable(
