@@ -277,6 +277,21 @@ def test_a_column_that_numbers_the_lines_keeps_the_quantity(
     assert found and found.quantity == "D"
 
 
+@pytest.mark.parametrize("title", ["Qtde entregue", "Qtde pedida", "Enviado"])
+def test_a_merged_title_with_nothing_below_rivals_a_bare_quantity(title: str) -> None:
+    made = book(
+        ["Material", None, "Quantidade", title, None],
+        ["Código", "Descrição", None, None, None],
+        ["P-1", "Tubo", 100, 80, None],
+    )
+    for merged in ("A1:B1", "C1:C2", "D1:E2"):
+        made.worksheets[0].merge_cells(merged)
+
+    found = read_header(saved(made)).columns
+
+    assert found and found.quantity is None
+
+
 def test_no_header_gives_no_columns_and_a_reading_error() -> None:
     made = book(["Entrega de teste"], ["P-1", 5])
 

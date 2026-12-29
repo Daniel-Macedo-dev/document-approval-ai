@@ -207,18 +207,23 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
         if _key(lines[-1]) in _ORDER_KEYS
         and any(_ORDER.fullmatch(str(value)) for value in under.get(column, []))
     ]
+    # merged titles with no title below: rivals, but their columns are never proposed
+    alone = {c for c, group in groups.items() if two and not below.keys() & set(group)}
     roles_of = {
         column: _column_role(lines)
         for column, lines in titles.items()
-        if not two or column in below or column not in grouped
+        if not two or column in below or column not in grouped or column in alone
     }
 
     def of(wanted: str) -> list[int]:
         return [column for column, found in roles_of.items() if found == wanted]
 
+    def named(wanted: str) -> list[int]:
+        return [column for column in of(wanted) if column not in alone]
+
     ordered = [column for column in of("ordered") if column not in orders]
-    codes = of("item") or [
-        c for c in of("plain_item") if not _counts_lines(under.get(c, []))
+    codes = named("item") or [
+        c for c in named("plain_item") if not _counts_lines(under.get(c, []))
     ]
     unsure = any(
         found is None and _may_count(titles[column], under.get(column, []))
@@ -236,10 +241,10 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     # beside an ordered or unsure column, a bare "quantity" may be either one
     counted = delivered or ([] if ordered or unsure else of("quantity"))
     # with no second row, which column of a merged title holds it is not known
-    blind = not two and any(column in groups for column in counted)
+    blind = any(column in (alone if two else groups) for column in counted)
     chosen = {
         "item": codes,
-        "description": of("description"),
+        "description": named("description"),
         "quantity": [] if blind or (delivered and again) else counted,
     }
     letters = {
