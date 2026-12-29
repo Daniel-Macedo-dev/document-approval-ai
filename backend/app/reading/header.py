@@ -131,9 +131,10 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     rows: dict[int, dict[int, str]] = {}
     for (row, column), cell in cells.items():
         rows.setdefault(row, {})[column] = cell.text
-    for top, texts in sorted(rows.items()):
+    for candidate, texts in sorted(rows.items()):
         roles = [named for text in texts.values() if (named := role(text))]
         if len(roles) >= 2 and {"item", "description", "plain_item"} & set(roles):
+            top = candidate
             break
     else:
         return Layout([], None, "")
