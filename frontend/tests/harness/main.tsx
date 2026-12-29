@@ -10,16 +10,21 @@ import {
 declare global {
   interface Window {
     showPlace: (place: Place | null) => void
+    openDocument: (src: string, place: Place) => void
   }
 }
 
 function Harness() {
-  const [place, setPlace] = useState<Place | null>(null)
-  window.showPlace = setPlace
+  const [shown, show] = useState<{ src: string; place: Place | null }>({
+    src: "/NF-03.pdf",
+    place: null,
+  })
+  window.showPlace = (place) => show(({ src }) => ({ src, place }))
+  window.openDocument = (src, place) => show({ src, place })
 
   return (
     <div style={{ position: "fixed", inset: 0 }}>
-      <DocumentViewer src="/NF-03.pdf" place={place} />
+      <DocumentViewer {...shown} />
     </div>
   )
 }

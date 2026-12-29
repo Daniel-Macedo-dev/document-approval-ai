@@ -95,7 +95,9 @@ test.beforeAll(async () => {
   }
   await build(config)
   printSize("Harness build, all files", files(outDir))
-  copyFileSync(path.join(fixtures, "NF-03.pdf"), path.join(outDir, "NF-03.pdf"))
+  for (const name of ["NF-03.pdf", "paper-000812.pdf"]) {
+    copyFileSync(path.join(fixtures, name), path.join(outDir, name))
+  }
 
   const port = await freePort()
   server = await preview({
@@ -207,7 +209,10 @@ const isOnTop = (page: Page) =>
       return hit === mark
     })
 
-/** Every edge of every mark is at most 2 px from its box on the drawn page. */
+// The mark has this much air around its box, in px
+const AIR = 3
+
+/** Every edge of every mark, less its air, is at most 2 px from its box. */
 const expectMarked = (page: Page, place: Place, level: number) =>
   expect(async () => {
     await expect(marks(page)).toHaveCount(place.boxes.length)
@@ -221,10 +226,10 @@ const expectMarked = (page: Page, place: Place, level: number) =>
     for (const [i, [left, bottom, right, top]] of place.boxes.entries()) {
       const mark = (await marks(page).nth(i).boundingBox())!
       const off = [
-        mark.x - (drawn.x + left * across),
-        mark.y - (drawn.y + (PAGE_HEIGHT - top) * down),
-        mark.x + mark.width - (drawn.x + right * across),
-        mark.y + mark.height - (drawn.y + (PAGE_HEIGHT - bottom) * down),
+        mark.x + AIR - (drawn.x + left * across),
+        mark.y + AIR - (drawn.y + (PAGE_HEIGHT - top) * down),
+        mark.x + mark.width - AIR - (drawn.x + right * across),
+        mark.y + mark.height - AIR - (drawn.y + (PAGE_HEIGHT - bottom) * down),
       ]
       expect(Math.max(...off.map(Math.abs))).toBeLessThanOrEqual(2)
       await expectVisibleStyle(marks(page).nth(i))
@@ -322,30 +327,66 @@ test("the mark follows another place, zoom, scroll and resize", async ({
     .toBeLessThan(before.y - 50)
   await expectMarked(page, third, 1)
 
-  // The viewer's own controls stay on top of a mark scrolled under them
+  // No control of the viewer floats over the paper, where it would hide a mark
   const low: Place = { page: 1, boxes: [[270, 100, 325, 120]] }
   await show(page, low)
+  await expectMarked(page, low, 1)
   await expect(marks(page)).toBeInViewport({ ratio: 1 })
-  const control = (await page
-    .locator("embedpdf-viewer [data-float]")
-    .filter({ hasText: "2" })
-    .boundingBox())!
-  const controlMiddle = control.y + control.height / 2
-  const shown = (await marks(page).boundingBox())!
-  await page.mouse.wheel(0, shown.y + shown.height / 2 - controlMiddle)
-  await expect
-    .poll(async () => {
-      const box = (await marks(page).boundingBox())!
-      return Math.abs(box.y + box.height / 2 - controlMiddle)
-    })
-    .toBeLessThan(5)
-  expect(await isOnTop(page)).toBe(false)
+  await expect(page.locator("embedpdf-viewer [data-float]")).toHaveCount(0)
 
   await page.setViewportSize({ width: 900, height: 600 })
   await expectMarked(page, low, 1)
 
   await show(page, null)
   await expect(marks(page)).toHaveCount(0)
+  check()
+})
+
+test("marks a place also with the viewer's controls removed", async ({
+  page,
+}) => {
+  const { check } = await open(page)
+  await zoomTo(page, 1)
+  await page.evaluate(() => {
+    const root = document.querySelector("embedpdf-viewer")!.shadowRoot!
+    root.querySelector('[style*="--epdf-canvas"] > .contents')?.remove()
+  })
+
+  await show(page, places[0])
+  await expectMarked(page, places[0], 1)
+  check()
+})
+
+test("another document: the mark is drawn on the new one only", async ({
+  page,
+}) => {
+  const { check } = await open(page)
+  await show(page, places[0])
+  await expect(marks(page).first()).toBeVisible()
+
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.context().route("**/paper-000812.pdf", async (route) => {
+    await held
+    await route.continue()
+  })
+  // The total of that invoice
+  const total: Place = { page: 1, boxes: [[497.32, 534.32, 543.09, 544.66]] }
+  await page.evaluate(
+    (place) => window.openDocument("/paper-000812.pdf", place),
+    total,
+  )
+  // While the new document is on its way, no mark
+  await expect(marks(page)).toHaveCount(0)
+  await page.waitForTimeout(500)
+  await expect(marks(page)).toHaveCount(0)
+
+  release()
+  await expect(marks(page)).toHaveCount(1, { timeout: 30_000 })
+  await zoomTo(page, 1)
+  await expectMarked(page, total, 1)
   check()
 })
 
