@@ -5,7 +5,9 @@ import io
 import subprocess
 import sys
 import time
+import warnings
 import zipfile
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -145,11 +147,28 @@ def listed_wrong(flag_bits: int = 0, crc: int = 0) -> bytes:
     return buffer.getvalue()
 
 
-def macro_typed(encoding: str = "utf-8", word: str = "macroEnabled") -> bytes:
+def macro_types(word: str = "macroEnabled") -> bytes:
+    """The part of the types, said to be of a workbook with macros."""
     types = parts_of(workbook())[TYPES]
     changed = types.replace(b"sheet.main+xml", f"sheet.{word}.main+xml".encode())
     assert changed != types
-    return with_parts({TYPES: changed.decode().encode(encoding)})
+    return changed
+
+
+def macro_typed(encoding: str = "utf-8", word: str = "macroEnabled") -> bytes:
+    return with_parts({TYPES: macro_types(word).decode().encode(encoding)})
+
+
+def two_types(name: str) -> bytes:
+    """The types twice: with macros under `name`, then plain under their own."""
+    buffer = io.BytesIO()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # of a name used twice
+        with zipfile.ZipFile(buffer, "w") as made:
+            made.writestr(name, macro_types())
+            for part, data in parts_of(workbook()).items():
+                made.writestr(part, data)
+    return buffer.getvalue()
 
 
 def with_type(part: str, content_type: str) -> bytes:
@@ -161,15 +180,26 @@ def with_type(part: str, content_type: str) -> bytes:
     return with_parts({TYPES: changed, part: b"<x/>"})
 
 
-def declared_empty() -> bytes:
-    """A large part that the list of parts gives no bytes, under its true CRC."""
+def false_size(data: bytes, size: int, crc: int | None = None) -> bytes:
+    """A workbook with one more part, listed with a size that is not its own.
+
+    With no `crc`, the list keeps the true one.
+    """
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as made:
-        for name, data in parts_of(workbook()).items():
-            made.writestr(name, data)
-        made.writestr("xl/big.bin", bytes(2 * settings.XLSX_MAX_UNPACKED_BYTES))
-        made.getinfo("xl/big.bin").file_size = 0  # written as the file is closed
+        for name, part in parts_of(workbook()).items():
+            made.writestr(name, part)
+        made.writestr("xl/extra.bin", data)
+        info = made.getinfo("xl/extra.bin")  # the list is written as the file is closed
+        info.file_size = size
+        if crc is not None:
+            info.CRC = crc
     return buffer.getvalue()
+
+
+def declared_empty(crc: int | None = None) -> bytes:
+    """A large part that the list of parts gives no bytes."""
+    return false_size(bytes(2 * settings.XLSX_MAX_UNPACKED_BYTES), 0, crc)
 
 
 def merged_everything() -> bytes:
@@ -181,31 +211,40 @@ def merged_everything() -> bytes:
     return with_parts({FIRST_TAB: changed})
 
 
-def much_hidden_text() -> bytes:
-    """Many hidden cells that share one long text, which the reader joins."""
+def hidden_text(tabs: int, cells: int, text: str) -> bytes:
+    """Tabs of hidden cells that share one long text, which the reader joins."""
     space = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
     rows = "".join(
-        f'<row r="{n}"><c r="A{n}" t="s"><v>0</v></c></row>' for n in range(1, 2001)
+        f'<row r="{n}"><c r="A{n}" t="s"><v>0</v></c></row>'
+        for n in range(1, cells + 1)
     )
     tab = (
         f'<worksheet {space}><cols><col min="1" max="1" hidden="1"/></cols>'
         f"<sheetData>{rows}</sheetData></worksheet>"
     )
-    strings = f"<sst {space}><si><t>{'a ' * 100_000}a</t></si></sst>"
-    types = parts_of(workbook())[TYPES]
+    strings = f"<sst {space}><si><t>{text}</t></si></sst>"
+    parts = parts_of(workbook(tabs))
+    types = parts[TYPES]
     if b"sharedStrings" not in types:
         override = (
             b'<Override PartName="/xl/sharedStrings.xml" ContentType="application/'
             b'vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
         )
         types = types.replace(b"</Types>", override + b"</Types>")
-    return with_parts(
-        {
-            TYPES: types,
-            FIRST_TAB: tab.encode(),
-            "xl/sharedStrings.xml": strings.encode(),
-        }
-    )
+    for n in range(1, tabs + 1):
+        name = f"xl/worksheets/sheet{n}.xml"
+        assert name in parts
+        parts[name] = tab.encode()
+    return package(parts | {TYPES: types, "xl/sharedStrings.xml": strings.encode()})
+
+
+def much_hidden_text() -> bytes:
+    return hidden_text(1, 2000, "a " * 100_000 + "a")
+
+
+def hidden_text_of_tabs(tabs: int) -> bytes:
+    """Each tab holds 40 MB of hidden text, in long words to keep lists short."""
+    return hidden_text(tabs, 400, "a" * 100_000)
 
 
 @pytest.mark.parametrize(
@@ -328,6 +367,22 @@ def much_hidden_text() -> bytes:
             id="macro-sheet-elsewhere",
         ),
         pytest.param(declared_empty, SHEET, "damaged", id="false-size"),
+        pytest.param(
+            lambda: declared_empty(crc=0), SHEET, "damaged", id="false-size-empty-crc"
+        ),
+        pytest.param(
+            lambda: false_size(b"declared, and more", 8, zlib.crc32(b"declared")),
+            SHEET,
+            "damaged",
+            id="false-size-short",
+        ),
+        pytest.param(
+            lambda: false_size(b"true", 5), SHEET, "damaged", id="false-size-long"
+        ),
+        pytest.param(lambda: two_types(TYPES), SHEET, "damaged", id="name-twice"),
+        pytest.param(
+            lambda: two_types(TYPES.lower()), SHEET, "damaged", id="name-in-other-case"
+        ),
     ],
 )
 def test_a_dangerous_file_is_refused_with_its_reason(
@@ -385,7 +440,14 @@ def test_an_opening_that_takes_too_long_is_ended(
     assert refusal(pdf_of(1)) == "too_large"
 
 
-@pytest.mark.parametrize("build", [merged_everything, much_hidden_text])
+@pytest.mark.parametrize(
+    "build",
+    [
+        merged_everything,
+        much_hidden_text,
+        pytest.param(lambda: hidden_text_of_tabs(16), id="hidden-text-of-all-tabs"),
+    ],
+)
 def test_a_file_that_passes_the_memory_limit_is_refused(
     build: Callable[[], bytes], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -395,6 +457,15 @@ def test_a_file_that_passes_the_memory_limit_is_refused(
     assert safety.check(workbook(), SHEET, "a.xlsx") == 1  # enough for a good one
 
     assert refusal(build(), SHEET) == "too_large"
+
+
+def test_the_hidden_text_of_one_such_tab_fits_the_memory_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "OPENING_SECONDS", 60)
+    monkeypatch.setattr(settings, "OPENING_MEMORY_MB", 512)
+
+    assert safety.check(hidden_text_of_tabs(1), SHEET, "a.xlsx") == 1
 
 
 def test_a_child_that_dies_refuses_the_file_and_is_logged(

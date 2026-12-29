@@ -73,6 +73,9 @@ def _check_package(content: bytes, max_parts: int, max_unpacked: int) -> None:
             if any(part.compress_type not in methods for part in parts):
                 raise Unsafe("damaged")
             names = {part.filename for part in parts}
+            # Readers disagree on which of two parts of one name they read
+            if len({name.casefold() for name in names}) < len(parts):
+                raise Unsafe("damaged")
             if not {"[Content_Types].xml", "xl/workbook.xml"} <= names:
                 raise Unsafe("wrong_type")
             if any(map(_MACRO_PART.search, names)):
@@ -86,9 +89,12 @@ def _check_package(content: bytes, max_parts: int, max_unpacked: int) -> None:
 def _check_parts(content: bytes) -> None:
     """For the child, as this unpacks: each part is sound, and no type runs code."""
     with zipfile.ZipFile(io.BytesIO(content)) as package:
-        # A part that is not what the list of parts says, as of a false size
-        if package.testzip() is not None:
-            raise Unsafe("damaged")
+        for part in package.infolist():
+            # zipfile stops at the declared size: one byte more shows the real one
+            declared, part.file_size = part.file_size, part.file_size + 1
+            with package.open(part) as data:
+                if len(data.read(part.file_size)) != declared:
+                    raise Unsafe("damaged")
         types = ElementTree.fromstring(package.read("[Content_Types].xml"))
     for element in types.iter():
         # The parsed value: in the bytes, a letter can be written in other ways
@@ -145,8 +151,8 @@ def opened(content: bytes, type: DocumentType, max_pages: int) -> int:
             pages = len(tabs)
             if pages > max_pages:
                 raise Unsafe("too_many_pages")
-            for tab in tabs:
-                sheet._hidden(tab)  # the reader joins this text: it has to fit
+            # The reader holds the joined text of all tabs at once: it has to fit
+            _held = [sheet._hidden(tab) for tab in tabs]
         else:
             try:
                 document = pdf.pypdfium2.PdfDocument(content)
