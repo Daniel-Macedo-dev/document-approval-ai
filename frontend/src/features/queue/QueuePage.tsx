@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { getRouteApi } from "@tanstack/react-router"
+import { getRouteApi, useRouter } from "@tanstack/react-router"
 import {
   ChevronLeft,
   ChevronRight,
@@ -25,6 +25,7 @@ export function QueuePage() {
   const queryClient = useQueryClient()
   const { page = 1 } = route.useSearch()
   const navigate = route.useNavigate()
+  const router = useRouter()
   const setPage = (to: number) =>
     navigate({ search: to > 1 ? { page: to } : {} })
   const { data, isError, isFetching, errorUpdatedAt, refetch } = useQuery({
@@ -71,13 +72,17 @@ export function QueuePage() {
   const reload = () => {
     queryClient.invalidateQueries({ queryKey: ["cases", "queue"] })
   }
+  // The new document is the newest one, so it is on the first page. This screen
+  // stays while the next one loads: only the history already has its address
+  const showSent = () => {
+    if (router.history.location.pathname === "/") setPage(1)
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("pageTitle")}</h1>
       {user?.role === "sender" && (
-        // The new document is the newest one, so it is on the first page
-        <SendDocument onSent={reload} onSentInView={() => setPage(1)} />
+        <SendDocument onSent={reload} onSentInView={showSent} />
       )}
       {list ? (
         <>
