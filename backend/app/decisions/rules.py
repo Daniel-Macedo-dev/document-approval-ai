@@ -26,6 +26,8 @@ from app.statuses import (
 )
 
 PAID = (CaseStatus.approved, CaseStatus.posting, CaseStatus.posted)
+# The decisions that accept nothing, so that no rule of an approval limits them
+TURNS_DOWN = (Action.reject, Action.send_back)
 
 
 def only_sent_by(user: User) -> uuid.UUID | None:
@@ -136,40 +138,23 @@ def refusal(
         return RefusalCode.not_allowed
     if case.status != status:
         return RefusalCode.wrong_status
-    if action != Action.approve:
+    if action in TURNS_DOWN:
         return None  # what follows limits only what may be accepted
-    if document.uploaded_by == user.id:
+    if action == Action.approve and document.uploaded_by == user.id:
         return RefusalCode.own_document
     if document.type == DocumentType.invoice:
         total = total_as_read(stored_reading(session, case, document))
-        if _above(session, total, user.approval_level):
+        # A case is passed on for an approver of any level: the highest, 2, counts
+        level = user.approval_level if action == Action.approve else 2
+        if _above(session, total, level):
             return RefusalCode.above_limit
     if not _approvable(session, case, document):
         return RefusalCode.not_allowed
     return None
 
 
-def _may_be_passed_on(session: Session, case: WorkCase, document: Document) -> bool:
-    """Above the highest limit, a case can only be rejected or sent back."""
-    if document.type == DocumentType.invoice:
-        total = total_as_read(stored_reading(session, case, document))
-        if _above(session, total, 2):
-            return False
-    return _approvable(session, case, document)
-
-
 def allowed_actions(
     session: Session, user: User, case: WorkCase, document: Document
 ) -> list[Action]:
     """What the server would accept from this person now."""
-    status, actions = DECIDES.get(user.role, (None, frozenset[Action]()))
-    if case.status != status:
-        return []
-    closed = set()
-    if Action.approve in actions:
-        if refusal(session, user, case, document, Action.approve):
-            closed.add(Action.approve)
-    if Action.pass_to_approver in actions:
-        if not _may_be_passed_on(session, case, document):
-            closed.add(Action.pass_to_approver)
-    return [action for action in Action if action in actions - closed]
+    return [a for a in Action if not refusal(session, user, case, document, a)]

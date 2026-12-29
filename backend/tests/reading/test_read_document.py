@@ -8,7 +8,7 @@ import pytest
 
 from app.core.config import settings
 from app.reading import Reading, read_document, recordings
-from app.reading.answer import InvoiceAnswer
+from app.reading.answer import OPTIONS, RULES, InvoiceAnswer
 from app.reading.fields import _CNPJ_LABEL, locate
 from app.reading.pdf import extract
 from app.reading.search import Text
@@ -20,6 +20,8 @@ from tests.reading.conftest import FakeModel
 from tests.reading.pdfs import WHITE, Box, Write, answer, invoice_page, make_pdf
 
 HEADER = FIELD_NAMES[DocumentType.invoice].header
+# The largest count of tokens that still shows that no message was dropped
+MOST_TOKENS = OPTIONS["num_ctx"] - len(RULES) // 3
 
 
 def read(content: bytes | None = None) -> Reading:
@@ -598,6 +600,10 @@ def test_a_second_different_due_date_is_given_apart(model: FakeModel) -> None:
         ({"reply": '{"number": "000'}, "the answer does not match the schema"),
         ({"reply": {"number": "000123"}}, "the answer does not match the schema"),
         ({"tokens_in": 10}, "the model did not get the whole prompt"),
+        # Enough for the question, but not for the rules with it
+        ({"tokens_in": len(RULES) // 8}, "the model did not get the whole prompt"),
+        # So full that a message may have been dropped to make it fit
+        ({"tokens_in": MOST_TOKENS + 1}, "the model did not get the whole prompt"),
         ({"error": ConnectionError("refused")}, "the model does not answer"),
         ({"error": httpx.ReadTimeout("slow")}, "the model does not answer"),
         ({"error": RuntimeError("boom")}, "the call of the model failed"),
@@ -614,6 +620,12 @@ def test_a_failed_model_step_gives_no_field(
     assert (reading.status, reading.fields) == (RunStatus.model_error, [])
     assert (reading.pages_received, reading.pages_read) == (1, 1)
     assert [call.status for call in reading.model_calls] == [status]
+
+
+def test_a_prompt_at_the_limit_of_tokens_is_read(model: FakeModel) -> None:
+    model.tokens_in = MOST_TOKENS
+
+    assert read().status == RunStatus.done
 
 
 def test_a_missing_recording_is_a_model_error_and_calls_nothing(
@@ -1921,6 +1933,98 @@ def test_a_long_run_after_a_cnpj_label_is_read_quickly() -> None:
     list(_CNPJ_LABEL.finditer(text))
 
     assert time.perf_counter() - started < 0.5
+
+
+@pytest.mark.parametrize("label", ["Nº", "N°"])
+def test_a_short_number_is_given_in_full_as_the_page_labels_it(
+    model: FakeModel, label: str
+) -> None:
+    # A longer number without the label, and one with it that is another number
+    others = [
+        *cells_at(560, (40, f"{label} 2.045"), (200, "Pedido 00002045")),
+        Write(400, 560, f"{label} 000.002.046"),
+    ]
+    model.reply = answer(number="2.045")
+
+    short = fields(read(make_pdf([*invoice_page(), *others])))["number"]
+    page = [*invoice_page(), *others, Write(300, 540, f"{label} 000.002.045")]
+    reading = read(make_pdf(page))
+
+    assert (short.value, short.state) == ("2.045", FieldState.found)
+    assert fields(reading)["number"].value == "000.002.045"
+    assert corner(reading, "number")[1] == pytest.approx(540, abs=3)
+
+
+def table_row(*cells: str) -> bytes:
+    """A headed table with one row."""
+    columns = (40, 110, 300, 390, 480)
+    heads = ("Codigo", "Descricao", "Qtde", "Unitario", "Total")
+    return make_pdf(
+        [
+            *cells_at(700, *zip(columns, heads, strict=True)),
+            *cells_at(680, *zip(columns, cells, strict=True)),
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    ("cells", "given", "states"),
+    [
+        # The description took the quantity, and each number moved one column
+        (
+            ("CB-25", "Cabo em rolo", "5", "189,90", "949,50"),
+            ("Cabo em rolo 5", "189,90", "949,50", None),
+            ["unclear", "unclear", "unclear"],
+        ),
+        # A dash where the line total would be
+        (
+            ("DJ-20", "Disjuntor 20 A", "20", "14,75", "-"),
+            ("Disjuntor 20 A", "20", None, None),
+            ["found", "unclear", "unclear"],
+        ),
+    ],
+)
+def test_a_number_left_out_is_unclear_when_the_row_prints_one_more(
+    model: FakeModel,
+    cells: tuple[str, ...],
+    given: tuple[str | None, ...],
+    states: list[str],
+) -> None:
+    names = ("description", *NUMBERS)
+    row = {"item": cells[0], **dict(zip(names, given, strict=True))}
+    model.reply = answer(lines=[row])
+
+    assert line_states(read(table_row(*cells)), *NUMBERS) == states
+
+    # With nothing printed but what the answer gives, the rest stays missing
+    model.reply = answer(lines=[row | {"unit_price": None, "line_total": None}])
+    bare = table_row(cells[0], cells[1], str(given[1]), "-", "-")
+    assert line_states(read(bare), "unit_price", "line_total") == ["missing"] * 2
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        [(40, "001 21/12/2026 6.120,00")],
+        # Text of a margin on the same line
+        [(10, "TOTAL:"), (60, "001 21/12/2026 6.120,00")],
+        [(40, "Vence em 24/11/2026")],
+    ],
+)
+def test_a_due_date_that_the_answer_leaves_out_is_unclear(
+    model: FakeModel, printed: list[tuple[float, str]]
+) -> None:
+    page = [
+        item
+        for item in invoice_page()
+        if not (isinstance(item, Write) and item.words.startswith("Vencimento"))
+    ]
+    model.reply = answer(due_dates=[])
+
+    assert state_of(read(make_pdf(page)), "due_date") == [FieldState.missing]
+    reading = read(make_pdf([*page, *cells_at(560, *printed)]))
+    assert state_of(reading, "due_date") == [FieldState.unclear]
+    assert fields(reading)["due_date"].value is None
 
 
 def test_a_stub_in_two_lines_does_not_name_the_owner(model: FakeModel) -> None:

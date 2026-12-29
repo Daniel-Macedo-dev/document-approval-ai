@@ -33,12 +33,12 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest==9.2.0",
-    "pytest-recording==0.15.0",
     "hypothesis==6.179.0",
     "mypy<3.0.0,>=1.8.0",
     "ty>=0.0.25",
     "ruff<1.0.0,>=0.16.0",
     "coverage<8.0.0,>=7.4.3",
+    "pytest-split==0.11.0",
 ]
 evals = [
     "inspect-ai==0.3.298",

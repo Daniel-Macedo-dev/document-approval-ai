@@ -1,6 +1,6 @@
 # Working page
 
-This page describes the planned product. The document features are not all built yet: today the application has login, user administration by an administrator, settings, the path of a file from the upload to the point where a person must decide, the list of cases and the view of one case, and the decisions to approve, with the payable of an invoice, to reject and to send back. Passing a case on to an approver is not built. The other addresses and shapes exist, and they answer "not implemented"; the ERP tools answer.
+This page describes the planned product. The document features are not all built yet: today the application has login, user administration by an administrator, settings, the path of a file from the upload to the point where a person must decide, the list of cases and the view of one case, and the decisions to approve, with the payable of an invoice, to reject, to send back and to pass a case on to an approver. The other addresses and shapes exist, and they answer "not implemented"; the ERP tools answer.
 
 The rules in detail are in [RULES.md](RULES.md) and the policies in [policies](policies).
 
@@ -123,7 +123,7 @@ Two notes on these tables:
 
 ### API
 
-All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}` and `POST /cases/{id}/decisions` with `approve`, `reject` or `send_back` are built. Only a real PDF is taken (anything else is `unsafe_file`), and a sender gets only their own file, `not_found` for the others. The rest, also the action `pass_to_approver`, answer 501 `not_implemented` to who may call them. Money leaves the API as text with two decimals.
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}` and `POST /cases/{id}/decisions` are built. An upload is checked before it is kept ([Files that are refused](#files-that-are-refused)), and a sender gets only their own file, `not_found` for the others. The rest answer 501 `not_implemented` to who may call them. Money leaves the API as text with two decimals.
 
 | Route | Who | Request | Answer |
 |---|---|---|---|
@@ -131,7 +131,7 @@ All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and 
 | `GET /cases` | all | `status` (may repeat), `type`, `page` (from 1), `page_size` (25, at most 100) | `items`, `total`, `page`, `page_size`; newest first |
 | `GET /cases/{id}` | all | | the case |
 | `GET /documents/{id}/file` | all | | the file |
-| `POST /cases/{id}/decisions` | reviewer, approver | `action`, `reason` (required for `reject` and `send_back`), `seen_fingerprint` | the case |
+| `POST /cases/{id}/decisions` | reviewer, approver | `action`, `reason` (required for all but `approve`), `seen_fingerprint` | the case |
 | `GET /cases/{id}/history` | all | | a list, oldest first: `at`, `person`, `event`, `from`, `to`, `action`, `reason` |
 | `PUT /cases/{id}/sheet-columns` | reviewer | `columns`, `seen_fingerprint`; later only on a delivery sheet in `waiting_review` | the case |
 | `GET /metrics` | administrator, reviewer, approver | | `period`, `cases` by status, `model_calls` (`total`, `by_step`, `by_day`), `evaluations` |
@@ -142,9 +142,9 @@ All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and 
 
 **Who sees which cases.** A sender sees only the cases of the documents they sent; for any other, and for an unknown `id`, the answer is `not_found`. A reviewer, an approver and an administrator see all. In a sender's own case, a K7 finding that names an earlier case they did not send keeps its reason and `found.number`, without `case_id`, `received_at` and `status`; `seen_fingerprint` is the same for everybody. When such a case has the same file, the sender's case view lists no finding that names a case by its number, their own cases included. In the case list, a sender's row with `same_file`, also of their own case, lists `same_number` only when it comes from a payable. When the ERP does not answer, both routes still answer, with `supplier_name` and `payable` null.
 
-**A decision.** `approve`, `reject` and `send_back` go the same way, and give the case the status `approved`, `rejected` or `sent_back`. A `reject` or a `send_back` without a `reason`, or with a blank one, answers 422 on `body.reason`, and nothing is recorded; an `approve` needs none. A refusal that `app/decisions/rules.py` gives on the stored data is answered first: a reviewer decides in `waiting_review` and an approver in `waiting_approval`; the sender of the document, the amount limit and whether the case can be approved matter only to `approve`. Otherwise the server runs the checks again before it records the decision. If a result, expected or found value differs from the stored one, the answer is `data_changed`, no decision is recorded, the new results are stored and the case takes their route. So a case that was given up before its checks ran, and whose checks can run now, answers `data_changed` to the first decision. A check that raises does not keep anyone from a `reject` or a `send_back`: only what was run both times is compared, and on a `data_changed` that check is stored as `cannot_check`. When the data cannot be gathered at all, only the fingerprint of what the person saw is compared. In both cases an `approve` that gets this far is refused with `not_allowed`, even when `allowed_actions` lists it. With equal results nothing is written again, so a case that a reviewer passed on stays where it is. When the ERP does not answer, the answer is `erp_unavailable` and nothing changes. Each refusal is kept in `denied_attempt`.
+**A decision.** `approve`, `reject`, `send_back` and `pass_to_approver` go the same way, and give the case the status `approved`, `rejected`, `sent_back` or `waiting_approval`. A `reject`, a `send_back` or a `pass_to_approver` without a `reason`, or with a blank one, answers 422 on `body.reason`, and nothing is recorded; an `approve` needs none. A refusal that `app/decisions/rules.py` gives on the stored data is answered first: a reviewer decides in `waiting_review` and an approver in `waiting_approval`; the sender of the document matters only to `approve`; the amount limit and whether the case can be approved matter to `approve`, with the limit of the approver's level, and to `pass_to_approver`, with the level 2 limit; neither matters to `reject` or `send_back`. Otherwise the server runs the checks again before it records the decision. If a result, expected or found value differs from the stored one, the answer is `data_changed`, no decision is recorded, the new results are stored and the case takes their route. So a case that was given up before its checks ran, and whose checks can run now, answers `data_changed` to the first decision. A check that raises does not keep anyone from a `reject` or a `send_back`: that check alone is left out of the comparison, so a check that was not run before and can run now is a change, and on a `data_changed` the one that raises is stored as `cannot_check`. When the data cannot be gathered at all, or the comparison fails, only the fingerprint of what the person saw is compared. In both cases an `approve` or a `pass_to_approver` that gets this far is refused with `not_allowed`, even when `allowed_actions` lists it. When new results differ but cannot be stored, every decision, also a `reject` or a `send_back`, answers `data_changed` and nothing is stored. With equal results nothing is written again, so a case that a reviewer passed on stays where it is and can be approved with its `fail` or `cannot_check`. A `pass_to_approver` changes no check result. When the ERP does not answer, the answer is `erp_unavailable` and nothing changes. Each refusal is kept in `denied_attempt`.
 
-**What `allowed_actions` lists.** An approver, on a case in `waiting_approval`: `reject`, `send_back`, and `approve` when the case can be approved ([RULES.md](RULES.md), "Decision"), they did not send the document and, for an invoice, the total as read is within the limit of their level. A reviewer, on a case in `waiting_review`: `reject`, `send_back`, and `pass_to_approver` when the case can be approved and, for an invoice, the total is not above the level 2 limit. A total with more than 2 decimals is not money, so it cannot be approved. Everyone else, and every other status: none.
+**What `allowed_actions` lists.** An approver, on a case in `waiting_approval`: `reject`, `send_back`, and `approve` when the case can be approved ([RULES.md](RULES.md), "Decision"), they did not send the document and, for an invoice, the total as read is within the limit of their level. A reviewer, on a case in `waiting_review`: `reject`, `send_back`, and `pass_to_approver` when the case can be approved and, for an invoice, the total is not above the level 2 limit; otherwise the server refuses it with `above_limit` for such a total and with `not_allowed` for the rest. A total with more than 2 decimals is not money, so it cannot be approved. Everyone else, and every other status: none.
 
 A row of the case list has `id`, `status`, `type`, `number`, `supplier_name`, `total`, `sender`, `received_at` and `reasons` (rule and reason of each check that is not `pass`).
 
@@ -158,6 +158,38 @@ A user is answered with `role` and `approval_level` (1, 2 or null). Only an admi
 - **403**, `{"code": ..., "detail": ...}`: a logged-in person may not do this. The person stays logged in.
 
 The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`, `data_changed`, `wrong_status`, `unsafe_file`, `not_found`, `has_history`, `erp_unavailable` and `not_implemented`. The last one comes with 501.
+
+### Files that are refused
+
+The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. Delivery sheets cannot be sent yet, because their checks are not finished: the upload refuses every one as `wrong_type`, without opening it.
+
+A refused file is answered 403 `unsafe_file`. It makes no case and it is not stored. `detail` is one of:
+
+| `detail` | The file |
+|---|---|
+| `too_large` | is over the size limit, or needs too much time or memory to open |
+| `too_many_pages` | has too many pages or tabs |
+| `password_protected` | is locked by a password |
+| `damaged` | cannot be opened |
+| `wrong_type` | is not what it was sent as |
+| `compressed_bomb` | has too many parts, or unpacks to too much |
+| `macros` | holds macros |
+| `bad_name` | has a name that the database cannot hold: a NUL byte, or text that is not UTF-8 |
+
+Before a file is kept, a separate process opens all of it, as the reader will, with a limit of time and of memory. Each server process opens one file at a time. No formula and no macro is ever run.
+
+The limits are settings (see `.env.example`). Each is far above a real document: the largest test PDF has about 21 KB, and the largest test xlsx about 6 KB, about 28 KB unpacked, in 10 parts.
+
+| Setting | Value | Why |
+|---|---|---|
+| `UPLOAD_MAX_BYTES` | 5,000,000 | room for a long document with pictures, without reading a huge file into memory |
+| `UPLOAD_MAX_PAGES` | 30 | pages of a PDF or tabs of a sheet; it bounds the time of a reading |
+| `XLSX_MAX_UNPACKED_BYTES` | 20,000,000 | an xlsx is a ZIP, and a small one can unpack to gigabytes |
+| `XLSX_MAX_PARTS` | 200 | a workbook with 30 tabs stays well under it |
+| `OPENING_SECONDS` | 4 | a refusal is answered in under 5 seconds |
+| `OPENING_MEMORY_MB` | 1024 | enough to open a real document, and a limit for a file made to fill the memory |
+
+A document with dense text can reach the time limit before the page limit, and is then refused as `too_large`.
 
 ### ERP tools
 

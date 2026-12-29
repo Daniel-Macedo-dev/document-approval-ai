@@ -38,7 +38,7 @@ def model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeModel:
         content = fake.reply if isinstance(fake.reply, str) else json.dumps(fake.reply)
         tokens = fake.tokens_in
         if tokens is None:
-            tokens = len(str(messages[-1].content)) // 3
+            tokens = sum(len(str(m.content)) for m in messages) // 3
         message = AIMessage(
             content=content,
             response_metadata={

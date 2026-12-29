@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"000.003.317\",\n  \"supplier_name\": \"Borrachas Modelo Três Lagos Ltda.\",\n  \"supplier_cnpj\": null,\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"19/10/2026\",\n  \"due_dates\": [\n    \"18/11/2026\"\n  ],\n  \"order_numbers\": [\n    \"PO-4508\"\n  ],\n  \"freight\": \"0,00\",\n  \"other_charges\": \"0,00\",\n  \"taxes\": \"0,00\",\n  \"discount\": \"0,00\",\n  \"total\": \"1.635,00\",\n  \"lines\": [\n    {\n      \"item\": \"OR-30\",\n      \"description\": \"Anel de vedação 30 mm\",\n      \"quantity\": \"500,0000\",\n      \"unit_price\": \"1,3500\",\n      \"line_total\": \"675,00\"\n    },\n    {\n      \"item\": \"JT-12\",\n      \"description\": \"Junta de borracha 12 mm\",\n      \"quantity\": \"200,0000\",\n      \"unit_price\": \"4,8000\",\n      \"line_total\": \"960,00\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T18:18:21.3716081Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 4042557900,
+        "load_duration": 4997700,
+        "prompt_eval_count": 1825,
+        "prompt_eval_duration": 491292000,
+        "eval_count": 360,
+        "eval_duration": 3516310000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"000.003.317\",\n  \"supplier_name\": \"Borrachas Modelo Três Lagos Ltda.\",\n  \"supplier_cnpj\": null,\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"19/10/2026\",\n  \"due_dates\": [\n    \"18/11/2026\"\n  ],\n  \"order_numbers\": [\n    \"PO-4508\"\n  ],\n  \"freight\": \"0,00\",\n  \"other_charges\": \"0,00\",\n  \"taxes\": \"0,00\",\n  \"discount\": \"0,00\",\n  \"total\": \"1.635,00\",\n  \"lines\": [\n    {\n      \"item\": \"OR-30\",\n      \"description\": \"Anel de vedação 30 mm\",\n      \"quantity\": \"500,0000\",\n      \"unit_price\": \"1,3500\",\n      \"line_total\": \"675,00\"\n    },\n    {\n      \"item\": \"JT-12\",\n      \"description\": \"Junta de borracha 12 mm\",\n      \"quantity\": \"200,0000\",\n      \"unit_price\": \"4,8000\",\n      \"line_total\": \"960,00\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T18:18:21.3716081Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 4042557900,
+            "load_duration": 4997700,
+            "prompt_eval_count": 1825,
+            "prompt_eval_duration": 491292000,
+            "eval_count": 360,
+            "eval_duration": 3516310000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c306-436a-76ba-9cb1-b82d67e7f212-0",
+          "usage_metadata": {
+            "input_tokens": 1825,
+            "output_tokens": 360,
+            "total_tokens": 2185
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
