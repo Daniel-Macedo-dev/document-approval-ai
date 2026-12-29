@@ -1391,3 +1391,28 @@ def test_an_amount_printed_without_its_label_is_no_charge(
     model.reply = answer(freight="50,00")
 
     assert state_of(read(make_pdf(page)), "freight") == [FieldState.unclear]
+
+
+@pytest.mark.parametrize(
+    ("printed", "field", "given"),
+    [
+        ("Desconto 5,00%", "discount", "5,00"),
+        ("Desconto 5,00 %", "discount", "5,00"),
+        ("IPI 5 %", "taxes", "5"),
+    ],
+)
+def test_a_rate_is_no_amount(
+    model: FakeModel, printed: str, field: str, given: str
+) -> None:
+    model.reply = answer(**{field: given})
+
+    reading = read(make_pdf([*invoice_page(), Write(300, 560, printed)]))
+
+    assert state_of(reading, field) == [FieldState.unclear]
+
+
+def test_an_amount_after_the_rate_in_its_label_is_found(model: FakeModel) -> None:
+    page = [*invoice_page(), Write(300, 560, "Desconto (5 %)"), Write(420, 560, "9,00")]
+    model.reply = answer(discount="9,00")
+
+    assert state_of(read(make_pdf(page)), "discount") == [FieldState.found]

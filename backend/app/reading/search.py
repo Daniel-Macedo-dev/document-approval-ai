@@ -15,6 +15,7 @@ _BREAK = re.compile("[\t\n\f]")  # where a cell of the page ends, see _gap
 # cell, or by a mark of the whole cell: "(-)", or a dash that ends it
 _OPENS = re.compile(r"\( ?(?:R\$[ \t]?)?$")
 _MARKED = re.compile(rf"\( ?{_DASH} ?\)|{_DASH}$")
+_RATE = re.compile(" ?%")  # a number before it is a rate, never an amount
 # Where two pieces of the text are one number: a space as the thousands mark, or
 # a point or comma that ends a line
 _SEAM = re.compile(
@@ -84,7 +85,8 @@ class Text:
 
     def find(self, value: str | None, *, amount: bool = False) -> list[Place]:
         """Every place of the value, in the order of the file. An `amount`, money
-        or a quantity, is left out where the page may show it as negative."""
+        or a quantity, is left out where the page shows it as a rate or may show it
+        as negative."""
         wanted = " ".join(normalize(value or "").split())
         if not wanted:
             return []
@@ -110,7 +112,8 @@ class Text:
             after = _BREAK.search(self.text, end)
             cell = opens, after.start() if after else len(self.text)
             if amount and (
-                _MARKED.search(self.text[slice(*cell)])
+                _RATE.match(self.text, end)
+                or _MARKED.search(self.text[slice(*cell)])
                 or _OPENS.search(self.text, max(0, start - 6), start)
                 and ")" in self.text[end : cell[1]]
             ):
