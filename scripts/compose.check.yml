@@ -38,7 +38,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment:
+    environment: &check-environment
       FASTAPI_ENV: "development"
       PROJECT_NAME: ${PROJECT_NAME:?PROJECT_NAME is not set, see .env.example}
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is not set, see .env.example}
@@ -47,6 +47,18 @@ services:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
       # The ERP tests start the ERP server here
       ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?ERP_DB_PASSWORD is not set, see .env.example}
+
+  # The saved answers against the pass lines: no model, no database, no network
+  evals:
+    profiles: ["check"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: check
+    network_mode: none
+    environment:
+      <<: *check-environment
+      MODEL_MODE: recorded
 
   data:
     profiles: ["check"]
