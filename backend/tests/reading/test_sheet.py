@@ -563,6 +563,59 @@ def test_the_tab_where_the_columns_hold_a_table_is_read_whatever_its_titles() ->
     assert (reading.pages_received, reading.pages_read) == (2, 2)
 
 
+@pytest.mark.parametrize("quantity", [None, "a conferir"], ids=["blank", "words"])
+@pytest.mark.parametrize("title", ["Envio", "Qtd. medida", "Peso"])
+def test_a_table_with_no_readable_quantity_is_not_counted_as_read(
+    title: str, quantity: str | None
+) -> None:
+    made = book(["P-1", "Tubo", quantity], ["P-2", "Luva", quantity])
+    made.worksheets[0]["C1"] = title
+    ordered = made.create_sheet("Pedido")
+    ordered.append(["Código", "Descrição", "Qtde pedida"])
+    ordered.append(["P-1", "Tubo", 10])
+    ordered.append(["P-2", "Luva", 20])
+
+    reading = reading_of(made, columns())
+
+    assert (reading.pages_received, reading.pages_read) == (2, 1)
+
+
+def test_a_cell_above_the_header_does_not_say_what_the_quantity_column_is() -> None:
+    made = openpyxl.Workbook()
+    delivery = made.worksheets[0]
+    delivery.append([None, None, "Data"])
+    delivery.append(["Código", "Descrição", "Envio"])
+    delivery.append(["P-1", "Tubo", None])
+    ordered = made.create_sheet("Pedido")
+    ordered.append([])
+    ordered.append(["Código", "Descrição", "Qtde pedida"])
+    ordered.append(["P-1", "Tubo", 10])
+
+    reading = reading_of(made, columns(header_rows=(2,)))
+
+    assert (reading.pages_received, reading.pages_read) == (2, 1)
+
+
+@pytest.mark.parametrize("first", [True, False], ids=["first", "second"])
+@pytest.mark.parametrize("unreadable", ["doze", None], ids=["words", "blank"])
+def test_a_rival_under_the_same_unknown_titles_is_not_counted_as_read(
+    unreadable: str | None, first: bool
+) -> None:
+    tables = [(10, 20), (unreadable, unreadable)]
+    made = openpyxl.Workbook()
+    made.remove(made.worksheets[0])
+    for one, two in reversed(tables) if first else tables:
+        tab = made.create_sheet()
+        tab.append(["Part#", "Peça", "Envio"])
+        tab.append(["P-1", "Tubo", one])
+        tab.append(["P-2", "Luva", two])
+
+    reading = reading_of(made, columns())
+
+    assert (reading.pages_received, reading.pages_read) == (2, 1)
+    assert column(reading, "quantity") == [("C2", "10"), ("C3", "20")]
+
+
 def test_the_same_bytes_read_twice_give_the_same_reading() -> None:
     content = saved(untitled_table_and_notes())
 
