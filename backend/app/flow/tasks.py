@@ -50,14 +50,19 @@ WHERE j.task_name = 'process_case' AND j.status = 'doing'
       < now() - :seconds * interval '1 second'
 """
 # Cases that a job must move and that have none waiting or running, and whether
-# a job of theirs has failed
+# a job of theirs has failed. A rejected or sent-back case is one of them until
+# its graph has ended: until its last checkpoint has seen the step "wait" end
 LOST = """
 SELECT c.id,
        EXISTS (SELECT 1 FROM procrastinate_jobs j
                WHERE j.lock = c.id::text AND j.status = 'failed') AS failed
 FROM work_case c JOIN document d ON d.id = c.document_id
 WHERE (c.status IN ('received', 'reading', 'checking', 'posting')
-       OR (c.status = 'approved' AND d.type = 'invoice'))
+       OR (c.status = 'approved' AND d.type = 'invoice')
+       OR (c.status IN ('rejected', 'sent_back')
+           AND (SELECT p.checkpoint -> 'versions_seen' -> 'wait' IS NULL
+                FROM checkpoints p WHERE p.thread_id = c.id::text
+                ORDER BY p.checkpoint_id DESC LIMIT 1)))
   AND NOT EXISTS (SELECT 1 FROM procrastinate_jobs j
                   WHERE j.lock = c.id::text AND j.status IN ('todo', 'doing'))
 """
@@ -65,7 +70,7 @@ WHERE (c.status IN ('received', 'reading', 'checking', 'posting')
 
 def _give_up(case_id: uuid.UUID) -> None:
     with Session(engine) as session:
-        give_up(session, case_id)  # nothing for an approved or a posting case
+        give_up(session, case_id)  # nothing for a case routed or decided
         session.commit()
 
 
@@ -170,7 +175,8 @@ async def _recover() -> None:
         try:
             if failed:  # queued as if new, it could fail for ever
                 await asyncio.to_thread(_give_up, case_id)
-            # For a case given up, the job only takes the graph to its pause
+            # For a case given up, the job only takes the graph to its pause, and
+            # for a rejected or sent-back one to its end
             await process_case.configure(lock=str(case_id)).defer_async(
                 case_id=str(case_id)
             )

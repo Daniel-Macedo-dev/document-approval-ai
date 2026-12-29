@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 READER = threading.Lock()  # PDFium cannot read two documents at once
 # Approved, and the payable may still have to be written
 TO_POST = (CaseStatus.approved, CaseStatus.posting)
+# Decided, with nothing left to do: the graph ends
+TURNED_DOWN = (CaseStatus.rejected, CaseStatus.sent_back)
 
 
 class State(TypedDict):
@@ -100,6 +102,9 @@ def check(state: State, *, retry_erp: bool = False) -> None:
 
 
 def wait(state: State) -> None:
+    with Session(engine) as session:
+        if _load(session, state)[0].status in TURNED_DOWN:
+            return  # also when it was decided before the graph got here
     interrupt(state["case_id"])  # nothing is written in this step
 
 
@@ -193,12 +198,13 @@ async def advance(case_id: uuid.UUID, *, retry_erp: bool = False) -> None:
     """Takes a case as far as it can go without a person."""
     config: RunnableConfig = {"configurable": {"thread_id": str(case_id)}}
     with Session(engine) as session:
-        approved = session.get_one(WorkCase, case_id).status in TO_POST
+        status = session.get_one(WorkCase, case_id).status
+    approved = status in TO_POST
     async with AsyncPostgresSaver.from_conn_string(settings.LIBPQ_URL) as saver:
         graph = build(saver, retry_erp=retry_erp)
         snapshot = await graph.aget_state(config)
-        if snapshot.interrupts and not approved:  # it waits for a person
-            return
+        if snapshot.interrupts and not approved and status not in TURNED_DOWN:
+            return  # it waits for a person
         step: State | None = None  # None: run the step that was cut off again
         if snapshot.created_at is None or approved:  # approved: a new run
             step = {"case_id": str(case_id)}

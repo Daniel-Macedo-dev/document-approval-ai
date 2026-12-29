@@ -26,6 +26,7 @@ from tests.utils.user import user_authentication_headers
 from tests.utils.utils import random_email, random_lower_string
 
 WAIT_SECONDS = 90
+REASON = "Not as agreed"  # of a reject and of a send_back
 
 
 def reading_of(name: str, **changes: str) -> Reading:
@@ -167,14 +168,18 @@ class Person:
     def approve(
         self, case_id: str, seen: str | None = None, action: str = "approve"
     ) -> Any:
+        """A decision, `approve` unless said; the others are sent with a reason."""
         if seen is None:
             answer = self.get(f"/cases/{case_id}")
             seen = answer.json().get("seen_fingerprint", "none")
-        return self.client.post(
-            f"{settings.API_V1_STR}/cases/{case_id}/decisions",
-            headers=self.headers,
-            json={"action": action, "seen_fingerprint": seen},
-        )
+        body = {"action": action, "seen_fingerprint": seen}
+        if action != "approve":
+            body["reason"] = REASON
+        return self.decide(case_id, body)
+
+    def decide(self, case_id: str, body: dict[str, Any]) -> Any:
+        url = f"{settings.API_V1_STR}/cases/{case_id}/decisions"
+        return self.client.post(url, headers=self.headers, json=body)
 
     def upload(self, content: bytes, type: DocumentType = DocumentType.invoice) -> Any:
         return self.client.post(

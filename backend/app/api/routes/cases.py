@@ -4,11 +4,12 @@ from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.exceptions import RequestValidationError
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep, TokenDep, get_current_user
 from app.api.refusal import REFUSALS, RefusalRoute, Refused, not_built
-from app.decisions.approve import approve
+from app.decisions.approve import decide
 from app.decisions.rules import only_sent_by, visible
 from app.flow.tasks import queue_case
 from app.flow.view import case_row, case_view, checks_of, supplier_names, with_erp
@@ -33,7 +34,7 @@ router = APIRouter(
 
 REFUSED = {
     RefusalCode.not_found: "There is no such case.",
-    RefusalCode.not_allowed: "This case cannot be approved by you.",
+    RefusalCode.not_allowed: "You cannot take this decision on this case.",
     RefusalCode.wrong_status: "This case is not waiting for this decision.",
     RefusalCode.own_document: "Nobody approves a document they sent.",
     RefusalCode.above_limit: "The total is above your approval limit.",
@@ -110,9 +111,14 @@ def decide_case(
     """
     Record a decision about a case.
     """
-    if body.action != Action.approve:
+    if body.action == Action.pass_to_approver:
         not_built()
-    if code := approve(session, partial(get_current_user, session, token), id, body):
+    if body.action != Action.approve and not (body.reason or "").strip():
+        # Not in the schema: whether it is needed depends on the action
+        raise RequestValidationError(
+            [{"type": "missing", "loc": ("body", "reason"), "msg": "Field required"}]
+        )
+    if code := decide(session, partial(get_current_user, session, token), id, body):
         raise Refused(code, REFUSED[code])
     queue_case(id)  # if this is lost, the periodic job queues it
     return with_erp(case_view(session, session.get_one(WorkCase, id), user))
