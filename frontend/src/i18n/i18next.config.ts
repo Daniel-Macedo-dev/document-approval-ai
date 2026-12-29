@@ -16,6 +16,7 @@ export default defineConfig({
     // Keys built from a code or a name of the API
     preservePatterns: [
       "codes:reason.*",
+      "codes:refusal.*",
       "fields:*",
       "document:key.*",
       "document:missing.*",
