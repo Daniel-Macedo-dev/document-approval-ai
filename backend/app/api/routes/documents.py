@@ -1,11 +1,11 @@
+import logging
 import os
-import threading
 import uuid
 from hashlib import sha256
+from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Annotated
 
-import pypdfium2  # type: ignore[import-untyped]
 from fastapi import APIRouter, Depends, Form, UploadFile
 from fastapi.responses import FileResponse
 
@@ -14,9 +14,13 @@ from app.api.refusal import REFUSALS, RefusalRoute, Refused
 from app.core.config import settings
 from app.flow.tasks import queue_case
 from app.models import Document, WorkCase
+from app.reading import safety
 from app.schemas.cases import DocumentAccepted
 from app.schemas.errors import RefusalCode
 from app.statuses import DocumentType, Role
+
+logger = logging.getLogger(__name__)
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 router = APIRouter(
     prefix="/documents",
@@ -26,29 +30,17 @@ router = APIRouter(
     responses=REFUSALS,
 )
 
-PDFIUM = threading.Lock()  # PDFium is not safe to call from two threads
-
-
-def _pages(content: bytes) -> int:
-    """The pages of a PDF, or 0 when the bytes are not one."""
-    if not content.startswith(b"%PDF-"):
-        return 0
-    with PDFIUM:
-        try:
-            pdf = pypdfium2.PdfDocument(content)
-        except pypdfium2.PdfiumError:
-            return 0
-        pages = len(pdf)
-        pdf.close()
-    return pages
-
 
 def _keep(content: bytes, name: str) -> None:
     """Writes the file whole or not at all."""
     settings.FILES_DIR.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=settings.FILES_DIR, delete=False) as temporary:
-        temporary.write(content)
-    os.replace(temporary.name, settings.FILES_DIR / name)
+    temporary = NamedTemporaryFile(dir=settings.FILES_DIR, delete=False)
+    try:
+        with temporary:
+            temporary.write(content)
+        os.replace(temporary.name, settings.FILES_DIR / name)
+    finally:
+        Path(temporary.name).unlink(missing_ok=True)  # gone already if renamed
 
 
 @router.post("", status_code=201)
@@ -61,16 +53,20 @@ def upload_document(
     """
     Take a document from its sender, who states its type.
     """
-    content = file.file.read()
-    pages = _pages(content)
-    if not pages:
-        raise Refused(RefusalCode.unsafe_file, "Only a PDF can be sent.")
+    # One byte over the limit is enough to know that a file is too large
+    content = file.file.read(settings.UPLOAD_MAX_BYTES + 1)
+    sheet = type == DocumentType.delivery_sheet
+    file_name = file.filename or ("document.xlsx" if sheet else "document.pdf")
+    try:
+        pages = safety.check(content, type, file_name)
+    except safety.Unsafe as refusal:
+        raise Refused(RefusalCode.unsafe_file, str(refusal))
     fingerprint = sha256(content).hexdigest()
     _keep(content, fingerprint)
     document = Document(
         fingerprint=fingerprint,
         type=type,
-        file_name=file.filename or "document.pdf",
+        file_name=file_name,
         uploaded_by=user.id,
         pages_received=pages,
     )
@@ -78,9 +74,13 @@ def upload_document(
     session.flush()
     case = WorkCase(document_id=document.id)
     session.add(case)
+    case_id = case.id  # the commit expires the object
     session.commit()
-    queue_case(case.id)
-    return DocumentAccepted(case_id=case.id)
+    try:
+        queue_case(case_id)
+    except Exception:  # the upload is stored, and `recover` queues a received case
+        logger.exception("Case %s: stored, but not queued", case_id)
+    return DocumentAccepted(case_id=case_id)
 
 
 @router.get(
@@ -108,7 +108,9 @@ def read_document_file(
     if document and (user.role != Role.sender or document.uploaded_by == user.id):
         path = settings.FILES_DIR / document.fingerprint
         if path.is_file():
+            sheet = document.type == DocumentType.delivery_sheet
+            media_type = XLSX if sheet else "application/pdf"
             return FileResponse(
-                path, media_type="application/pdf", filename=document.file_name
+                path, media_type=media_type, filename=document.file_name
             )
     raise Refused(RefusalCode.not_found, "There is no such document.")

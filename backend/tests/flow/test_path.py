@@ -11,12 +11,14 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, NoReturn
 
+import openpyxl
 import pypdfium2
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select, text
 
 from app import crud
+from app.api.routes import documents
 from app.checks import BUILT, Facts
 from app.core.config import settings
 from app.core.db import engine
@@ -25,7 +27,7 @@ from app.flow import graph, tasks
 from app.flow.setup import set_up
 from app.flow.store import save_reading
 from app.models import CheckResult, ContractTerm, Document, UserCreate, WorkCase
-from app.reading import Reading, ReadingCall
+from app.reading import Reading, ReadingCall, read_document
 from app.schemas.cases import HiddenText, ReadField
 from app.statuses import (
     CHECKS,
@@ -862,3 +864,162 @@ def test_a_sender_gets_only_their_own_file(client: TestClient, ana: Person) -> N
         assert (r.status_code, r.json()["code"]) == (403, "not_found")
     for role in (Role.reviewer, Role.approver, Role.administrator):
         assert Person(client, role).file(document).content == content
+
+
+def a_workbook() -> bytes:
+    book = openpyxl.Workbook()
+    book.create_sheet()
+    content = io.BytesIO()
+    book.save(content)
+    return content.getvalue()
+
+
+def upload_named(
+    person: Person, file_name: bytes, content: bytes, type: DocumentType
+) -> Any:
+    """For a name that the client library would change: the body is by hand."""
+    body = (
+        b'--part\r\nContent-Disposition: form-data; name="type"\r\n\r\n'
+        + type.value.encode()
+        + b'\r\n--part\r\nContent-Disposition: form-data; name="file"; filename="'
+        + file_name
+        + b'"\r\n\r\n'
+        + content
+        + b"\r\n--part--\r\n"
+    )
+    headers = person.headers | {"Content-Type": "multipart/form-data; boundary=part"}
+    return person.client.post(f"{API}/documents", headers=headers, content=body)
+
+
+def nothing_was_kept() -> None:
+    assert sql("SELECT count(*) FROM document") == [(0,)]
+    assert sql("SELECT count(*) FROM work_case") == [(0,)]
+    assert job_states() == []
+    assert list(settings.FILES_DIR.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("content", "type", "detail"),
+    [
+        (b"%PDF-" + bytes(5_000_000), DocumentType.invoice, "too_large"),
+        (b"%PDF-1.7", DocumentType.invoice, "damaged"),
+        (a_pdf(), DocumentType.delivery_sheet, "wrong_type"),
+        (a_workbook(), DocumentType.contract, "wrong_type"),
+    ],
+    ids=["too-large", "damaged", "pdf-as-sheet", "sheet-as-contract"],
+)
+def test_a_refused_file_leaves_nothing(
+    content: bytes, type: DocumentType, detail: str, ana: Person
+) -> None:
+    r = ana.upload(content, type)
+
+    assert (r.status_code, r.json()) == (403, {"code": "unsafe_file", "detail": detail})
+    nothing_was_kept()
+
+
+def test_a_name_with_a_nul_byte_is_refused(ana: Person) -> None:
+    r = upload_named(ana, b"nota\0.pdf", a_pdf(), DocumentType.invoice)
+
+    assert (r.status_code, r.json()["detail"]) == (403, "bad_name")
+    nothing_was_kept()
+
+
+@pytest.mark.parametrize(
+    ("type", "content", "file_name"),
+    [
+        (DocumentType.invoice, a_pdf(), "document.pdf"),
+        (DocumentType.delivery_sheet, a_workbook(), "document.xlsx"),
+    ],
+    ids=["pdf", "xlsx"],
+)
+def test_a_file_with_no_name_is_given_one(
+    type: DocumentType, content: bytes, file_name: str, ana: Person
+) -> None:
+    assert upload_named(ana, b"", content, type).status_code == 201
+
+    assert sql("SELECT file_name FROM document") == [(file_name,)]
+
+
+def test_a_delivery_sheet_is_taken_and_answered_as_a_sheet(ana: Person) -> None:
+    content = a_workbook()
+
+    assert ana.upload(content, DocumentType.delivery_sheet).status_code == 201
+
+    ((document, pages),) = sql("SELECT id, pages_received FROM document")
+    own = ana.file(document)
+    assert pages == 2  # its tabs
+    assert own.content == content
+    assert own.headers["content-type"] == (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+
+def test_a_write_that_fails_half_way_leaves_no_file(
+    ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = documents.NamedTemporaryFile
+
+    def on_a_full_disk(**options: Any) -> Any:
+        temporary = real(**options)
+        write = temporary.write
+
+        def half(content: bytes) -> NoReturn:
+            write(content[: len(content) // 2])
+            raise OSError("no space left")
+
+        monkeypatch.setattr(temporary, "write", half)
+        return temporary
+
+    monkeypatch.setattr(documents, "NamedTemporaryFile", on_a_full_disk)
+
+    with pytest.raises(OSError, match="no space left"):
+        ana.upload(a_pdf())
+
+    nothing_was_kept()
+
+
+@pytest.mark.usefixtures("story")
+def test_a_stored_upload_is_accepted_when_the_queue_fails(
+    readings: Readings,
+    ana: Person,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def away(*_: object) -> NoReturn:
+        raise ConnectionError("the queue is away")
+
+    monkeypatch.setattr(documents, "queue_case", away)
+
+    case_id = readings.send(ana, reading_of("inv-12"))  # asserts the 201
+
+    assert (status(case_id), job_states()) == (CaseStatus.received, [])
+    assert case_id in caplog.text
+    recover()
+    run_jobs()
+    assert status(case_id) == CaseStatus.waiting_approval
+
+
+@pytest.mark.usefixtures("story")
+def test_after_a_refusal_a_good_file_is_taken_and_moved(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as patch:
+        patch.setattr(settings, "OPENING_SECONDS", 0.01)  # the child is ended
+        assert ana.upload(a_pdf()).json()["detail"] == "too_large"
+
+    case_id = readings.send(ana, reading_of("inv-12"))
+    run_jobs()
+
+    assert status(case_id) == CaseStatus.waiting_approval
+
+
+def test_the_app_finds_the_recorded_answers_of_invoice_000812(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In the folder that the app uses itself, which is not patched here."""
+    monkeypatch.setattr(settings, "MODEL_MODE", "recorded")
+    content = (TRUTH.parent / "pdf" / "inv-01.pdf").read_bytes()
+
+    reading = asyncio.run(read_document(content, DocumentType.invoice))
+
+    assert reading.status == RunStatus.done
