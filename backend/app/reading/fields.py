@@ -101,7 +101,8 @@ def _rows(text: Text, lines: list[Line]) -> list[Row | None]:
         elif following and following.page == anchor.page:
             rows.append(Row(anchor, following.y + 0.8 * following.size))
         else:
-            rows.append(Row(anchor, anchor.y - 1.5 * anchor.size))
+            low = text.lowest_baseline(anchor)
+            rows.append(Row(anchor, low - 1.5 * anchor.size))
     return rows
 
 

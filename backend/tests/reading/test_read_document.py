@@ -951,3 +951,34 @@ def test_an_identifier_has_no_sign(cell: str) -> None:
     page = printed_as("Pedido PO-4471", cell)
 
     assert state_of(read(make_pdf(page)), "order_number") == [FieldState.found]
+
+
+@pytest.mark.parametrize(
+    ("start", "item", "description"),
+    [
+        (
+            [(40, 656, "P-204"), (40, 644, "XL"), (110, 644, "Flange usinada")],
+            "P-204 XL",
+            "Flange usinada",
+        ),
+        (
+            [(110, 656, "Flange usinada"), (110, 644, "modelo pesado")],
+            None,
+            "Flange usinada modelo pesado",
+        ),
+    ],
+)
+def test_the_last_row_reaches_under_the_lowest_line_of_its_start(
+    model: FakeModel,
+    start: list[tuple[float, float, str]],
+    item: str | None,
+    description: str,
+) -> None:
+    cells = [*start, *((x, 644, words) for x, words in ROW)]
+    model.reply = answer(lines=[{"item": item, "description": description, **RIGHT}])
+
+    reading = read(make_pdf([Write(x, y, words, 8) for x, y, words in cells]))
+
+    assert line_states(reading, "item", "description", *NUMBERS) == (
+        ["found" if item else "missing"] + ["found"] * 4
+    )
