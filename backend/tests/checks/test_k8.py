@@ -615,6 +615,14 @@ def test_an_amendment_that_starts_after_the_contract_ended() -> None:
     assert finding.fields == ["valid_from"]
 
 
+def test_an_unclear_term_does_not_hide_a_start_after_the_approved_end() -> None:
+    changes = {**NEW_PRICE, "valid_from": "2027-01-01", "payment_term_days": UNCLEAR}
+
+    given_facts = amendment(changes)
+
+    assert outcome(given_facts) == fails(Reason.data_unclear, Reason.end_before_start)
+
+
 def test_the_end_in_force_comes_from_an_earlier_approved_amendment() -> None:
     extension = change(1, "2026-12-01", end="2027-12-31")
     changes = {**NEW_PRICE, "amendment_number": "2", "valid_from": "2027-01-01"}

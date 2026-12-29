@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.checks import CheckOutput
 from app.core.db import engine
@@ -243,6 +243,38 @@ def test_the_results_join_the_run_of_the_reading(
             rule: (o.result, [f.model_dump(mode="json") for f in o.findings])
             for rule, o in (outputs | {Rule.K1: again}).items()
         }
+
+
+@pytest.mark.parametrize("changed", ["result", "findings"])
+def test_the_explanation_is_dropped_only_when_the_checks_change(
+    changed: str, session: Session, sender: uuid.UUID
+) -> None:
+    case = stored_case(session, sender, reading(), status=CaseStatus.checking)
+    failed = output(CheckOutcome.fail, Reason.order_closed)
+    outputs = every_check() | {Rule.K2: failed}
+    record_checks(session, case, facts(), outputs)
+    assert case.current_run_id is not None
+    run = session.get_one(Run, case.current_run_id)
+    told = {"text": "Texto.", "source": "code", "passages": []}
+    run.explanation = told
+    session.commit()
+
+    record_checks(session, case, facts(), outputs)  # the same results again
+    session.commit()
+    session.refresh(run)
+    assert run.explanation == told
+
+    finding = failed.findings[0]
+    if changed == "result":
+        new = CheckOutput(result=CheckOutcome.cannot_check, findings=[finding])
+    else:
+        other = finding.model_copy(update={"found": {"status": "closed"}})
+        new = CheckOutput(result=CheckOutcome.fail, findings=[other])
+    save_checks(session, run.id, {Rule.K2: new})
+    session.commit()
+
+    query = select(Run.id).where(Run.id == run.id, col(Run.explanation).is_(None))
+    assert session.exec(query).all() == [run.id]
 
 
 @pytest.mark.parametrize(

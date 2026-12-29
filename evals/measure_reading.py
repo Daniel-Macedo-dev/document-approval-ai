@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import sys
 import time
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -105,7 +106,11 @@ def score(got: Got, truth: Expected, done: bool = True) -> Score:
             silent.append(f"{name}: got {value} (page {page}), expected {expected}")
     unclear = sorted(name for name in truth if state(name) == "unclear")
     # All fields are also the supplier name and the descriptions
-    groups = {"critical_fields": CRITICAL, "check_fields": used, "all_fields": names}
+    groups: dict[str, Collection[str]] = {
+        "critical_fields": CRITICAL,
+        "check_fields": used,
+        "all_fields": names,
+    }
     lines = {
         line: (len(group), sorted(n for n in group if not (done and right(n))))
         for line, group in groups.items()
@@ -133,7 +138,9 @@ def read(name: str) -> tuple[Reading, Score, float]:
 def one_pass(names: list[str], folder: Path) -> str:
     """Reads each document once and gives the table and the lists of errors."""
     folder.mkdir(parents=True, exist_ok=True)
-    rows, silent, unclear = [TABLE], [], []
+    rows = [TABLE]
+    silent: list[str] = []
+    unclear: list[str] = []
     totals = [0.0, 0.0]
     counts = [0] * 6
     for name in names:

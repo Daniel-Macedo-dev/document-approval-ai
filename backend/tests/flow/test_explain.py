@@ -1,0 +1,274 @@
+"""The step that stores why a case waits, after its route."""
+
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from typing import NoReturn
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select, text
+
+from app.checks import CheckOutput
+from app.core.db import engine
+from app.flow import graph
+from app.flow.store import save_checks
+from app.models import CheckResult, WorkCase
+from app.schemas.cases import CaseCheck, Explanation
+from app.statuses import CheckOutcome, Finding, Role, Rule
+from tests.flow import test_approve as approval
+from tests.flow.story import (
+    Person,
+    Readings,
+    reading_of,
+    recover,
+    run_jobs,
+    sql,
+)
+from tests.flow.test_approve import failed, for_review, refused
+from tests.flow.test_decide import PAUSED, graph_of, order_total
+
+# The same queue, files, contracts and people as the tests of an approval
+libraries, clean = approval.libraries, approval.clean
+ana, carla, readings = approval.ana, approval.carla, approval.readings
+
+# inv-12 charges R$ 5.900,00: above the tolerance of an order of R$ 5.000,00
+TEXT = (
+    "A soma cobrada no pedido é de R$ 5.900,00, acima do máximo de R$ 5.100,00. "
+    "A diferença para o total do pedido, de R$ 5.000,00, é de R$ 900,00 (18,00%). "
+    "Vale a POL-07, seção 3.2: uma pessoa precisa decidir."
+)
+NO_TEXT = "SELECT explanation IS NULL FROM run"
+
+
+def above_the_order(sender: Person, readings: Readings) -> str:
+    """A case where K6 alone fails, taken as far as it goes."""
+    order_total(5000)
+    case_id = for_review(sender, readings, reading_of("inv-12"))
+    assert failed(sender.case(case_id)) == {"K6": "total_above_tolerance"}
+    return case_id
+
+
+def counted_texts(monkeypatch: pytest.MonkeyPatch) -> list[Explanation | None]:
+    """What the step is given by `explain`, one entry for each time it asks."""
+    real = graph.explain
+    made: list[Explanation | None] = []
+
+    def explain(checks: list[CaseCheck]) -> Explanation | None:
+        made.append(real(checks))
+        return made[-1]
+
+    monkeypatch.setattr(graph, "explain", explain)
+    return made
+
+
+def killed(_: list[CaseCheck]) -> NoReturn:
+    raise RuntimeError("killed before the explanation")
+
+
+def wait_until_blocked(count: int) -> None:
+    """Until this many sessions of the database wait for a lock."""
+    query = (
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    deadline = time.monotonic() + 20
+    while sql(query)[0][0] < count:
+        assert time.monotonic() < deadline, "nobody came to wait for the lock"
+        time.sleep(0.05)
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_waiting_case_says_why(readings: Readings, ana: Person) -> None:
+    case = ana.case(above_the_order(ana, readings))
+
+    (k6,) = [check for check in case["checks"] if check["rule"] == "K6"]
+    assert case["explanation"] == {
+        "text": TEXT,
+        "source": "code",
+        "passages": [k6["findings"][0]["passage"]],
+    }
+    assert graph_of(case["id"]) == PAUSED
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_reason_with_no_sentence_leaves_the_case_without_a_text(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made = counted_texts(monkeypatch)
+
+    case_id = for_review(ana, readings, reading_of("inv-01"))
+
+    case = ana.case(case_id)
+    assert failed(case) == {
+        "K5": "price_above_contract",
+        "K6": "total_above_tolerance",
+    }
+    assert made == [None]  # the step ran
+    assert case["explanation"] is None
+    assert sql(NO_TEXT) == [(True,)]
+    assert graph_of(case_id) == PAUSED
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_step_that_runs_a_second_time_keeps_the_one_text(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made = counted_texts(monkeypatch)
+    real = graph.explain_step
+
+    def cut_after_its_commit(state: graph.State) -> None:
+        real(state)
+        raise RuntimeError("cut off after its commit")
+
+    monkeypatch.setattr(graph, "explain_step", cut_after_its_commit)
+    order_total(5000)
+    case_id = readings.send(ana, reading_of("inv-12"))
+    run_jobs()  # the job is to be tried again, in a moment
+    monkeypatch.setattr(graph, "explain_step", real)
+    assert graph_of(case_id) == (0, ("explain",))
+    first = ana.case(case_id)
+
+    sql("UPDATE procrastinate_jobs SET scheduled_at = NULL")  # not in 10 seconds
+    run_jobs()
+
+    second = ana.case(case_id)
+    assert graph_of(case_id) == PAUSED
+    assert len(made) == 1
+    assert first["explanation"]["text"] == TEXT
+    assert second["explanation"] == first["explanation"]
+    assert second["status"] == "waiting_review"
+    assert sql("SELECT count(*) FROM run") == [(1,)]
+
+
+@pytest.mark.usefixtures("erp")
+def test_two_workers_at_once_store_one_text(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case_id = above_the_order(ana, readings)
+    sql("UPDATE run SET explanation = NULL")
+    made = counted_texts(monkeypatch)
+    state: graph.State = {"case_id": case_id}
+
+    # The holder is closed first, so a failure here cannot leave a worker waiting
+    with ThreadPoolExecutor(2) as pool, Session(engine) as holder:
+        query = text("SELECT id FROM work_case WHERE id = :id FOR UPDATE")
+        holder.connection().execute(query, {"id": case_id})
+        workers = [pool.submit(graph.explain_step, state) for _ in range(2)]
+        wait_until_blocked(2)  # both are inside the step
+        holder.rollback()
+        for worker in workers:
+            worker.result(timeout=60)
+
+    assert len(made) == 1
+    assert ana.case(case_id)["explanation"]["text"] == TEXT
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_worker_killed_before_the_text_leaves_it_to_the_next_run(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = graph.explain
+    monkeypatch.setattr(graph, "explain", killed)
+    order_total(5000)
+    case_id = readings.send(ana, reading_of("inv-12"))
+    run_jobs()
+    monkeypatch.setattr(graph, "explain", real)
+    case = ana.case(case_id)  # the checks and the route are committed
+    assert (case["status"], case["explanation"]) == ("waiting_review", None)
+    assert failed(case) == {"K6": "total_above_tolerance"}
+    # As a killed worker leaves it: its job is still "doing", with no worker
+    sql("UPDATE procrastinate_jobs SET status = 'doing'")
+
+    recover()
+    run_jobs()
+
+    assert ana.case(case_id)["explanation"]["text"] == TEXT
+    assert graph_of(case_id) == PAUSED
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_page_opened_before_the_text_still_decides(
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = graph.explain
+    monkeypatch.setattr(graph, "explain", killed)
+    order_total(5000)
+    case_id = readings.send(ana, reading_of("inv-12"))
+    run_jobs()
+    bruno = Person(client, Role.reviewer)
+    page = bruno.case(case_id)
+    assert page["explanation"] is None
+    monkeypatch.setattr(graph, "explain", real)
+    sql("UPDATE procrastinate_jobs SET scheduled_at = NULL")  # not in 10 seconds
+    run_jobs()
+    assert bruno.case(case_id)["explanation"]["text"] == TEXT  # it came late
+
+    answer = bruno.approve(case_id, page["seen_fingerprint"], "pass_to_approver")
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["status"] == "waiting_approval"
+    assert answer.json()["explanation"]["text"] == TEXT
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_refused_decision_drops_the_text_of_the_older_amounts(
+    readings: Readings, ana: Person, carla: Person, client: TestClient
+) -> None:
+    case_id = above_the_order(ana, readings)
+    bruno = Person(client, Role.reviewer)
+    page = bruno.case(case_id)
+    order_total(4000)
+
+    answer = bruno.approve(case_id, page["seen_fingerprint"], "pass_to_approver")
+
+    assert refused(answer) == "data_changed"
+    assert carla.case(case_id)["explanation"] is None
+    assert sql(NO_TEXT) == [(True,)]
+
+
+@pytest.mark.usefixtures("erp")
+def test_new_results_wait_for_the_text_being_written_and_drop_it(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case_id = above_the_order(ana, readings)
+    sql("UPDATE run SET explanation = NULL")
+    real = graph.explain
+    writing, write_on = threading.Event(), threading.Event()
+
+    def slow(checks: list[CaseCheck]) -> Explanation | None:
+        writing.set()
+        assert write_on.wait(60)
+        return real(checks)
+
+    monkeypatch.setattr(graph, "explain", slow)
+
+    def check_again() -> None:
+        with Session(engine) as session:
+            run_id = session.get_one(WorkCase, uuid.UUID(case_id)).current_run_id
+            assert run_id
+            query = select(CheckResult).where(
+                CheckResult.run_id == run_id, CheckResult.rule == Rule.K6
+            )
+            finding = Finding.model_validate(session.exec(query).one().findings[0])
+            new = finding.model_copy(update={"found": {"charged": "5950.00"}})
+            output = CheckOutput(result=CheckOutcome.fail, findings=[new])
+            save_checks(session, run_id, {Rule.K6: output})
+            session.commit()
+
+    with ThreadPoolExecutor(2) as pool:
+        try:
+            step = pool.submit(graph.explain_step, {"case_id": case_id})
+            assert writing.wait(60)
+            again = pool.submit(check_again)
+            wait_until_blocked(1)
+        finally:
+            write_on.set()
+        step.result(timeout=60)
+        again.result(timeout=60)
+
+    assert sql(NO_TEXT) == [(True,)]

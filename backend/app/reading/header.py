@@ -61,6 +61,7 @@ _VOCABULARY = sorted(_WORDS)
 # A column with one of these titles that holds order numbers is no ordered quantity
 _ORDER_KEYS = {"oc", "po", "pedido", "ped compra", "pedido compra", "ordem compra"}
 _ORDER = re.compile(r"[A-Za-z]+[-/.]?\d+")
+_PLAIN = re.compile(r"\s*-?\d[\d.,]*\s*")  # a number with no word
 _NAMES = {"item", "description", "plain_item"}
 # The words that a second title may add to a quantity without changing what it counts
 _DELIVERING = _QUANTITY | _DELIVERED | _FILLER | {"entrega"}
@@ -151,6 +152,12 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, int | float) or (
         isinstance(value, str) and convert("quantity", value) is not None
     )
+
+
+def _is_plain(value: Any) -> bool:
+    if isinstance(value, str):
+        return _PLAIN.fullmatch(value) is not None
+    return isinstance(value, int | float)
 
 
 def _may_count(titles: list[str], values: list[Any]) -> bool:
@@ -282,6 +289,14 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     ]
     # merged titles with no title below: rivals, but their columns are never proposed
     alone = {c for c, group in groups.items() if two and not below.keys() & set(group)}
+    # merged titles over what may be a second row of titles, which is not read
+    plain = any(_is_plain(cells[top + 1, column].value) for column in below)
+    unread = {
+        column
+        for column, group in groups.items()
+        if not (two or plain)
+        and below.keys() & set(group if counts(texts[column]) else group[1:])
+    }
     # with no second row, a code right under a merged title is not its description
     coded = {
         column
@@ -298,24 +313,31 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     def of(wanted: str) -> list[int]:
         return [column for column, found in roles_of.items() if found == wanted]
 
-    def proposable(wanted: str) -> list[int]:
-        return [column for column in of(wanted) if column not in alone]
+    def values_of(column: int) -> list[Any]:
+        """Under a merged title judged as one, the values of all its columns."""
+        whole = column in alone or not two
+        over = groups.get(column, [column]) if whole else [column]
+        return [value for number in over for value in under.get(number, [])]
 
     ordered = [column for column in of("ordered") if column not in orders]
-    codes = proposable("item") or [
-        c for c in proposable("plain_item") if not _counts_lines(under.get(c, []))
+    codes = of("item") or [
+        c for c in of("plain_item") if not _counts_lines(values_of(c))
     ]
-    unsure = any(
-        found is None and _may_count(titles[column], under.get(column, []))
-        for column, found in roles_of.items()
-    )
+    # under a merged title that has second titles, but none for this column
+    blank = [
+        column
+        for anchor, group in groups.items()
+        if two and anchor not in alone
+        for column in group
+        if column not in below
+    ]
+    unnamed = [column for column, found in roles_of.items() if found is None] + blank
+    unsure = any(_may_count(titles[c], values_of(c)) for c in unnamed)
     # a second delivered quantity, under a title with an unknown word
     again = any(
-        found is None
-        and (words := {_known(w) for t in titles[column] for w in _words(t)})
-        & _DELIVERED
-        and (words & _QUANTITY or any(map(_is_number, under.get(column, []))))
-        for column, found in roles_of.items()
+        (words := {_known(w) for t in titles[column] for w in _words(t)}) & _DELIVERED
+        and (words & _QUANTITY or any(map(_is_number, values_of(column))))
+        for column in unnamed
     )
     delivered = of("delivered")
     # beside an ordered or unsure column, a bare "quantity" may be either one
@@ -373,11 +395,13 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     )
     chosen = {
         "item": codes,
-        "description": [c for c in proposable("description") if c not in coded],
+        "description": [c for c in of("description") if c not in coded],
         "quantity": [] if doubt else counted,
     }
     letters = {
-        key: get_column_letter(found[0]) if len(found) == 1 else None
+        key: get_column_letter(found[0])
+        if len(found) == 1 and found[0] not in alone | unread
+        else None
         for key, found in chosen.items()
     }
     columns = None
@@ -394,5 +418,7 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     )
     if grouped and not two and not any(c.isdigit() for x in below.values() for c in x):
         normal += [(c, [" ".join(_words(x))]) for c, x in sorted(below.items())]
-    fingerprint = hashlib.sha256(json.dumps(normal).encode()).hexdigest()
+    # an unread second row of titles: nothing that a person confirmed may be reused
+    digest = hashlib.sha256(json.dumps(normal).encode()).hexdigest()
+    fingerprint = "" if unread else digest
     return Layout(header_rows, columns, fingerprint)
