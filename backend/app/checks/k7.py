@@ -1,5 +1,7 @@
 """K7. Duplicate, by file and by number."""
 
+import re
+
 from app.checks import CheckOutput, Facts, OtherCase
 from app.checks.common import (
     Report,
@@ -86,8 +88,9 @@ def check_k7(facts: Facts) -> CheckOutput:
 
 
 def _amendment(text: str) -> int | None:
-    number = as_number(text)
-    return int(number) if number and number.isdecimal() else None
+    """Digits only, with spaces around allowed."""
+    digits = text.strip()
+    return int(digits) if re.fullmatch(r"[0-9]+", digits) else None
 
 
 def _shown(case: OtherCase) -> Values:
