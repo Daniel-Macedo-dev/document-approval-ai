@@ -1755,6 +1755,36 @@ def test_the_cnpj_under_the_label_of_another_is_not_the_suppliers(
     assert (found.state, found.original_text) == (FieldState.unclear, given)
 
 
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize(
+    "own",
+    [
+        [(40, "CNPJ 00.000.014 / 0001-00")],
+        [(40, "CNPJ 00 000 014/0001-00")],
+        [(40, "CNPJ 00.000.014/0001- 00")],
+        [(40, "CNPJ 00.000.014/0001\u201300")],
+        # Cut in two cells
+        [(40, "CNPJ 00.000.014/"), (180, "0001-00")],
+        # With the letters of the new ones
+        [(40, "CNPJ 12.ABC.345/01DE-35")],
+    ],
+)
+def test_a_supplier_cnpj_in_another_form_is_counted(
+    model: FakeModel, own: list[tuple[float, str]], given: str | None
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        *(Write(x, 786, words) for x, words in own),
+        Write(300, 786, OTHER_CNPJ),
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+    ]
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
 def test_a_stub_in_two_lines_does_not_name_the_owner(model: FakeModel) -> None:
     name = "Fornecedor Industrial Exemplo Ltda."
     stub = "EMISSAO: 05/10/2026 VALOR: 3.270,00 DESTINATARIO: Industria Modelo Ltda."

@@ -17,7 +17,11 @@ from app.truth import FIELD_NAMES
 _COLUMNS = ("quantity", "unit_price", "line_total")  # from left to right
 _QUANTITY_HEADS = {"qtd", "qtde", "qde", "quant", "quantidade"}
 # With its marks or without them
-_CNPJ = re.compile(r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)")
+# Also printed with spaces, another dash, or the letters of the new ones
+_CNPJ = re.compile(
+    r"(?<!\d)\d{2}[ .]{0,2}\d{3}[ .]{0,2}\d{3}\s?/?\s?\d{4}\s?[-\u2010-\u2015]?\s?\d{2}(?!\d)"
+    r"|\b\w{2}\.\w{3}\.\w{3}/\w{4}-\d{2}\b"
+)
 # The label words of each charge in a totals block, the preferred one first
 _CHARGES = {
     "freight": ("frete", "fretes"),
