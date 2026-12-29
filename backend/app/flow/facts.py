@@ -14,7 +14,7 @@ from app.checks.common import (
     read,
 )
 from app.checks.k7 import _amendment
-from app.checks.supplier import supplier_of_case
+from app.checks.supplier import as_name, supplier_of_case
 from app.core.config import settings
 from app.flow import erp
 from app.flow.store import as_reading, stored_reading
@@ -37,13 +37,14 @@ async def _supplier(
 ) -> checks.SupplierFacts | None:
     """The supplier of the case (RULES.md, Part 2)."""
     cnpj, problem = read(reading, "supplier_cnpj", as_cnpj)
-    name, _ = read(reading, "supplier_name", str)
+    name, _ = read(reading, "supplier_name", as_name)  # only spaces is no name
     query: dict[str, str] = {}
     if cnpj:
         if cnpj != as_cnpj(settings.BUYER_CNPJ):  # it never identifies a supplier
             query = {"cnpj": cnpj}
     elif type == DocumentType.delivery_sheet and problem == Reason.data_missing:
-        query = {"name": name} if name else {}
+        # As printed: the ERP normalises it itself
+        query = {"name": printed(reading, "supplier_name")} if name else {}
     found = await erp.call("get_supplier", **query) if query else None
     known = [checks.SupplierFacts.model_validate(found)] if found else []
     return supplier_of_case(reading, type, known, settings.BUYER_CNPJ)

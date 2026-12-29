@@ -6,12 +6,13 @@ from decimal import Decimal
 
 import pytest
 from sqlalchemy import event
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.checks import BUILT, Order, OtherCase, OtherLine, Receipt, SupplierFacts
 from app.core.db import engine
 from app.flow.store import record_checks, run_checks
 from app.models import (
+    CheckResult,
     ContractTerm,
     Document,
     Policy,
@@ -21,7 +22,14 @@ from app.models import (
     WorkCase,
 )
 from app.reading import Reading
-from app.statuses import CHECKS, CaseStatus, CheckOutcome, DocumentType, Rule
+from app.statuses import (
+    CHECKS,
+    CaseStatus,
+    CheckOutcome,
+    DocumentType,
+    Reason,
+    Rule,
+)
 from tests.checks.labelled import BUYER, LIMIT_VALUES, PASSAGES
 from tests.checks.make import MISSING, UNCLEAR, VALE, VALE_NAME, reading
 from tests.flow.conftest import ErpCalls
@@ -86,7 +94,9 @@ def insert_payable(number: str, supplier: str = VALE) -> None:
         )
 
 
-def add_term(session: Session, case: WorkCase, supplier: str = VALE) -> uuid.UUID:
+def add_term(
+    session: Session, case: WorkCase, supplier: str = VALE, **more: object
+) -> uuid.UUID:
     term = ContractTerm(
         case_id=case.id,
         supplier_cnpj=supplier,
@@ -95,6 +105,7 @@ def add_term(session: Session, case: WorkCase, supplier: str = VALE) -> uuid.UUI
         item="P-204",
         max_price=Decimal("118.00"),
         valid_from=date(2026, 1, 1),
+        **more,
     )
     session.add(term)
     session.commit()
@@ -237,6 +248,94 @@ def test_the_erp_is_not_asked_for_a_supplier_that_cannot_be_identified(
 
     assert calls.made == []
     assert (facts.supplier, facts.erp_answered) == (None, True)
+
+
+@pytest.mark.parametrize("name", ["   ", "\t\u00a0"])
+def test_a_supplier_name_of_only_spaces_asks_the_erp_nothing(
+    session: Session, sender: uuid.UUID, calls: ErpCalls, name: str
+) -> None:
+    read = reading(
+        {"supplier_cnpj": MISSING, "order_number": MISSING, "supplier_name": name}
+    )
+    case = stored_case(session, sender, read, type=DocumentType.delivery_sheet)
+
+    facts = gathered(session, case)
+
+    assert calls.made == []
+    assert (facts.supplier, facts.erp_answered) == (None, True)
+
+
+def priced_invoice(
+    session: Session, sender: uuid.UUID, price: str
+) -> tuple[WorkCase, uuid.UUID]:
+    """An invoice at `price`, and the term of a complete approved contract."""
+    agreed = stored_case(
+        session,
+        sender,
+        contract(),
+        type=DocumentType.contract,
+        status=CaseStatus.approved,
+    )
+    term = add_term(
+        session,
+        agreed,
+        valid_until=date(2026, 12, 31),
+        payment_term_days=30,
+        clause="4.1",
+        page=2,
+    )
+    read = reading({"issue_date": "2026-06-10", "lines.1.unit_price": price})
+    return stored_case(session, sender, read, status=CaseStatus.checking), term
+
+
+@pytest.mark.parametrize(
+    ("price", "result", "reason"),
+    [
+        ("118.00", CheckOutcome.pass_, None),
+        ("118.01", CheckOutcome.fail, Reason.price_above_contract),
+    ],
+)
+@pytest.mark.usefixtures("erp")
+def test_k5_compares_the_price_with_the_gathered_contract(
+    session: Session,
+    sender: uuid.UUID,
+    price: str,
+    result: CheckOutcome,
+    reason: Reason | None,
+) -> None:
+    case, term = priced_invoice(session, sender, price)
+
+    k5 = run_checks(gathered(session, case))[Rule.K5]
+
+    finding = k5.findings[0]
+    assert (k5.result, finding.reason, finding.contract_term_id) == (
+        result,
+        reason,
+        term,
+    )
+    assert finding.expected == {
+        "unit_price": "118.00",
+        "contract": "CT-031",
+        "clause": "4.1",
+        "page": 2,
+    }
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_stored_finding_keeps_its_contract_term(
+    session: Session, sender: uuid.UUID
+) -> None:
+    case, term = priced_invoice(session, sender, "118.00")
+    facts = gathered(session, case)
+
+    record_checks(session, case, facts, run_checks(facts))
+    session.commit()
+
+    with Session(engine) as fresh:
+        stored = select(CheckResult).where(
+            CheckResult.run_id == case.current_run_id, CheckResult.rule == Rule.K5
+        )
+        assert fresh.exec(stored).one().findings[0]["contract_term_id"] == str(term)
 
 
 @pytest.mark.parametrize("order_number", [MISSING, UNCLEAR])
