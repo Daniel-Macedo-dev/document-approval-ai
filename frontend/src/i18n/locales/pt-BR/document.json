@@ -1,0 +1,135 @@
+{
+  "checks": {
+    "none": "Nenhuma conferência foi feita.",
+    "passed_one": "{{count}} conferência aprovada",
+    "passed_many": "{{count}} conferências aprovadas",
+    "passed_other": "{{count}} conferências aprovadas",
+    "title": "Conferências"
+  },
+  "contract": {
+    "amendment": "aditivo {{number}}",
+    "clause": "cláusula {{clause}}",
+    "number": "Contrato {{number}}",
+    "page": "página {{page}}"
+  },
+  "field": {
+    "inLine": "{{name}} (item {{line}})",
+    "other": "Outro dado ({{key}})",
+    "second": "{{name}} (segundo)"
+  },
+  "hidden": {
+    "page": "Na página {{page}}, fora da vista:",
+    "title": "O arquivo tem texto escondido"
+  },
+  "key": {
+    "already_counted": "Já contado",
+    "amount": "Valor",
+    "case_id": "Caso anterior",
+    "charged": "Cobrado",
+    "clause": "Cláusula",
+    "contract": "Contrato",
+    "days": "Dias",
+    "delivered": "Entregue",
+    "earlier_documents": "Documentos anteriores",
+    "items": "Itens",
+    "line": "Linha",
+    "maximum": "Máximo aceito",
+    "missing": "O que não se sabe",
+    "order": "Pedido",
+    "order_number_2": "Segundo número de pedido",
+    "order_total": "Total do pedido",
+    "ordered": "Pedido",
+    "page": "Página",
+    "payable_id": "Lançamento a pagar",
+    "payment_date": "Data de pagamento",
+    "percent": "Percentual",
+    "received_at": "Recebido em",
+    "status": "Situação",
+    "sum": "Soma",
+    "supplier": "Fornecedor",
+    "units": "Unidades",
+    "up_to": "Até"
+  },
+  "loading": "Carregando o documento",
+  "missing": {
+    "buyer_cnpj": "CNPJ da empresa compradora",
+    "counted cases": "Dados de outros casos considerados",
+    "delivery": "Registro de entrega do item {{item}}",
+    "DUE_DATE_EARLY_TOLERANCE": "Tolerância de antecipação do vencimento",
+    "erp": "Resposta do ERP",
+    "LINE_ROUNDING_TOLERANCE": "Tolerância de arredondamento da linha",
+    "lines": "Itens do documento",
+    "model": "Leitura do modelo",
+    "order": "Pedido de compra válido",
+    "QUANTITY_TOLERANCE": "Tolerância de quantidade",
+    "reading": "Leitura do arquivo",
+    "supplier": "Fornecedor identificado",
+    "supplier list": "Lista de fornecedores",
+    "TOTAL_TOLERANCE_PERCENT": "Tolerância do total",
+    "UNIT_PRICE_TOLERANCE": "Tolerância do preço unitário",
+    "unknown": "Dado não identificado"
+  },
+  "pageTitle": "Documento",
+  "paper": "Aqui ficará o documento",
+  "problem": {
+    "missing": "Este caso não existe",
+    "retry": "Tentar novamente",
+    "server": "Não foi possível carregar o documento"
+  },
+  "reading": "Leitura em andamento. Esta página se atualiza sozinha.",
+  "rule": {
+    "cited": "Regra {{rule}}, {{name}}. Política {{code}}, seção {{section}}.",
+    "K1": "Fornecedor",
+    "K2": "Pedido de compra",
+    "K3": "Contas do documento",
+    "K4": "Quantidade",
+    "K5": "Preço contra o contrato",
+    "K6": "Total contra o pedido",
+    "K7": "Duplicidade",
+    "K8": "Vencimento e páginas",
+    "title": "{{rule}} {{name}}"
+  },
+  "side": {
+    "difference": "Diferença",
+    "expected": "Esperado",
+    "found": "Encontrado",
+    "none": "—"
+  },
+  "table": {
+    "item": "Item {{line}}",
+    "name": "Campo",
+    "none": "Nenhum campo foi lido.",
+    "state": "Situação",
+    "title": "Campos lidos",
+    "value": "Valor"
+  },
+  "total": "Total",
+  "value": {
+    "active": "Ativo",
+    "cancelled": "Cancelado",
+    "closed": "Encerrado",
+    "inactive": "Inativo",
+    "open": "Aberto"
+  },
+  "why": {
+    "about": "{{reason}}: {{what}}.",
+    "approved": "Aprovado.",
+    "difference": "{{reason}}: diferença de {{how}}.",
+    "failed": "A conferência {{rule}}, {{name}}, não passou",
+    "flagged": "Aguarda aprovação, com conferências que não passaram.",
+    "model_error": "O modelo não conseguiu ler este documento, e ele aguarda uma pessoa.",
+    "paid": "Lançado no contas a pagar: {{amount}}, com pagamento em {{date}}.",
+    "passed": "Todas as conferências passaram. Aguarda aprovação.",
+    "posted": "Lançado no contas a pagar.",
+    "posting": "Aprovado, em lançamento no contas a pagar.",
+    "reading_error": "Não foi possível ler o arquivo, e ele aguarda uma pessoa.",
+    "rejected": "Rejeitado.",
+    "sent_back": "Devolvido ao remetente.",
+    "unchecked": "Não foi possível fazer a conferência {{rule}}, {{name}}",
+    "units_one": "{{reason}}: {{units}} unidade acima do permitido.",
+    "units_many": "{{reason}}: {{units}} unidades acima do permitido.",
+    "units_other": "{{reason}}: {{units}} unidades acima do permitido.",
+    "waiting_approval": "Aguarda aprovação.",
+    "waiting_review": "Aguarda revisão."
+  }
+}
