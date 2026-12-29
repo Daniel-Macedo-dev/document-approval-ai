@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { getRouteApi } from "@tanstack/react-router"
 import {
   ChevronLeft,
   ChevronRight,
@@ -6,7 +7,7 @@ import {
   ChevronsRight,
   CircleAlert,
 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { type CaseList, CasesService } from "@/client"
@@ -16,11 +17,16 @@ import useAuth from "@/hooks/useAuth"
 import { QueueTable } from "./QueueTable"
 import { SendDocument } from "./SendDocument"
 
+const route = getRouteApi("/_layout/")
+
 export function QueuePage() {
   const { t } = useTranslation("home")
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const [page, setPage] = useState(1)
+  const { page = 1 } = route.useSearch()
+  const navigate = route.useNavigate()
+  const setPage = (to: number) =>
+    navigate({ search: to > 1 ? { page: to } : {} })
   const { data, isError, isFetching, errorUpdatedAt, refetch } = useQuery({
     queryKey: ["cases", "queue", page],
     // The timeout turns a server that never answers into a failed request
@@ -36,8 +42,17 @@ export function QueuePage() {
   const [last, setLast] = useState<CaseList>()
   // The list may have become shorter than the page asked for
   const pages = data && Math.max(Math.ceil(data.total / data.page_size), 1)
-  if (pages && !isFetching && page > pages) setPage(pages)
-  else if (data && data !== last && page <= (pages ?? 1)) setLast(data)
+  const beyond = pages !== undefined && !isFetching && page > pages
+  // It replaces the address, so that going back does not return to it
+  useEffect(() => {
+    if (beyond && pages) {
+      navigate({
+        search: pages > 1 ? { page: pages } : {},
+        replace: true,
+      })
+    }
+  }, [beyond, pages, navigate])
+  if (data && data !== last && page <= (pages ?? 1)) setLast(data)
   const list = data && page <= (pages ?? 1) ? data : last
 
   // With no rows for this page, a new request forgets the error of the one
