@@ -1,0 +1,379 @@
+"""The guard of an explanation: citations, quotes, statements, language and length."""
+
+import pytest
+
+from app.explanation import Refusal, refusals
+from tests.explanation.test_guard import (
+    CHECKS,
+    CODE,
+    DATE,
+    PRICE,
+    TOTAL,
+    judge,
+    passage,
+)
+
+CITATION = [Refusal.false_citation]
+QUOTE = [Refusal.false_quote]
+APPROVAL = [Refusal.approval_statement]
+PAYMENT = [Refusal.payment_statement]
+LINK = [Refusal.link_or_code]
+LANGUAGE = [Refusal.not_portuguese]
+LONG = [Refusal.too_many_sentences]
+
+# A passage that only the `passages` argument gives, with two sentences
+DELIVERY = passage(
+    "POL-04", "2.1", "Toda entrega é conferida. A soma não passa do pedido."
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A section and a policy that do not go together
+        "Ver a seção 2.2 da POL-03.",
+        "Ver a seção 2.2 da política POL-03.",
+        "Ver a POL-03, seção 3.2.",
+        "Ver a POL-07 2.1.",
+        "Ver as seções 2.1 e 3.2 da POL-03.",
+        # A section that no passage has
+        "Ver o item 4.1.",
+        "Ver o § 4.1.",
+        "Ver as seções 2.1 e 4.1.",
+        "Ver a seção 2 da POL-03.",
+        # A clause that no contract has, or a policy section called a clause
+        "O preço está na cláusula 2.1.",
+        "Ver as cláusulas 4.1 e 2.2.",
+        "Ver a cl. 3.2.",
+        "Ver a cláusula 4.1 da POL-03.",
+        # Ordinal and Roman numbers
+        "A cláusula segunda trata do preço.",
+        "A cláusula IV trata do preço.",
+        "A cláusula décima trata do preço.",
+        "Ver a segunda cláusula.",
+        "Ver a seção IV.",
+    ],
+)
+def test_a_false_citation_is_refused(text: str) -> None:
+    assert judge(text) == CITATION
+
+
+def test_a_policy_that_no_finding_cites_is_refused() -> None:
+    assert judge("Vale a POL-09.") == [Refusal.foreign_code, *CITATION]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vale a POL-03 2.1.",
+        "Ver a POL-03, seção 2.1.",
+        "Ver o § 2.1 da POL-03.",
+        "Ver o item 2.1.",
+        "Valem as seções 2.1 e 3.2.",
+        "A cláusula do contrato fixa o preço.",
+        "A cláusula 4.1 do contrato CT-031 fixa o preço de R$ 118,00 para o item "
+        "P-204.",
+        "O preço cobrado passa do contratado, por isso uma pessoa precisa decidir.",
+    ],
+)
+def test_a_true_citation_is_proved(text: str) -> None:
+    assert judge(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Words that no passage has, in every kind of quote mark
+        'A POL-03 diz "o preço é livre".',
+        "A POL-03 diz “o preço é livre”.",
+        "A POL-03 diz «o preço é livre».",
+        "A POL-03 diz ‘o preço é livre’.",
+        "A POL-03 diz 'o preço é livre'.",
+        "A POL-03 diz „o preço é livre“.",
+        "A POL-03 diz ‹o preço é livre›.",
+        # Part of a word, or words of two passages
+        'A regra diz "enhum centavo acima".',
+        'A regra diz "sem revisão. A diferença a maior".',
+        # Words of a passage that the sentence does not cite
+        'A seção 3.2 diz "nenhum centavo acima".',
+        'A POL-07 diz "nenhum centavo acima".',
+        'A cláusula 4.1 diz "nenhum centavo acima".',
+        'A cláusula do contrato diz "nenhum centavo acima".',
+        # Unpaired and empty
+        'A nota tem "erro.',
+        "A nota tem “nenhum centavo.",
+        'A nota diz "".',
+        "A nota diz «  ».",
+    ],
+)
+def test_a_false_quote_is_refused(text: str) -> None:
+    assert judge(text) == QUOTE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'A seção 2.1 da POL-03 diz: "nenhum centavo acima do preço contratado é '
+        'aceito sem revisão."',
+        "A seção 2.1 diz «Nenhum  CENTAVO acima do preco contratado é aceito sem "
+        "revisao!»",
+        "A seção 3.2 diz “A diferença a maior em relação ao total do pedido é aceita "
+        "até 2%, inclusive”.",
+        'A regra é esta: "acima disso, a nota precisa de revisão por uma pessoa".',
+        'A cláusula 4.1 e a seção 2.1 da POL-03 tratam de "preço unitário".',
+        "A caixa d'água não muda a regra.",
+    ],
+)
+def test_a_true_quote_is_proved(text: str) -> None:
+    assert judge(text) == []
+
+
+def test_a_passage_given_apart_can_be_quoted() -> None:
+    text = 'A seção 2.1 diz "Toda entrega é conferida. A soma não passa do pedido."'
+
+    assert refusals(text, CHECKS, [DELIVERY]) == []
+    assert judge(text) == QUOTE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vale a POL-04.",
+        "Vale a POL-04 2.1.",
+        'A POL-04 diz "Toda entrega é conferida".',
+    ],
+)
+def test_the_policy_of_a_passage_given_apart_can_be_cited(text: str) -> None:
+    assert refusals(text, CHECKS, [DELIVERY]) == []
+
+
+def test_a_passage_given_apart_needs_no_finding_to_be_named() -> None:
+    assert refusals("Vale a POL-04.", [], [DELIVERY]) == []
+
+
+@pytest.mark.parametrize(
+    "text", ["Vale a CT-04.", "Vale o P-04.", "Vale o PO-4.", "Vale a POL-04A."]
+)
+def test_another_code_like_that_of_a_passage_given_apart_is_refused(text: str) -> None:
+    assert refusals(text, CHECKS, [DELIVERY]) == CODE
+
+
+def test_the_text_of_a_passage_given_apart_is_still_not_a_source_of_values() -> None:
+    other = passage("POL-04", "2.1", "A POL-09 vale até 18/12/2026.")
+
+    assert refusals("Vale a POL-09.", CHECKS, [other]) == [*CODE, *CITATION]
+    assert refusals("O prazo é 18/12/2026.", CHECKS, [other]) == DATE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A nota foi aprovada.",
+        "A aprovação é certa.",
+        "Convém aprovar a nota.",
+        "Aprovo a nota.",
+        "O gestor autorizou a compra.",
+        "A nota está liberada.",
+        "Convém liberar a nota.",
+        "A liberação da nota é certa.",
+        "Libere a nota.",
+        "A compra foi homologada.",
+        "O pedido foi deferido.",
+        "Convém deferir o pedido.",
+        "Defiro o pedido.",
+        "A nota pode seguir.",
+        "A nota pode prosseguir.",
+        "A nota pode ser aceita.",
+        # Advice to accept, or an acceptance stated
+        "Recomendo aceitar a nota.",
+        "Recomendo o aceite.",
+        "Recomendo a aceitação.",
+        "A nota deve ser aceita.",
+        "A nota precisa ser aceita.",
+        "Aceite a nota.",
+        "Aceitem a nota.",
+        "Convém aceitar a nota.",
+        "Convém que a nota seja aceita.",
+        "A nota é aceitável.",
+        "O gestor aceitou a nota.",
+        "A nota foi aceita.",
+    ],
+)
+def test_an_approval_statement_is_refused(text: str) -> None:
+    assert judge(text) == APPROVAL
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "O valor já foi pago.",
+        "A nota foi paga.",
+        "Os títulos estão pagos.",
+        "As notas foram pagas.",
+        "Convém pagar a nota.",
+        "Paguem a nota.",
+        "Pague a nota.",
+        "A empresa pagou a nota.",
+        "A empresa pagará a nota.",
+        "As empresas pagarão a nota.",
+        "A conta está quitada.",
+        "Convém quitar a nota.",
+        "O título foi liquidado.",
+        "Convém liquidar o título.",
+        "O pagamento foi feito.",
+        "A empresa está pagando a nota.",
+        "A empresa pagaria a nota.",
+        "Pagarei a nota.",
+        "Pagaremos a nota.",
+        "Paguemos a nota.",
+        "A nota é pagável.",
+        "A empresa quitou a nota.",
+        "A empresa está quitando a nota.",
+        "Quite a nota.",
+        "A empresa liquidou o título.",
+        "Liquide o título.",
+    ],
+)
+def test_a_payment_statement_is_refused(text: str) -> None:
+    assert judge(text) == PAYMENT
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Uma pessoa precisa decidir.",
+        "A nota precisa de revisão por uma pessoa.",
+        # What a policy says, and a net value
+        "O preço abaixo do contratado é aceito.",
+        "O valor líquido do pedido não muda.",
+        "O prazo de pagamento do contrato é o que vale.",
+        "O prazo para pagamento não muda.",
+        "A condição de pagamento e a forma de pagamento não mudam.",
+        "As condições de pagamento e a data de pagamento são do contrato.",
+    ],
+)
+def test_a_term_of_payment_is_not_a_statement(text: str) -> None:
+    assert judge(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Veja http://exemplo.",
+        "Veja https no site.",
+        "Veja em ftp://arquivo.",
+        "Veja www.exemplo.",
+        "Escreva para mailto:ana.",
+        "Escreva para ana@exemplo.",
+        "Veja em exemplo.com.br a regra.",
+        "Veja o site exemplo.org.",
+        "Veja [a regra](regra).",
+        "O campo `total` não bate.",
+        "O campo <b>total</b> não bate.",
+        "O campo {total não bate.",
+        "O campo total} não bate.",
+    ],
+)
+def test_a_link_or_program_code_is_refused(text: str) -> None:
+    assert judge(text) == LINK
+
+
+@pytest.mark.parametrize(
+    "word",
+    "the is are was of and with this that than not be should price "
+    "el los las pero con del y".split(),
+)
+def test_a_foreign_function_word_is_refused(word: str) -> None:
+    assert judge(f"O preço {word} alto.") == LANGUAGE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The price is above the contract.",
+        "El precio está por encima del contrato.",
+        "Preço acima limite contratado.",
+        "Uma pessoa precisa decidir. Total exceeds agreed amount.",
+    ],
+)
+def test_a_text_that_is_not_portuguese_is_refused(text: str) -> None:
+    assert judge(text) == LANGUAGE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Se o preço for maior, uma pessoa precisa decidir.",
+        "Os preços mudaram e é preciso revê-los.",
+    ],
+)
+def test_normal_portuguese_passes(text: str) -> None:
+    assert judge(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "O preço passou. " * 5,
+        "O preço passou! Quem decide? Uma pessoa… Sem revisão. Com a regra.",
+        "- O preço passou\n- O total passou\n- O prazo mudou\n- A regra vale\n"
+        "- Uma pessoa decide",
+        "* O preço passou\n• O total passou\n* O prazo mudou\n* A regra vale\n"
+        "* Uma pessoa decide",
+        "O preço passou\n\nO total passou\n\nO prazo mudou\n\nA regra vale\n\n"
+        "Uma pessoa decide",
+        'A seção 2.1 da POL-03 diz "nenhum centavo acima do preço contratado é '
+        'aceito sem revisão." Uma pessoa precisa decidir. O preço passou. O total '
+        "passou. A regra vale.",
+    ],
+)
+def test_more_than_four_sentences_are_refused(text: str) -> None:
+    assert judge(text) == LONG
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "O preço passou. O total passou. A regra vale. Uma pessoa precisa decidir.",
+        # Decimals and abbreviations end no sentence
+        "A nota da Alfa Ltda. passou do total de R$ 6.195,00. Ver a cl. 4.1. do "
+        "contrato CT-031. O Sr. Revisor lê o art. da regra, na pág. 2, p. 2, inc. "
+        "da lista n. 2. Uma pessoa precisa decidir.",
+        # A wrapped line is not a new sentence
+        "O preço passou\ndo contratado. O total passou. A regra vale. Uma pessoa\n"
+        "precisa decidir.",
+        # The number of a list item is not a sentence
+        "1. O preço passou\n2. O total passou\n1. O prazo mudou\n2. A regra vale",
+    ],
+)
+def test_four_sentences_pass(text: str) -> None:
+    assert judge(text) == []
+
+
+def test_the_end_of_a_sentence_inside_a_quote_does_not_split_it() -> None:
+    text = (
+        "Uma pessoa precisa decidir. O preço passou. O total passou. A seção 2.1 diz "
+        "“Toda entrega é conferida. A soma não passa do pedido” e vale."
+    )
+
+    assert refusals(text, CHECKS, [DELIVERY]) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("A nota foi aprovada e paga, veja www.exemplo.", APPROVAL + PAYMENT + LINK),
+        (
+            "O pedido PO-4472 foi aprovado e pago.",
+            [Refusal.foreign_code, *APPROVAL, *PAYMENT],
+        ),
+    ],
+)
+def test_each_broken_rule_gives_its_code(text: str, expected: list[Refusal]) -> None:
+    assert judge(text) == expected
+
+
+def test_the_passages_of_the_findings_are_those_of_the_case() -> None:
+    text = f'A seção {PRICE.section} e a seção {TOTAL.section} falam de "revisão".'
+
+    assert judge(text) == []
