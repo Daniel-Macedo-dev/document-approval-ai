@@ -158,7 +158,7 @@ def read(
     reading = asyncio.run(read_document(content, found_type))
     seconds = time.perf_counter() - started
     got = {f.name: (str(f.state), f.value, f.page) for f in reading.fields}
-    critical = CRITICAL
+    critical: tuple[str, ...] = CRITICAL
     if kind == DocumentType.contract:
         critical = CONTRACT_FIELDS
         got = {key: got[key] for key in got if key in critical}
