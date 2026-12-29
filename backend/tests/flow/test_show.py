@@ -259,11 +259,22 @@ def test_the_limits_are_compared_with_the_total_as_read(
 
 
 def test_an_approver_without_a_level_approves_no_invoice(
-    session: Session, sender: uuid.UUID, client: TestClient
+    session: Session, sender: uuid.UUID
 ) -> None:
     case = a_case(session, sender)
+    document = session.get_one(Document, case.document_id)
+    # Never saved: the database refuses an approver without a level
+    user = User(
+        email=random_email(),
+        hashed_password="",
+        role=Role.approver,
+        approval_level=None,
+    )
 
-    assert Person(client, Role.approver).actions(case.id) == NO_APPROVE
+    assert refusal(session, user, case, document) == RefusalCode.above_limit
+    # The level is all that is missing
+    user.approval_level = 1
+    assert refusal(session, user, case, document) is None
 
 
 @pytest.mark.parametrize(

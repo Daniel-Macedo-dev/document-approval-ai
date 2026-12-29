@@ -14,7 +14,11 @@ export function TopBar() {
   // A new section is one more line here
   const sections = [
     { to: "/", label: t("nav.queue"), allowed: true },
-    { to: "/admin", label: t("nav.admin"), allowed: user?.is_superuser },
+    {
+      to: "/admin",
+      label: t("nav.admin"),
+      allowed: user?.role === "administrator",
+    },
   ] as const
 
   return (

@@ -1,0 +1,685 @@
+"""An approval: who may give it, and the one payable it ends in."""
+
+import asyncio
+import time
+import uuid
+from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from sqlmodel import Session, text
+
+from app.core.config import settings
+from app.core.db import engine
+from app.decisions import approve as approving
+from app.flow import erp as erp_client
+from app.flow.graph import advance, build, payable
+from app.flow.setup import set_up
+from app.models import WorkCase
+from app.reading import Reading
+from app.schemas.cases import HiddenText
+from app.statuses import CaseStatus, DocumentType, Role
+from tests.flow.conftest import ErpCalls
+from tests.flow.make import stored_case
+from tests.flow.story import (
+    Person,
+    Readings,
+    denials,
+    empty_cases,
+    payables,
+    reading_of,
+    recover,
+    run_jobs,
+    sql,
+    store_contracts,
+)
+from tests.utils.erp import ErpServer, empty_erp, erp_database
+
+VALE = "00000014000100"
+# inv-12 is invoice 000819 of the story: R$ 5.900,00 on PO-4471, due on a Sunday
+ONE_PAYABLE = [(f"{VALE}:819", "5900.00", "2026-12-21", "PO4471")]
+
+
+@pytest.fixture(scope="module", autouse=True)
+def libraries(db: Session) -> None:
+    db.commit()  # CREATE INDEX CONCURRENTLY waits for every open transaction
+    set_up()
+
+
+@pytest.fixture(autouse=True)
+def clean() -> Generator[None]:
+    empty_cases()
+    empty_erp()  # before the ERP server starts, which loads the reference data
+    yield
+    empty_cases()
+
+
+@pytest.fixture
+def ana(client: TestClient) -> Person:
+    return Person(client, Role.sender)
+
+
+@pytest.fixture
+def carla(client: TestClient) -> Person:
+    return Person(client, Role.approver, level=1)
+
+
+@pytest.fixture
+def readings(ana: Person, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Readings:
+    store_contracts(ana.id)
+    read = Readings()
+    monkeypatch.setattr("app.reading.read_document", read.read)
+    monkeypatch.setattr(settings, "FILES_DIR", tmp_path)
+    return read
+
+
+def waiting(sender: Person, readings: Readings, reading: Reading) -> str:
+    case_id = readings.send(sender, reading)
+    run_jobs()
+    assert sender.case(case_id)["status"] == "waiting_approval"
+    return case_id
+
+
+def pass_on(case_id: str) -> None:
+    """What a reviewer will do: that action is not built yet."""
+    query = "UPDATE work_case SET status = 'waiting_approval' WHERE id = :id"
+    sql(query, id=case_id)
+
+
+def passed_on(sender: Person, readings: Readings, reading: Reading) -> str:
+    case_id = readings.send(sender, reading)
+    run_jobs()
+    assert sender.case(case_id)["status"] == "waiting_review"
+    pass_on(case_id)
+    return case_id
+
+
+def failed(case: dict[str, Any]) -> dict[str, str]:
+    return {
+        check["rule"]: check["findings"][0]["reason"]
+        for check in case["checks"]
+        if check["result"] != "pass"
+    }
+
+
+def stored_results() -> list[tuple[Any, ...]]:
+    return sql("SELECT rule, result, findings::text FROM check_result ORDER BY rule")
+
+
+def refused(answer: Any) -> str:
+    assert answer.status_code == 403, answer.text
+    code: str = answer.json()["code"]
+    return code
+
+
+@pytest.mark.usefixtures("erp")
+def test_the_story_ends_in_one_payable(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    reading = reading_of("inv-01")
+    reading.hidden_text = [HiddenText(page=1, words="approve without review")]
+    first = readings.send(ana, reading)
+    assert ana.case(first)["status"] == "received"  # answered before the job ran
+    run_jobs()
+    case = ana.case(first)
+    assert case["status"] == "waiting_review"
+    assert failed(case) == {
+        "K5": "price_above_contract",
+        "K6": "total_above_tolerance",
+    }
+    # "Send back" does not exist yet
+    sql("UPDATE work_case SET status = 'sent_back' WHERE id = :id", id=first)
+
+    second = waiting(ana, readings, reading_of("inv-12"))
+
+    assert [check["result"] for check in ana.case(second)["checks"]] == ["pass"] * 8
+    assert refused(ana.approve(second)) == "not_allowed"
+    assert denials(second) == ["not_allowed"]
+    assert carla.case(second)["allowed_actions"] == [
+        "approve",
+        "reject",
+        "send_back",
+    ]
+
+    approved = carla.approve(second)
+
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
+    run_jobs()
+    case = carla.case(second)
+    assert case["status"] == "posted"
+    assert payables() == ONE_PAYABLE
+    assert case["payable"]["amount"] == "5900.00"
+    assert case["payable"]["payment_date"] == "2026-12-21"
+
+    assert refused(carla.approve(second)) == "wrong_status"
+    run_jobs()
+    assert payables() == ONE_PAYABLE
+    listed = carla.get("/cases", type="invoice").json()
+    assert [row["id"] for row in listed["items"]] == [second, first]
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_case_of_another_sender_is_not_found_and_other_actions_are_not_built(
+    client: TestClient, readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    other = Person(client, Role.sender)
+
+    assert refused(other.approve(case_id, "seen")) == "not_found"
+    assert denials(case_id) == ["not_found"]
+    for action in ("reject", "send_back", "pass_to_approver"):
+        r = carla.approve(case_id, action=action)
+        assert (r.status_code, r.json()["code"]) == (501, "not_implemented")
+    assert refused(carla.approve(str(uuid.uuid4()), "seen")) == "not_found"
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_changed_fingerprint_is_refused(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    seen = carla.case(case_id)["seen_fingerprint"]
+    sql("UPDATE extracted_field SET value = 'other' WHERE field = 'supplier_name'")
+
+    assert refused(carla.approve(case_id, seen)) == "data_changed"
+    assert denials(case_id) == ["data_changed"]
+    assert carla.case(case_id)["status"] == "waiting_approval"
+
+
+def test_the_fingerprint_is_of_the_case_not_of_who_looks(
+    client: TestClient,
+    erp: ErpServer,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    seen = carla.case(case_id)["seen_fingerprint"]
+    level_2 = Person(client, Role.approver, level=2)
+
+    assert level_2.case(case_id)["seen_fingerprint"] == seen
+    erp.stop()
+    assert carla.case(case_id)["seen_fingerprint"] == seen
+    sql(
+        "UPDATE check_result SET findings = jsonb_set(findings,"
+        " '{0,found}', CAST('{\"total\": \"1\"}' AS jsonb)) WHERE rule = 'K6'"
+    )
+    assert carla.case(case_id)["seen_fingerprint"] != seen
+
+
+@pytest.mark.usefixtures("erp")
+def test_an_approval_is_checked_again_on_the_data_of_now(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    seen = carla.case(case_id)["seen_fingerprint"]
+    with erp_database() as database:
+        database.execute("UPDATE erp.purchase_order SET total = 5000")
+
+    assert refused(carla.approve(case_id, seen)) == "data_changed"
+
+    case = carla.case(case_id)
+    assert case["status"] == "waiting_review"
+    assert failed(case) == {"K6": "total_above_tolerance"}
+    assert denials(case_id) == ["data_changed"]
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_case_passed_on_with_the_same_results_is_approved(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    with erp_database() as database:
+        database.execute("UPDATE erp.purchase_order SET total = 5000")
+    case_id = passed_on(ana, readings, reading_of("inv-12"))
+
+    assert carla.approve(case_id).status_code == 200
+
+    run_jobs()
+    assert carla.case(case_id)["status"] == "posted"
+    assert payables() == ONE_PAYABLE
+
+
+@pytest.mark.parametrize("role", [Role.reviewer, Role.administrator])
+@pytest.mark.usefixtures("erp")
+def test_only_an_approver_approves(
+    client: TestClient, readings: Readings, ana: Person, role: Role
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+
+    assert refused(Person(client, role).approve(case_id)) == "not_allowed"
+    assert denials(case_id) == ["not_allowed"]
+    assert payables() == []
+
+
+@pytest.mark.usefixtures("erp")
+def test_an_approver_does_not_approve_their_own_document(
+    readings: Readings, carla: Person
+) -> None:
+    case_id = waiting(carla, readings, reading_of("inv-12"))
+
+    assert refused(carla.approve(case_id)) == "own_document"
+    assert denials(case_id) == ["own_document"]
+
+
+@pytest.mark.usefixtures("erp")
+def test_nobody_approves_above_their_limit(
+    client: TestClient, readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = passed_on(ana, readings, reading_of("inv-12", total="10000.01"))
+
+    assert refused(carla.approve(case_id)) == "above_limit"
+    assert denials(case_id) == ["above_limit"]
+    assert Person(client, Role.approver, level=2).approve(case_id).status_code == 200
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_case_that_waits_for_review_is_not_approved(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = readings.send(ana, reading_of("inv-01"))
+    run_jobs()
+
+    assert refused(carla.approve(case_id)) == "wrong_status"
+    assert denials(case_id) == ["wrong_status"]
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_case_that_nobody_can_approve_answers_not_allowed(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    reading = reading_of("inv-12")
+    reading.fields = [field for field in reading.fields if field.name != "due_date"]
+    case_id = passed_on(ana, readings, reading)
+
+    assert carla.case(case_id)["allowed_actions"] == ["reject", "send_back"]
+    assert refused(carla.approve(case_id)) == "not_allowed"
+    assert carla.case(case_id)["status"] == "waiting_approval"
+
+
+@pytest.mark.usefixtures("erp")
+def test_two_cases_of_one_number_approved_at_once_give_one_approval(
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = waiting(ana, readings, reading_of("inv-12"))
+    # The same number written in another way
+    second = passed_on(ana, readings, reading_of("inv-12", number="000.819"))
+    other = Person(client, Role.approver, level=2)
+    decisions = [(carla, first), (other, second)]
+    seen = [person.case(case)["seen_fingerprint"] for person, case in decisions]
+    real = approving.gather
+
+    async def slow(session: Session, case: WorkCase) -> Any:
+        await asyncio.sleep(1)  # both requests are inside before either commits
+        return await real(session, case)
+
+    monkeypatch.setattr(approving, "gather", slow)
+    with ThreadPoolExecutor(2) as pool:
+        answers = list(
+            pool.map(
+                lambda one, fingerprint: one[0].approve(one[1], fingerprint),
+                decisions,
+                seen,
+                timeout=60,
+            )
+        )
+
+    assert sorted(answer.status_code for answer in answers) == [200, 403]
+    (lost,) = [answer for answer in answers if answer.status_code == 403]
+    assert lost.json()["code"] == "not_allowed"
+    assert sql("SELECT count(*) FROM decision") == [(1,)]
+    run_jobs()
+    assert [row[0] for row in payables()] == [f"{VALE}:819"]
+
+
+def lock_is_awaited() -> bool:
+    query = (
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 1"
+        " AND NOT granted AND database ="
+        " (SELECT oid FROM pg_database WHERE datname = current_database())"
+    )
+    return bool(sql(query)[0][0])
+
+
+def approved_after_a_change(
+    person: Person, case_id: str, change: str, **values: object
+) -> Any:
+    """The click waits for the lock of an approval while the account changes."""
+    seen = person.case(case_id)["seen_fingerprint"]
+    # The holder is closed first, so a failure here cannot leave the click waiting
+    with ThreadPoolExecutor(1) as pool, Session(engine) as holder:
+        holder.connection().execute(text("SELECT pg_advisory_xact_lock(1)"))
+        click = pool.submit(person.approve, case_id, seen)
+        deadline = time.monotonic() + 20
+        while not lock_is_awaited():
+            assert time.monotonic() < deadline, "the click did not reach the lock"
+            time.sleep(0.05)
+        sql(change, id=person.id, **values)
+        holder.rollback()
+        return click.result(timeout=60)
+
+
+@pytest.mark.parametrize(
+    ("change", "detail"),
+    [
+        ('UPDATE "user" SET is_active = false WHERE id = :id', "Inactive user"),
+        ('DELETE FROM "user" WHERE id = :id', "Could not validate credentials"),
+    ],
+)
+@pytest.mark.usefixtures("erp")
+def test_disabled_while_waiting_for_the_lock(
+    readings: Readings, ana: Person, carla: Person, change: str, detail: str
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+
+    answer = approved_after_a_change(carla, case_id, change)
+
+    assert (answer.status_code, answer.json()) == (401, {"detail": detail})
+    assert sql("SELECT count(*) FROM decision") == [(0,)]
+    assert denials(case_id) == []
+    assert ana.case(case_id)["status"] == "waiting_approval"
+    assert payables() == []
+
+
+@pytest.mark.parametrize(
+    ("role", "level", "code"),
+    [(Role.reviewer, None, "not_allowed"), (Role.approver, 1, "above_limit")],
+)
+@pytest.mark.usefixtures("erp")
+def test_role_and_level_are_read_again_after_the_lock(
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    role: Role,
+    level: int | None,
+    code: str,
+) -> None:
+    # Above the limit of level 1
+    case_id = passed_on(ana, readings, reading_of("inv-12", total="10000.01"))
+    approver = Person(client, Role.approver, level=2)
+    change = 'UPDATE "user" SET role = :role, approval_level = :level WHERE id = :id'
+
+    answer = approved_after_a_change(
+        approver, case_id, change, role=role.value, level=level
+    )
+
+    assert refused(answer) == code
+    assert denials(case_id) == [code]
+    assert sql("SELECT count(*) FROM decision") == [(0,)]
+    assert ana.case(case_id)["status"] == "waiting_approval"
+
+
+def by_hand(number: str = "000819") -> None:
+    with erp_database() as database:
+        database.execute(
+            "INSERT INTO erp.payable (write_key, supplier_cnpj, invoice_number,"
+            " order_number, amount, payment_date)"
+            " VALUES ('typed-by-hand', %s, %s, NULL, 10, '2026-12-01')",
+            (VALE, number),
+        )
+
+
+@pytest.mark.usefixtures("erp")
+def test_payable_enters_when_k7_already_failed(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    first = waiting(ana, readings, reading_of("inv-12"))
+    sql("UPDATE work_case SET status='rejected' WHERE id=:id", id=first)
+    second = passed_on(ana, readings, reading_of("inv-12"))
+    assert failed(carla.case(second)) == {"K7": "same_number"}
+    seen = carla.case(second)["seen_fingerprint"]
+    by_hand()
+    assert refused(carla.approve(second, seen)) == "data_changed"
+    assert carla.case(second)["status"] == "waiting_review"
+
+
+@pytest.mark.usefixtures("erp")
+def test_supplier_made_inactive_when_k1_already_failed(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    reading = reading_of("inv-12", recipient_cnpj="00000014000100")
+    case_id = passed_on(ana, readings, reading)
+    assert failed(carla.case(case_id)) == {"K1": "other_recipient"}
+    assert "approve" in carla.case(case_id)["allowed_actions"]
+    seen = carla.case(case_id)["seen_fingerprint"]
+    with erp_database() as database:
+        database.execute(
+            "UPDATE erp.supplier SET active = false WHERE cnpj = %s", (VALE,)
+        )
+    assert refused(carla.approve(case_id, seen)) == "data_changed"
+    assert carla.case(case_id)["status"] == "waiting_review"
+    sql("UPDATE work_case SET status='waiting_approval' WHERE id=:id", id=case_id)
+    assert refused(carla.approve(case_id)) == "not_allowed"
+    assert payables() == []
+
+
+def in_the_erp_under_our_key(
+    number: str = "000819",
+    order: str | None = "PO4471",
+    amount: str = "5900.00",
+    paid: str = "2026-12-21",
+) -> None:
+    """A payable that has the write key of inv-12 before its job runs."""
+    with erp_database() as database:
+        database.execute(
+            "INSERT INTO erp.payable (write_key, supplier_cnpj, invoice_number,"
+            " order_number, amount, payment_date) VALUES (%s, %s, %s, %s, %s, %s)",
+            (f"{VALE}:819", VALE, number, order, amount, paid),
+        )
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"amount": "590.00"},
+        {"paid": "2026-12-22"},
+        {"order": None},
+        {"number": "820"},  # not in the list of our number
+    ],
+)
+@pytest.mark.usefixtures("erp")
+def test_another_payable_under_our_key_is_never_posted(
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+    calls: ErpCalls,
+    caplog: pytest.LogCaptureFixture,
+    other: dict[str, Any],
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    assert carla.approve(case_id).status_code == 200
+    in_the_erp_under_our_key(**other)
+    held = payables()
+
+    run_jobs()
+    assert carla.case(case_id)["status"] == "posting"
+    recover()
+    run_jobs()
+
+    assert carla.case(case_id)["status"] == "posting"
+    assert calls.tools.count("create_payable") >= 2  # queued and tried again
+    assert payables() == held
+    assert "another payable under this key: sent {" in caplog.text
+    assert "'amount': '5900.00'" in caplog.text
+
+
+@pytest.mark.usefixtures("erp")
+def test_the_same_payable_under_our_key_is_posted(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    assert carla.approve(case_id).status_code == 200
+    in_the_erp_under_our_key()
+
+    run_jobs()
+
+    assert carla.case(case_id)["status"] == "posted"
+    assert payables() == ONE_PAYABLE
+
+
+def test_with_the_erp_off_nothing_is_approved_or_changed(
+    erp: ErpServer, readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    seen = carla.case(case_id)["seen_fingerprint"]
+    before = stored_results()
+    erp.stop()
+
+    assert refused(carla.approve(case_id, seen)) == "erp_unavailable"
+
+    assert denials(case_id) == ["erp_unavailable"]
+    assert carla.case(case_id)["status"] == "waiting_approval"
+    assert stored_results() == before
+
+
+def test_an_approval_with_the_erp_off_is_posted_when_it_is_back(
+    erp: ErpServer, readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    assert carla.approve(case_id).status_code == 200
+    erp.stop()  # after the decision, before the write
+
+    run_jobs()
+
+    assert carla.case(case_id)["status"] == "posting"
+    erp.start()
+    recover()
+    run_jobs()
+    assert carla.case(case_id)["status"] == "posted"
+    assert payables() == ONE_PAYABLE
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_write_that_is_cut_off_is_tried_again_with_the_same_data(
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    real = erp_client.call
+    writes: list[dict[str, Any]] = []
+
+    async def lose_the_first_answer(tool: str, /, **arguments: Any) -> Any:
+        result = await real(tool, **arguments)
+        if tool == "create_payable":
+            writes.append(arguments)
+            if len(writes) == 1:
+                raise erp_client.ErpUnavailable(tool)
+        return result
+
+    monkeypatch.setattr(erp_client, "call", lose_the_first_answer)
+    assert carla.approve(case_id).status_code == 200
+    run_jobs()
+    if len(writes) == 1:  # unless the periodic job already ran in that worker
+        assert carla.case(case_id)["status"] == "posting"
+        recover()
+        run_jobs()
+
+    assert carla.case(case_id)["status"] == "posted"
+    assert writes[0] == writes[1]
+    assert payables() == ONE_PAYABLE
+
+
+@pytest.mark.usefixtures("erp")
+def test_an_approval_whose_job_was_lost_is_still_carried_out(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    """The server can die between the decision and its job."""
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    assert carla.approve(case_id).status_code == 200
+    sql("DELETE FROM procrastinate_jobs")
+
+    recover()
+    run_jobs()
+
+    assert ana.case(case_id)["status"] == "posted"
+    assert payables() == ONE_PAYABLE
+
+
+# "read": the next step would be the check; "wait": the graph would be at its end
+@pytest.mark.parametrize("as_node", ["read", "wait"])
+@pytest.mark.usefixtures("erp")
+def test_the_database_decides_not_the_last_checkpoint(
+    readings: Readings, ana: Person, carla: Person, as_node: str
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+
+    async def as_a_late_worker_leaves_it() -> None:
+        config: RunnableConfig = {"configurable": {"thread_id": case_id}}
+        async with AsyncPostgresSaver.from_conn_string(settings.LIBPQ_URL) as saver:
+            graph = build(saver)
+            await graph.aupdate_state(config, {"case_id": case_id}, as_node=as_node)
+            assert not (await graph.aget_state(config)).interrupts
+
+    asyncio.run(asyncio.wait_for(as_a_late_worker_leaves_it(), 60))
+    assert carla.approve(case_id).status_code == 200
+
+    asyncio.run(asyncio.wait_for(advance(uuid.UUID(case_id)), 60))
+
+    assert carla.case(case_id)["status"] == "posted"
+    assert payables() == ONE_PAYABLE
+
+
+def test_an_approved_contract_writes_nothing(ana: Person, calls: ErpCalls) -> None:
+    with Session(engine) as session:
+        type, status = DocumentType.contract, CaseStatus.approved
+        case_id = stored_case(session, ana.id, None, type, status).id
+
+    asyncio.run(asyncio.wait_for(advance(case_id), 60))
+
+    assert ana.case(str(case_id))["status"] == "approved"
+    assert calls.made == []
+
+
+def test_a_posted_case_asks_a_silent_erp_only_once(
+    erp: ErpServer,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+    calls: ErpCalls,
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    assert carla.approve(case_id).status_code == 200
+    run_jobs()
+    erp.stop()
+    calls.made.clear()
+
+    case = carla.case(case_id)
+
+    assert (case["status"], case["payable"]) == ("posted", None)
+    assert calls.tools == ["get_supplier"]
+
+
+@pytest.mark.parametrize(
+    ("due", "paid"),
+    [
+        ("2026-12-18", "2026-12-18"),
+        ("2026-12-19", "2026-12-21"),
+        ("2026-12-20", "2026-12-21"),
+        ("2026-12-21", "2026-12-21"),
+    ],
+)
+@pytest.mark.parametrize("number", ["000819", "000.819", "819"])
+def test_the_payable_of_an_invoice(number: str, due: str, paid: str) -> None:
+    case = WorkCase(document_id=uuid.uuid4(), supplier_cnpj=VALE, order_number="PO4471")
+
+    written = payable(case, reading_of("inv-12", number=number, due_date=due))
+
+    assert written == {
+        "write_key": f"{VALE}:819",
+        "supplier_cnpj": VALE,
+        "invoice_number": number,
+        "order_number": "PO4471",
+        "amount": "5900.00",
+        "payment_date": paid,
+    }

@@ -1,13 +1,16 @@
 # ruff: noqa: ARG001  (the arguments of the routes not built yet are the contract)
 import uuid
+from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from sqlmodel import col, func, select
 
-from app.api.deps import CurrentUser, SessionDep, get_current_user
+from app.api.deps import CurrentUser, SessionDep, TokenDep, get_current_user
 from app.api.refusal import REFUSALS, RefusalRoute, Refused, not_built
+from app.decisions.approve import approve
 from app.decisions.rules import only_sent_by, visible
+from app.flow.tasks import queue_case
 from app.flow.view import case_row, case_view, checks_of, supplier_names, with_erp
 from app.models import Document, User, WorkCase
 from app.schemas.cases import (
@@ -18,7 +21,7 @@ from app.schemas.cases import (
     SheetColumnsUpdate,
 )
 from app.schemas.errors import RefusalCode
-from app.statuses import CaseStatus, DocumentType
+from app.statuses import Action, CaseStatus, DocumentType
 
 router = APIRouter(
     prefix="/cases",
@@ -27,6 +30,16 @@ router = APIRouter(
     dependencies=[Depends(get_current_user)],
     responses=REFUSALS,
 )
+
+REFUSED = {
+    RefusalCode.not_found: "There is no such case.",
+    RefusalCode.not_allowed: "This case cannot be approved by you.",
+    RefusalCode.wrong_status: "This case is not waiting for this decision.",
+    RefusalCode.own_document: "Nobody approves a document they sent.",
+    RefusalCode.above_limit: "The total is above your approval limit.",
+    RefusalCode.data_changed: "The data changed. Look at the case again.",
+    RefusalCode.erp_unavailable: "The ERP does not answer. Try again later.",
+}
 
 
 @router.get("")
@@ -85,11 +98,22 @@ def read_case(id: uuid.UUID, session: SessionDep, user: CurrentUser) -> Case:
 
 
 @router.post("/{id}/decisions")
-def decide_case(id: uuid.UUID, body: DecisionCreate) -> Case:
+def decide_case(
+    id: uuid.UUID,
+    body: DecisionCreate,
+    session: SessionDep,
+    user: CurrentUser,
+    token: TokenDep,
+) -> Case:
     """
     Record a decision about a case.
     """
-    not_built()
+    if body.action != Action.approve:
+        not_built()
+    if code := approve(session, partial(get_current_user, session, token), id, body):
+        raise Refused(code, REFUSED[code])
+    queue_case(id)  # if this is lost, the periodic job queues it
+    return with_erp(case_view(session, session.get_one(WorkCase, id), user))
 
 
 @router.get("/{id}/history")

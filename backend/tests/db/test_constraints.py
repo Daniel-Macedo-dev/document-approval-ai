@@ -74,6 +74,12 @@ def test_a_run_status_outside_the_four_is_refused(database: Engine) -> None:
     [
         ("role = 'root'", "ck_user_role"),
         ("approval_level = 3", "ck_user_approval_level"),
+        ("approval_level = 1", "ck_user_approval_level"),  # a sender has none
+        ("role = 'approver'", "ck_user_approval_level"),
+        ("role = 'approver', approval_level = 0", "ck_user_approval_level"),
+        ("role = 'approver', approval_level = 3", "ck_user_approval_level"),
+        ("role = 'reviewer', approval_level = 1", "ck_user_approval_level"),
+        ("role = 'administrator', approval_level = 2", "ck_user_approval_level"),
     ],
 )
 def test_a_user_outside_the_roles_and_levels_is_refused(
@@ -83,6 +89,16 @@ def test_a_user_outside_the_roles_and_levels_is_refused(
         add_user(session)
         with pytest.raises(IntegrityError, match=constraint):
             session.connection().execute(text(f'UPDATE "user" SET {assignment}'))
+
+
+@pytest.mark.parametrize("level", [1, 2])
+def test_an_approver_has_level_one_or_two(database: Engine, level: int) -> None:
+    with Session(database) as session:
+        add_user(session)
+        session.connection().execute(
+            text(f"UPDATE \"user\" SET role = 'approver', approval_level = {level}")
+        )
+        session.commit()
 
 
 @pytest.mark.parametrize(("item", "price"), [("P-204", None), (None, "118.00")])

@@ -173,7 +173,8 @@ def with_erp(view: Case) -> Case:
     if not number:
         return view
     view.supplier_name = supplier_names({number}).get(number)
-    if view.status == CaseStatus.posted and view.document.number:
+    # Without a name the ERP is not answering: do not wait for it a second time
+    if view.status == CaseStatus.posted and view.supplier_name and view.document.number:
         try:
             payables = asyncio.run(
                 erp.call(

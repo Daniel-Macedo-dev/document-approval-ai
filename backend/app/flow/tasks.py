@@ -7,6 +7,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
 from procrastinate import (
     App,
@@ -15,12 +16,15 @@ from procrastinate import (
     RetryStrategy,
     SyncPsycopgConnector,
 )
+from sqlalchemy.exc import DBAPIError
 from sqlmodel import Session, text
 
 from app.core.config import settings
 from app.core.db import engine
-from app.flow.graph import advance
+from app.flow import erp
+from app.flow.graph import TO_POST, advance
 from app.flow.store import give_up
+from app.models import WorkCase
 
 logger = logging.getLogger(__name__)
 # Finished jobs are removed: recover alone would leave one every 10 seconds
@@ -31,16 +35,29 @@ app = App(
 
 RETRIES = 5
 STALLED_AFTER_SECONDS = 30
+# Longer than any honest run of a job: the model alone may take 10 minutes
+STUCK_AFTER_SECONDS = 30 * 60
 # Any number that no other advisory lock of this database uses
 RECOVERY_LOCK = 7_301_001
-# Cases that are on their way and have no job waiting or running, and whether a
-# job of theirs has failed
+# The database ends the transaction of that lock when it is idle for longer, as
+# it is for a whole recover. An honest one ends well inside this
+RECOVERY_IDLE_SECONDS = 60
+STUCK = """
+SELECT j.id FROM procrastinate_jobs j
+WHERE j.task_name = 'process_case' AND j.status = 'doing'
+  AND (SELECT max(e.at) FROM procrastinate_events e
+       WHERE e.job_id = j.id AND e.type = 'started')
+      < now() - :seconds * interval '1 second'
+"""
+# Cases that a job must move and that have none waiting or running, and whether
+# a job of theirs has failed
 LOST = """
 SELECT c.id,
        EXISTS (SELECT 1 FROM procrastinate_jobs j
                WHERE j.lock = c.id::text AND j.status = 'failed') AS failed
-FROM work_case c
-WHERE c.status IN ('received', 'reading', 'checking')
+FROM work_case c JOIN document d ON d.id = c.document_id
+WHERE (c.status IN ('received', 'reading', 'checking', 'posting')
+       OR (c.status = 'approved' AND d.type = 'invoice'))
   AND NOT EXISTS (SELECT 1 FROM procrastinate_jobs j
                   WHERE j.lock = c.id::text AND j.status IN ('todo', 'doing'))
 """
@@ -48,7 +65,7 @@ WHERE c.status IN ('received', 'reading', 'checking')
 
 def _give_up(case_id: uuid.UUID) -> None:
     with Session(engine) as session:
-        give_up(session, case_id)
+        give_up(session, case_id)  # nothing for an approved or a posting case
         session.commit()
 
 
@@ -58,6 +75,12 @@ async def _hand_to_a_person(case_id: uuid.UUID) -> None:
     await advance(case_id)
 
 
+def _to_post(case_id: uuid.UUID) -> bool:
+    with Session(engine) as session:
+        case = session.get(WorkCase, case_id)
+        return case is not None and case.status in TO_POST
+
+
 @app.task(
     name="process_case",
     retry=RetryStrategy(max_attempts=RETRIES, wait=10),
@@ -65,6 +88,12 @@ async def _hand_to_a_person(case_id: uuid.UUID) -> None:
 )
 async def process_case(context: JobContext, case_id: str) -> None:
     key = uuid.UUID(case_id)
+    if await asyncio.to_thread(_to_post, key):  # never goes back to a person
+        try:
+            await advance(key)
+        except erp.ErpUnavailable:  # the case stays posting, and is queued again
+            logger.warning("The ERP did not answer for case %s", key, exc_info=True)
+        return
     attempts = context.job.attempts  # the runs before this one
     if attempts > RETRIES:
         # recover retries the job of a dead worker with no limit
@@ -90,9 +119,17 @@ def queue_case(case_id: uuid.UUID) -> None:
 
 
 def _lock_recovery(session: Session) -> bool:
+    connection = session.connection()
+    idle = text("SELECT set_config('idle_in_transaction_session_timeout', :t, true)")
+    connection.execute(idle, {"t": f"{RECOVERY_IDLE_SECONDS}s"})
     query = text("SELECT pg_try_advisory_xact_lock(:key)")
-    values = {"key": RECOVERY_LOCK}
-    return session.connection().execute(query, values).scalar_one() is True
+    return connection.execute(query, {"key": RECOVERY_LOCK}).scalar_one() is True
+
+
+def _stuck_jobs() -> Sequence[int]:
+    with Session(engine) as session:
+        values = {"seconds": STUCK_AFTER_SECONDS}
+        return session.connection().execute(text(STUCK), values).scalars().all()
 
 
 def _lost_cases() -> Sequence[tuple[uuid.UUID, bool]]:
@@ -106,10 +143,15 @@ def _lost_cases() -> Sequence[tuple[uuid.UUID, bool]]:
 async def recover(timestamp: int) -> None:  # noqa: ARG001
     # Two of these jobs can overlap, and only one may work. Not a Procrastinate
     # lock, which a stalled job would hold for ever: this one dies with its
-    # connection
+    # transaction
     with Session(engine) as session:
-        if await asyncio.to_thread(_lock_recovery, session):
-            await _recover()
+        if not await asyncio.to_thread(_lock_recovery, session):
+            return
+        await _recover()
+        try:
+            session.commit()  # frees the lock
+        except DBAPIError:  # the database ended the transaction meanwhile
+            logger.warning("Recovery took so long that it lost its lock", exc_info=True)
 
 
 async def _recover() -> None:
@@ -117,8 +159,11 @@ async def _recover() -> None:
     stalled = await app.job_manager.get_stalled_jobs(
         seconds_since_heartbeat=STALLED_AFTER_SECONDS
     )
-    for job in stalled:
-        await app.job_manager.retry_job(job)
+    # So does one whose end could not be written, though its worker still beats.
+    # A run that is in fact alive does no harm: each step locks and looks again
+    stuck = await asyncio.to_thread(_stuck_jobs)
+    for job_id in {job.id for job in stalled if job.id} | set(stuck):
+        await app.job_manager.retry_job_by_id_async(job_id, retry_at=datetime.now(UTC))
     # The server can stop between the commit of a route and its job.
     # In a thread, so that a slow query does not stop the heartbeat
     for case_id, failed in await asyncio.to_thread(_lost_cases):

@@ -11,6 +11,7 @@ from app import crud
 from app.core import security
 from app.core.config import settings
 from app.models import User, UserCreate
+from app.statuses import Role
 from tests.utils.user import user_authentication_headers
 from tests.utils.utils import (
     get_superuser_token_headers,
@@ -117,16 +118,24 @@ def create_administrator(
 ) -> tuple[User, dict[str, str]]:
     email = random_email()
     password = random_lower_string()
-    user_in = UserCreate(email=email, password=password, is_superuser=True)
+    user_in = UserCreate(email=email, password=password, role=Role.administrator)
     user = crud.create_user(session=db, user_create=user_in)
     headers = user_authentication_headers(client=client, email=email, password=password)
     return user, headers
 
 
-@pytest.mark.parametrize("value", [False, None])
-@pytest.mark.parametrize("field", ["is_active", "is_superuser"])
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("is_active", False),
+        ("is_active", None),
+        ("role", "sender"),
+        ("role", "reviewer"),
+        ("role", "approver"),
+    ],
+)
 def test_administrator_cannot_switch_off_or_demote_own_account(
-    client: TestClient, db: Session, field: str, value: bool | None
+    client: TestClient, db: Session, field: str, value: bool | str | None
 ) -> None:
     admin, headers = create_administrator(client, db)
 
@@ -136,19 +145,20 @@ def test_administrator_cannot_switch_off_or_demote_own_account(
         json={"full_name": "Changed Name", field: value},
     )
 
-    assert r.status_code == 400
+    assert r.status_code == 403
     assert r.json() == {
-        "detail": "Administrators cannot switch off or demote their own account"
+        "code": "not_allowed",
+        "detail": "Administrators cannot switch off or demote their own account",
     }
     db.refresh(admin)
     assert admin.is_active is True
-    assert admin.is_superuser is True
+    assert admin.role == Role.administrator
     assert admin.full_name is None
 
 
-@pytest.mark.parametrize("flags", [{}, {"is_active": True, "is_superuser": True}])
+@pytest.mark.parametrize("flags", [{}, {"is_active": True, "role": "administrator"}])
 def test_administrator_can_still_edit_own_account(
-    client: TestClient, db: Session, flags: dict[str, bool]
+    client: TestClient, db: Session, flags: dict[str, bool | str]
 ) -> None:
     admin, headers = create_administrator(client, db)
 
@@ -162,4 +172,4 @@ def test_administrator_can_still_edit_own_account(
     db.refresh(admin)
     assert admin.full_name == "Changed Name"
     assert admin.is_active is True
-    assert admin.is_superuser is True
+    assert admin.role == Role.administrator

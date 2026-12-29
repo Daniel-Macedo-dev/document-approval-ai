@@ -49,17 +49,17 @@ def run(engine: Engine, *command: str) -> str:
     return result.stderr
 
 
-def accounts(engine: Engine) -> list[tuple[str, bool]]:
+def accounts(engine: Engine) -> list[tuple[str, Role]]:
     with Session(engine) as session:
         users = session.exec(select(User)).all()
-        return [(user.email, user.is_superuser) for user in users]
+        return [(user.email, user.role) for user in users]
 
 
-def change_only_user(engine: Engine, *, email: str, is_superuser: bool) -> None:
+def change_only_user(engine: Engine, *, email: str, role: Role) -> None:
     with Session(engine) as session:
         user = session.exec(select(User)).one()
         user.email = email
-        user.is_superuser = is_superuser
+        user.role = role
         session.add(user)
         session.commit()
 
@@ -71,14 +71,12 @@ def test_empty_database_gets_exactly_one_administrator(scratch: Engine) -> None:
     run(scratch, "app/initial_data.py")
     run(scratch, "app/initial_data.py")
 
-    assert accounts(scratch) == [(settings.FIRST_SUPERUSER, True)]
-    with Session(scratch) as session:
-        assert session.exec(select(User.role)).one() == Role.administrator
+    assert accounts(scratch) == [(settings.FIRST_SUPERUSER, Role.administrator)]
 
-    change_only_user(scratch, email="renamed@example.com", is_superuser=True)
+    change_only_user(scratch, email="renamed@example.com", role=Role.administrator)
     run(scratch, "app/initial_data.py")
 
-    assert accounts(scratch) == [("renamed@example.com", True)]
+    assert accounts(scratch) == [("renamed@example.com", Role.administrator)]
 
 
 def test_deleted_first_administrator_is_not_recreated(scratch: Engine) -> None:
@@ -88,7 +86,7 @@ def test_deleted_first_administrator_is_not_recreated(scratch: Engine) -> None:
         first = session.exec(select(User)).one()
         second = User(
             email="second@example.com",
-            is_superuser=True,
+            role=Role.administrator,
             hashed_password=first.hashed_password,
         )
         session.add(second)
@@ -97,15 +95,15 @@ def test_deleted_first_administrator_is_not_recreated(scratch: Engine) -> None:
 
     run(scratch, "app/initial_data.py")
 
-    assert accounts(scratch) == [("second@example.com", True)]
+    assert accounts(scratch) == [("second@example.com", Role.administrator)]
 
 
 def test_ordinary_user_with_the_first_email_is_left_alone(scratch: Engine) -> None:
     run(scratch, "-m", "alembic", "upgrade", "head")
     run(scratch, "app/initial_data.py")
-    change_only_user(scratch, email=settings.FIRST_SUPERUSER, is_superuser=False)
+    change_only_user(scratch, email=settings.FIRST_SUPERUSER, role=Role.sender)
 
     log = run(scratch, "app/initial_data.py")
 
-    assert accounts(scratch) == [(settings.FIRST_SUPERUSER, False)]
+    assert accounts(scratch) == [(settings.FIRST_SUPERUSER, Role.sender)]
     assert "belongs to an ordinary user" in log

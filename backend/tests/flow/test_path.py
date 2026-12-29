@@ -164,11 +164,11 @@ class Person:
     def __init__(self, client: TestClient, role: Role) -> None:
         email, password = random_email(), random_lower_string()
         with Session(engine) as session:
-            new = UserCreate(email=email, password=password)
-            user = crud.create_user(session=session, user_create=new)
-            user.role = role
-            session.add(user)
-            session.commit()
+            level = 1 if role == Role.approver else None
+            new = UserCreate(
+                email=email, password=password, role=role, approval_level=level
+            )
+            crud.create_user(session=session, user_create=new)
         self.client = client
         self.headers = user_authentication_headers(
             client=client, email=email, password=password

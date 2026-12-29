@@ -301,15 +301,15 @@ export type CaseSheetColumns = {
     /**
      * Item
      */
-    item: string;
+    item: string | null;
     /**
      * Description
      */
-    description: string;
+    description: string | null;
     /**
      * Quantity
      */
-    quantity: string;
+    quantity: string | null;
     /**
      * Header Rows
      */
@@ -763,15 +763,15 @@ export type SheetColumns = {
     /**
      * Item
      */
-    item: string;
+    item: string | null;
     /**
      * Description
      */
-    description: string;
+    description: string | null;
     /**
      * Quantity
      */
-    quantity: string;
+    quantity: string | null;
     /**
      * Header Rows
      */
@@ -857,10 +857,6 @@ export type UserCreate = {
      */
     is_active?: boolean;
     /**
-     * Is Superuser
-     */
-    is_superuser?: boolean;
-    /**
      * Full Name
      */
     full_name?: string | null;
@@ -868,6 +864,11 @@ export type UserCreate = {
      * Password
      */
     password: string;
+    role?: Role;
+    /**
+     * Approval Level
+     */
+    approval_level?: 1 | 2 | null;
 };
 
 /**
@@ -882,10 +883,6 @@ export type UserPublic = {
      * Is Active
      */
     is_active?: boolean;
-    /**
-     * Is Superuser
-     */
-    is_superuser?: boolean;
     /**
      * Full Name
      */
@@ -918,10 +915,6 @@ export type UserUpdate = {
      */
     is_active?: boolean | null;
     /**
-     * Is Superuser
-     */
-    is_superuser?: boolean | null;
-    /**
      * Full Name
      */
     full_name?: string | null;
@@ -929,6 +922,11 @@ export type UserUpdate = {
      * Password
      */
     password?: string | null;
+    role?: Role | null;
+    /**
+     * Approval Level
+     */
+    approval_level?: 1 | 2 | null;
 };
 
 /**
