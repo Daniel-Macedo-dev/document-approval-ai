@@ -218,12 +218,12 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     def of(wanted: str) -> list[int]:
         return [column for column, found in roles_of.items() if found == wanted]
 
-    def named(wanted: str) -> list[int]:
+    def proposable(wanted: str) -> list[int]:
         return [column for column in of(wanted) if column not in alone]
 
     ordered = [column for column in of("ordered") if column not in orders]
-    codes = named("item") or [
-        c for c in named("plain_item") if not _counts_lines(under.get(c, []))
+    codes = proposable("item") or [
+        c for c in proposable("plain_item") if not _counts_lines(under.get(c, []))
     ]
     unsure = any(
         found is None and _may_count(titles[column], under.get(column, []))
@@ -244,7 +244,7 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     blind = any(column in (alone if two else groups) for column in counted)
     chosen = {
         "item": codes,
-        "description": named("description"),
+        "description": proposable("description"),
         "quantity": [] if blind or (delivered and again) else counted,
     }
     letters = {
