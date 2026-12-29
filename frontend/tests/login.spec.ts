@@ -170,6 +170,43 @@ test("An expired login on the Admin page goes to /login", async ({ page }) => {
   await expectLoggedOut(page)
 })
 
+for (const [name, blank] of [
+  ["empty", ""],
+  ["only a space", " "],
+]) {
+  for (const path of ["/", "/settings", "/admin"]) {
+    test(`A stored login that is ${name} goes from ${path} to /login`, async ({
+      page,
+    }) => {
+      await page.goto("/login")
+      await expect(page.getByTestId("email-input")).toBeVisible()
+      await page.evaluate((value) => {
+        localStorage.setItem("access_token", value)
+      }, blank)
+
+      await page.goto(path)
+
+      await expect(page).toHaveURL("/login")
+      await expect(page.getByTestId("email-input")).toBeVisible()
+    })
+  }
+}
+
+test("A stored language that is not ours is taken as none", async ({
+  page,
+}) => {
+  await page.goto("/login")
+  await expect(page.getByTestId("email-input")).toBeVisible()
+  await page.evaluate(() => {
+    localStorage.setItem("language", "fr")
+  })
+
+  await page.reload()
+
+  await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible()
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR")
+})
+
 const logInAsNewUser = async (page: Page) => {
   const email = randomEmail()
   const password = randomPassword()
