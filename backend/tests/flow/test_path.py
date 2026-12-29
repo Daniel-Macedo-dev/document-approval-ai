@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select, text
 
 from app import crud
-from app.checks import BUILT, CheckOutput, Facts
+from app.checks import BUILT
 from app.core.config import settings
 from app.core.db import engine
 from app.flow import graph, tasks
@@ -27,10 +27,8 @@ from app.schemas.cases import HiddenText, ReadField
 from app.statuses import (
     CHECKS,
     CaseStatus,
-    CheckOutcome,
     DocumentType,
     FieldState,
-    Finding,
     Role,
     RunStatus,
 )
@@ -211,17 +209,6 @@ class Readings:
         return str(uuid.UUID(r.json()["case_id"]))
 
 
-def passes(facts: Facts) -> CheckOutput:
-    finding = Finding(
-        reason=None,
-        expected={},
-        found={},
-        fields=[],
-        passage_id=facts.passages[("POL-05", "2.2")],
-    )
-    return CheckOutput(result=CheckOutcome.pass_, findings=[finding])
-
-
 @pytest.fixture(scope="module", autouse=True)
 def libraries(db: Session) -> None:
     # The set-up builds indexes CONCURRENTLY, which waits for every open
@@ -260,15 +247,8 @@ def ana(client: TestClient) -> Person:
 def story(
     erp: object,  # noqa: ARG001
     sender: uuid.UUID,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The ERP and the approved contract CT-031, as before the invoices.
-
-    A check of an invoice that is not built yet (K8) passes, in the tests only.
-    """
-    for rule in CHECKS[DocumentType.invoice]:
-        if rule not in BUILT:
-            monkeypatch.setitem(BUILT, rule, passes)
+    """The ERP and the approved contract CT-031, as before the invoices."""
     with Session(engine) as session:
         case = stored_case(
             session, sender, None, DocumentType.contract, CaseStatus.approved
