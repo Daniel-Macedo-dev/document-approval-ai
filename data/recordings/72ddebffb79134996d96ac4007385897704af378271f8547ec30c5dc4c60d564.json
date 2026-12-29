@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"2087\",\n  \"supplier_name\": \"Química Exemplo Boa Vista S.A.\",\n  \"supplier_cnpj\": \"33.444.555/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"08/10/2026\",\n  \"due_dates\": [\"21/11/2026\"],\n  \"order_numbers\": [\"PO-4504\"],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": \"0,00\",\n  \"total\": \"5.100,00\",\n  \"lines\": [\n    {\n      \"item\": \"DG-05\",\n      \"description\": \"Desengraxante industrial 5 L\",\n      \"quantity\": \"5\",\n      \"unit_price\": \"74,50\",\n      \"line_total\": \"2.980,00\"\n    },\n    {\n      \"item\": \"SL-18\",\n      \"description\": \"Solvente de limpeza 18 L\",\n      \"quantity\": \"10\",\n      \"unit_price\": \"212,00\",\n      \"line_total\": \"2.120,00\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T03:46:44.7376216Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 4063967300,
+        "load_duration": 11509100,
+        "prompt_eval_count": 826,
+        "prompt_eval_duration": 293987000,
+        "eval_count": 335,
+        "eval_duration": 3719782000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"2087\",\n  \"supplier_name\": \"Química Exemplo Boa Vista S.A.\",\n  \"supplier_cnpj\": \"33.444.555/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"08/10/2026\",\n  \"due_dates\": [\"21/11/2026\"],\n  \"order_numbers\": [\"PO-4504\"],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": \"0,00\",\n  \"total\": \"5.100,00\",\n  \"lines\": [\n    {\n      \"item\": \"DG-05\",\n      \"description\": \"Desengraxante industrial 5 L\",\n      \"quantity\": \"5\",\n      \"unit_price\": \"74,50\",\n      \"line_total\": \"2.980,00\"\n    },\n    {\n      \"item\": \"SL-18\",\n      \"description\": \"Solvente de limpeza 18 L\",\n      \"quantity\": \"10\",\n      \"unit_price\": \"212,00\",\n      \"line_total\": \"2.120,00\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T03:46:44.7376216Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 4063967300,
+            "load_duration": 11509100,
+            "prompt_eval_count": 826,
+            "prompt_eval_duration": 293987000,
+            "eval_count": 335,
+            "eval_duration": 3719782000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2bfe8-4794-75cd-8822-f929b65bcc75-0",
+          "usage_metadata": {
+            "input_tokens": 826,
+            "output_tokens": 335,
+            "total_tokens": 1161
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

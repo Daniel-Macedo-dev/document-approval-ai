@@ -11,6 +11,7 @@ Run from the repository root. They need only Docker, Git and Bash (Git Bash on W
 | `bash scripts/check.sh web` | TypeScript and the production build |
 | `bash scripts/check.sh e2e` | health route, front page and browser tests |
 | `bash scripts/check.sh client` | the generated client and route tree are up to date |
+| `bash scripts/check.sh data` | the committed test data matches what the generator writes, the same in two runs (it writes the data again when it does not), and the tests in `backend/tests/data` |
 | `bash scripts/check.sh secrets` | secrets in the committed history |
 | `bash scripts/check.sh all` | all of the above, stopping at the first failure |
 
@@ -26,6 +27,7 @@ The checks use their own Compose project and remove its containers and volumes a
 | `backend/tests` | pytest tests |
 | `frontend/src` | React application |
 | `frontend/tests` | Playwright tests |
+| `data/recordings` | recorded model answers and saved vectors, see [docs/DATA.md](docs/DATA.md) |
 | `scripts` | the check script and its helpers |
 | `compose.yml`, `compose.override.yml` | services; the override holds the development settings |
 | `.github/workflows/ci.yml` | continuous integration |

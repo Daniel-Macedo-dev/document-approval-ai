@@ -13,5 +13,18 @@
   "pageTitle": "Queue",
   "problem": "The queue could not be loaded",
   "retry": "Try again",
-  "stale": "The queue may be out of date"
+  "stale": "The queue may be out of date",
+  "upload": {
+    "again": "Send again",
+    "choose": "Choose file",
+    "failed": "{{name}} was not sent",
+    "hint": "Choose the type and drop here",
+    "needType": "{{name}} was not sent. Choose the document type and give the file again",
+    "noAnswer": "{{name}} was not sent: the server did not answer",
+    "oneAtATime": "One file at a time. Not sent: {{name}}",
+    "refused": "{{name}}: {{reason}}",
+    "sending": "Sending {{name}}",
+    "sent": "{{name}} was sent",
+    "type": "Document type"
+  }
 }

@@ -30,13 +30,11 @@ ROUTES = [
 BUILT_ROUTES = {
     ("post", f"{API}/documents"),
     ("get", f"{API}/documents/{{id}}/file"),
+    ("get", f"{API}/cases"),
+    ("get", f"{API}/cases/{{id}}"),
 }
 # A valid request for every route that is not built yet
 SAMPLES: dict[tuple[str, str], dict[str, Any]] = {
-    ("get", f"{API}/cases"): {
-        "params": {"status": ["received", "posted"], "type": "invoice"}
-    },
-    ("get", f"{API}/cases/{{id}}"): {},
     ("post", f"{API}/cases/{{id}}/decisions"): {
         "json": {"action": "reject", "reason": "Wrong", "seen_fingerprint": "abc"}
     },
@@ -175,4 +173,4 @@ def test_the_reader_and_the_checks_are_only_types() -> None:
     with pytest.raises(ValueError, match="findings"):
         checks.CheckOutput(result=CheckOutcome.pass_, findings=[])
     with pytest.raises(NotImplementedError):
-        asyncio.run(reading.read_document(b"", DocumentType.invoice))
+        asyncio.run(reading.read_document(b"", DocumentType.contract))

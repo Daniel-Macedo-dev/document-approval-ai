@@ -3,6 +3,7 @@
 import ctypes
 import importlib
 import math
+import re
 import threading
 import unicodedata
 from collections.abc import Iterator
@@ -21,6 +22,17 @@ NEAR_WHITE = 242
 LIGHT = 204
 SMALLEST_SIZE = 2.0  # points
 _LOCK = threading.Lock()  # PDFium must not be used by two threads at once
+# NFKC would turn mm² into mm2 and Nº into No
+_AS_PRINTED = re.compile("([²³¹ºª])")
+
+
+def normalize(text: str) -> str:
+    """NFKC, except for superscripts and ordinal marks."""
+    parts = _AS_PRINTED.split(text)  # those are the odd parts
+    return "".join(
+        part if index % 2 else unicodedata.normalize("NFKC", part)
+        for index, part in enumerate(parts)
+    )
 
 
 @dataclass(frozen=True)
@@ -185,7 +197,7 @@ def _words(page: Any, number: int) -> list[tuple[bool, Word]]:
             code = ord("-")
         if 0xD800 <= code <= 0xDFFF:  # half a character cannot be stored
             code = 0
-        text = "".join(unicodedata.normalize("NFKC", chr(code)).split())
+        text = "".join(normalize(chr(code)).split())
         if not code or not text:
             spaced = True
             continue

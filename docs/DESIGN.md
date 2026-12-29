@@ -49,6 +49,8 @@ A case status is not a result: it has an icon and a word in neutral colours. Onl
 - Under the status of a case that waits, its reason in words, in secondary text; with more reasons, the first and how many more.
 - "—" is what has not been read yet, or a total the type does not have; "Não informado" is what is missing.
 - It asks the server again every 5 seconds. A request that fails keeps the rows and says that they may be old.
+- A sender has one quiet line above it to send a file: the document type, with no default, and a drop field with a button (stacked on a phone).
+- What happens to the file is said under that line, with an icon and words in neutral colours.
 
 ## Document screen
 
