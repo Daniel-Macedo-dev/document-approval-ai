@@ -23,6 +23,8 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/check.sh backend
+        env:
+          BACKEND_PARTS: "2"
 
   secrets:
     runs-on: ubuntu-latest

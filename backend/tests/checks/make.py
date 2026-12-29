@@ -4,6 +4,8 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
+import pytest
+
 from app.checks import (
     CheckOutput,
     ContractTerm,
@@ -25,6 +27,30 @@ UNCLEAR = object()
 MISSING = None
 SUPPLIER = SupplierFacts(cnpj=VALE, name=VALE_NAME, active=True)
 INACTIVE = SupplierFacts(cnpj=VALE, name=VALE_NAME, active=False)
+
+# Amendment numbers that are read, with their value
+READ_AMENDMENT_NUMBERS = [
+    pytest.param("1", 1, id="smallest"),
+    pytest.param("999999", 999999, id="largest"),
+    pytest.param(" 1 ", 1, id="spaces"),
+    pytest.param("001", 1, id="zeros"),
+    pytest.param("  000999999  ", 999999, id="spaces and zeros"),
+    pytest.param("0" * 5000 + "1", 1, id="thousands of zeros"),
+]
+# Not read, with what a looser reading would make of them
+UNREAD_AMENDMENT_NUMBERS = [
+    pytest.param("0", 0, id="zero"),
+    pytest.param(" 000 ", 0, id="only zeros"),
+    pytest.param("1000000", 1000000, id="too large"),
+    pytest.param("9" * 5000, 1, id="thousands of digits"),
+    pytest.param("", 0, id="empty"),
+    pytest.param("   ", 0, id="only spaces"),
+    pytest.param("\t1", 1, id="tab"),
+    pytest.param("1\n", 1, id="newline"),
+    pytest.param("\u00a01", 1, id="no-break space"),
+    pytest.param("\u0661", 1, id="Arabic-Indic digit"),
+    pytest.param("\uff11", 1, id="full-width digit"),
+]
 
 FIELDS = {
     "number": "000819",
