@@ -1,6 +1,6 @@
 # Working page
 
-This page describes the planned product. The document features are not built yet: today the application has login, user administration by an administrator and settings. The addresses, shapes and tools for the features exist, and they answer "not implemented".
+This page describes the planned product. The document features are not built yet: today the application has login, user administration by an administrator and settings. The addresses and shapes for the features exist, and they answer "not implemented"; the ERP tools answer.
 
 The rules in detail are in [RULES.md](RULES.md) and the policies in [policies](policies).
 
@@ -149,7 +149,7 @@ The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`,
 
 ### ERP tools
 
-The ERP has its own database server (`erp-db`) and user, which the application's database user cannot reach. Its MCP server (`erp`, streamable HTTP at `/mcp`) is the only way in. The API starts without it. Its tables are in [erp/schema.sql](../erp/schema.sql). Money and quantities are text; dates are `YYYY-MM-DD`. The tools are named, and each answers the error `not_implemented`.
+The ERP has its own database server (`erp-db`) and user, which the application's database user cannot reach. Its MCP server (`erp`, streamable HTTP at `/mcp`) is the only way in. The API starts without it. Its tables are in [erp/schema.sql](../erp/schema.sql). Money and quantities are text; dates are `YYYY-MM-DD`. The tools answer from tables filled with `data/reference`. The client `app/flow/erp.py` raises `ErpUnavailable` when the ERP does not answer in time or a tool answers with an error.
 
 | Tool | Answer |
 |---|---|
@@ -161,7 +161,7 @@ The ERP has its own database server (`erp-db`) and user, which the application's
 
 `order_number` may be null, in `create_payable` and in a payable, because an invoice without an order number can be approved.
 
-A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. Read and write use different keys; the server does not check them yet.
+A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. The key is the supplier CNPJ plus the invoice number, and it alone makes sure there is one payable. An empty key, or an `amount` that is not positive with at most 2 decimals, is a tool error. `get_supplier` by name is null unless exactly one normalised name matches. Read and write use different keys; the server does not check them yet.
 
 ### Reader and checks
 
