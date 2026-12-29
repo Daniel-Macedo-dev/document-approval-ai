@@ -1,5 +1,6 @@
 import {
   type EmbedPdfViewerElement,
+  type LayoutFunction,
   PDFViewer,
   type Viewer,
 } from "@embedpdf/viewer-react"
@@ -10,7 +11,7 @@ export type Place = {
   /** The first page is 1. */
   page: number
   /** [left, bottom, right, top] in PDF points, from the bottom left of the page. */
-  boxes: readonly (readonly [number, number, number, number])[]
+  boxes: readonly (readonly number[])[]
 }
 
 type Props = {
@@ -18,25 +19,85 @@ type Props = {
   src: string
   /** A new object brings the mark into view again. */
   place: Place | null
+  theme?: "light" | "dark"
+  /** The language of the viewer's own words. */
+  locale?: string
+  /** The viewer could not open the file. */
+  onFail?: () => void
 }
 
-export function DocumentViewer({ src, place }: Props) {
+// A reader of an invoice only needs to zoom. The other tools are left out, and
+// with them the floating control of the pages, which covered the paper
+const layout: LayoutFunction = (all) =>
+  all.removeBar("pager").addBar("main", {
+    place: "top",
+    center: [
+      {
+        id: "zoom",
+        items: [
+          {
+            custom: "zoom",
+            command: "menu:zoom",
+            variants: ["inline", "button"],
+          },
+        ],
+      },
+    ],
+  })
+
+const features = {
+  annotations: false,
+  attachments: false,
+  comments: false,
+  "documents.open": false,
+  forms: false,
+  outline: false,
+  pages: false,
+  search: false,
+  shapes: false,
+  signatures: false,
+  stamps: false,
+  thumbnails: false,
+}
+
+export function DocumentViewer({ src, place, theme, locale, onFail }: Props) {
   const element = useRef<EmbedPdfViewerElement>(null)
   const [viewer, setViewer] = useState<Viewer | null>(null)
 
   useEffect(() => {
     if (viewer && place && element.current) {
-      return markPlace(viewer, element.current, place)
+      return markPlace(viewer, element.current, src, place)
     }
-  }, [viewer, place])
+  }, [viewer, src, place])
+
+  useEffect(() => {
+    if (!viewer || !onFail) return
+    return viewer.watch(
+      // Only of the file shown now. An opened document's id is its address,
+      // but one that fails to open keeps a passing id ("pending:1") and is
+      // only named after the end of its address
+      () => {
+        const active = viewer.documents.getActive()
+        const shown = active?.id === src || src.endsWith(`/${active?.name}`)
+        return shown ? active?.status : undefined
+      },
+      (status) => {
+        if (status === "error") onFail()
+      },
+      { immediate: true },
+    )
+  }, [viewer, src, onFail])
 
   return (
     <PDFViewer
       src={src}
+      theme={theme}
+      locale={locale}
+      layout={layout}
       elementRef={element}
       onReady={setViewer}
       readOnly
-      features={{ "documents.open": false }}
+      features={features}
       style={{ height: "100%" }}
     />
   )
@@ -51,6 +112,7 @@ const PAGES = '[style*="--epdf-canvas"]'
 function markPlace(
   viewer: Viewer,
   element: EmbedPdfViewerElement,
+  src: string,
   place: Place,
 ) {
   const index = place.page - 1
@@ -60,13 +122,17 @@ function markPlace(
 
   // Above the pages and below the floating controls, which the viewer draws
   // after them. It adds pages while it scrolls, so the marks are moved again.
-  const stack = (surface: Node) => {
-    const controls = (surface as Element).querySelector(":scope > .contents")
-    if (marks[marks.length - 1]?.nextSibling !== controls) {
+  const stack = (surface: Element) => {
+    const controls = surface.querySelector(":scope > .contents")
+    const last = marks[marks.length - 1]
+    // Without controls, a new mark has the same "next" as a placed one: none
+    if (last?.parentNode !== surface || last.nextSibling !== controls) {
       for (const mark of marks) surface.insertBefore(mark, controls)
     }
   }
-  const observer = new MutationObserver(([change]) => stack(change.target))
+  const observer = new MutationObserver(([change]) =>
+    stack(change.target as Element),
+  )
 
   const clear = () => {
     observer.disconnect()
@@ -75,6 +141,9 @@ function markPlace(
   }
 
   const read = () => {
+    const id = viewer.documents.getActiveId()
+    // Not on the document before this one. A document's id is its address
+    if (id !== src) return null
     const stage = viewer.get("stage")
     const page = viewer.documents.listPages()[index]
     const surface = element.shadowRoot?.querySelector<HTMLElement>(PAGES)
@@ -82,7 +151,6 @@ function markPlace(
 
     const rects = onVisiblePage(place.boxes, page.pdfCropBox)
     const drawn = rects.map((rect) => stage.pageRectToViewport(index, rect))
-    const id = viewer.documents.getActiveId()
     return { stage, surface, id, rects, drawn }
   }
 
@@ -90,6 +158,9 @@ function markPlace(
     read,
     (now) => {
       clear()
+      // A queued scroll is stale, and its document may be closed already: the
+      // viewer changes documents before React removes this watch
+      cancelAnimationFrame(frame)
       if (!now) return
 
       marks = now.drawn.flatMap((rect) => (rect ? [createMark(rect)] : []))
@@ -97,9 +168,9 @@ function markPlace(
       observer.observe(now.surface, { childList: true })
 
       if (shownIn === now.id || !now.rects.length) return
-      shownIn = now.id
       // In the next frame: the viewer places a new document first
       frame = requestAnimationFrame(() => {
+        shownIn = now.id
         const reveal = (rect: Rect) =>
           now.stage.reveal(index, {
             rect,
@@ -163,20 +234,29 @@ function around(rects: Rect[]): Rect {
   }
 }
 
+// The tint goes this far around the value, in px: at the sides, and above and
+// below. Little, least up and down, and no halo around the outline: on a phone
+// the line above is only a few px away
+const AIR = { x: 2, y: 1 }
+
 // Inline styles: the application's CSS does not reach inside the viewer. The
-// outline is outside the box, and the tint only darkens, so the text stays.
+// 2 px outline is half inside the air. At the sides it ends 3 px from the value
+// and leaves 1 px clear; above and below it starts at the edge of the value and
+// ends 2 px from it. The tint only darkens, so the text stays.
 function createMark(rect: Rect) {
   const mark = document.createElement("div")
   mark.dataset.testid = "place-mark"
   Object.assign(mark.style, {
     position: "absolute",
-    left: `${rect.x}px`,
-    top: `${rect.y}px`,
-    width: `${rect.width}px`,
-    height: `${rect.height}px`,
+    left: `${rect.x - AIR.x}px`,
+    top: `${rect.y - AIR.y}px`,
+    width: `${rect.width + 2 * AIR.x}px`,
+    height: `${rect.height + 2 * AIR.y}px`,
     pointerEvents: "none",
     outline: "2px solid #c2410c",
-    background: "rgb(250 204 21 / 0.3)",
+    outlineOffset: "-1px",
+    borderRadius: "2px",
+    background: "rgb(250 204 21 / 0.35)",
     mixBlendMode: "multiply",
   })
   return mark
