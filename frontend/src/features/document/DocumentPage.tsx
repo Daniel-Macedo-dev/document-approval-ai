@@ -5,7 +5,7 @@ import { EyeOff, FileText, X } from "lucide-react"
 import { useRef, useState, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 
-import { type Case, CasesService } from "@/client"
+import { type Case, CasesService, type Refusal } from "@/client"
 import { Money } from "@/components/Common/Money"
 import { StatusMark } from "@/components/Common/StatusMark"
 import { Button } from "@/components/ui/button"
@@ -48,15 +48,21 @@ const posting = (data?: Case) =>
 // server refuses an approval of old ones, and the screen says so
 const mayReload = (data?: Case) => !data?.allowed_actions.includes("approve")
 
-// 422 is the answer to an id that is not one
-const isMissing = (error: unknown) =>
-  [404, 422].includes((error as AxiosError).response?.status ?? 0)
+// The server refuses a case that is not there, or not to be seen, with a 403 and
+// its code; 422 is the answer to an id that is not one
+const isMissing = (error: unknown) => {
+  const answer = (error as AxiosError<Partial<Refusal>>).response
+  return answer?.data?.code === "not_found" || answer?.status === 422
+}
 const isRefused = (error: unknown) =>
   (error as AxiosError).response?.status === 403
 
 export function DocumentPage({ id }: { id: string }) {
   const { t } = useTranslation("document")
-  const { data, error, dataUpdatedAt, refetch } = useQuery({
+  // Values kept from an earlier visit are older than this. The route mounts the
+  // page again for each case
+  const [openedAt] = useState(Date.now)
+  const { data, error, dataUpdatedAt, isFetching, refetch } = useQuery({
     queryKey: ["cases", id],
     // The timeout turns a server that never answers into a failed request
     queryFn: async () =>
@@ -72,7 +78,14 @@ export function DocumentPage({ id }: { id: string }) {
   })
 
   if (data && !inProgress(data)) {
-    return <CaseView key={id} data={data} loadedAt={dataUpdatedAt} />
+    return (
+      <CaseView
+        data={data}
+        loadedAt={dataUpdatedAt}
+        fresh={dataUpdatedAt >= openedAt}
+        loading={isFetching}
+      />
+    )
   }
   if (data) {
     return (
@@ -167,7 +180,15 @@ function HiddenWords({ found }: { found: Case["hidden_text"] }) {
   )
 }
 
-function CaseView({ data, loadedAt }: { data: Case; loadedAt: number }) {
+function CaseView({
+  data,
+  ...load
+}: {
+  data: Case
+  loadedAt: number
+  fresh: boolean
+  loading: boolean
+}) {
   const { t } = useTranslation("document")
   // One state for what is selected and its place on the paper. It opens on the
   // first check that is not a pass
@@ -230,7 +251,7 @@ function CaseView({ data, loadedAt }: { data: Case; loadedAt: number }) {
               }}
             />
           </section>
-          <Decision data={data} loadedAt={loadedAt} />
+          <Decision data={data} {...load} />
           {/* Reject and send back go there too, later */}
         </div>
         {wide && (

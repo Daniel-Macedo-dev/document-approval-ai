@@ -127,8 +127,12 @@ const orderPasses: CaseCheck = {
   result: "pass",
   findings: [
     finding("2.3", {
-      expected: { order_number: "PO-4471", status: "open" },
-      found: { order_number: "PO-4471", supplier_cnpj: "00000014000100" },
+      expected: { order: "open", supplier_cnpj: "00000014000100" },
+      found: {
+        order_number: "PO-4471",
+        supplier_cnpj: "00000014000100",
+        status: "open",
+      },
       fields: ["order_number"],
     }),
   ],
@@ -288,10 +292,11 @@ export const answers = {
   waiting: answer(819, "000819", {}),
   posted: answer(821, "000819", {
     status: "posted",
+    // Due on a Sunday, so paid on the Monday
     payable: {
       payable_id: 77,
       amount: "5900.00",
-      payment_date: "2026-12-20",
+      payment_date: "2026-12-21",
     },
   }),
   reading: answer(822, "000822", {
@@ -498,7 +503,7 @@ export const approvedAs = (status: "approved" | "posted"): Case => ({
   allowed_actions: [],
   payable:
     status === "posted"
-      ? { payable_id: 78, amount: "5900.00", payment_date: "2026-12-20" }
+      ? { payable_id: 78, amount: "5900.00", payment_date: "2026-12-21" }
       : null,
 })
 
@@ -527,7 +532,7 @@ export const missingId = id(404)
 export const serveMissing = (page: Page) =>
   page.route(`**/api/v1/cases/${missingId}`, (route) =>
     route.fulfill({
-      status: 404,
-      json: { code: "not_found", detail: "Case not found" },
+      status: 403,
+      json: { code: "not_found", detail: "There is no such case." },
     }),
   )

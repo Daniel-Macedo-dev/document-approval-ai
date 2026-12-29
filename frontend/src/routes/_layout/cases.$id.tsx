@@ -12,5 +12,5 @@ export const Route = createFileRoute("/_layout/cases/$id")({
 
 function CasePage() {
   const { id } = Route.useParams()
-  return <DocumentPage id={id} />
+  return <DocumentPage key={id} id={id} />
 }
