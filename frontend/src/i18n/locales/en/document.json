@@ -1,0 +1,133 @@
+{
+  "checks": {
+    "none": "No check was made.",
+    "passed_one": "{{count}} check passed",
+    "passed_other": "{{count}} checks passed",
+    "title": "Checks"
+  },
+  "contract": {
+    "amendment": "amendment {{number}}",
+    "clause": "clause {{clause}}",
+    "number": "Contract {{number}}",
+    "page": "page {{page}}"
+  },
+  "field": {
+    "inLine": "{{name}} (item {{line}})",
+    "other": "Other data ({{key}})",
+    "second": "{{name}} (second)"
+  },
+  "hidden": {
+    "page": "On page {{page}}, out of sight:",
+    "title": "The file has hidden text"
+  },
+  "key": {
+    "already_counted": "Already counted",
+    "amount": "Amount",
+    "case_id": "Earlier case",
+    "charged": "Charged",
+    "clause": "Clause",
+    "contract": "Contract",
+    "days": "Days",
+    "delivered": "Delivered",
+    "earlier_documents": "Earlier documents",
+    "items": "Items",
+    "line": "Line",
+    "maximum": "Highest accepted",
+    "missing": "Not known",
+    "order": "Order",
+    "order_number_2": "Second order number",
+    "order_total": "Order total",
+    "ordered": "Ordered",
+    "page": "Page",
+    "payable_id": "Payable",
+    "payment_date": "Payment date",
+    "percent": "Percent",
+    "received_at": "Received at",
+    "status": "Status",
+    "sum": "Sum",
+    "supplier": "Supplier",
+    "units": "Units",
+    "up_to": "Up to"
+  },
+  "loading": "Loading the document",
+  "missing": {
+    "buyer_cnpj": "CNPJ of the buying company",
+    "counted cases": "Data of other counted cases",
+    "delivery": "Delivery record of item {{item}}",
+    "DUE_DATE_EARLY_TOLERANCE": "Tolerance for an early due date",
+    "erp": "Answer of the ERP",
+    "LINE_ROUNDING_TOLERANCE": "Tolerance for line rounding",
+    "lines": "Items of the document",
+    "model": "Reading by the model",
+    "order": "Valid purchase order",
+    "QUANTITY_TOLERANCE": "Tolerance for quantity",
+    "reading": "Reading of the file",
+    "supplier": "Identified supplier",
+    "supplier list": "Supplier list",
+    "TOTAL_TOLERANCE_PERCENT": "Tolerance for the total",
+    "UNIT_PRICE_TOLERANCE": "Tolerance for the unit price",
+    "unknown": "Unidentified data"
+  },
+  "pageTitle": "Document",
+  "paper": "The document will be here",
+  "problem": {
+    "missing": "This case does not exist",
+    "retry": "Try again",
+    "server": "The document could not be loaded"
+  },
+  "reading": "Reading in progress. This page updates by itself.",
+  "rule": {
+    "cited": "Rule {{rule}}, {{name}}. Policy {{code}}, section {{section}}.",
+    "K1": "Supplier",
+    "K2": "Purchase order",
+    "K3": "Sums of the document",
+    "K4": "Quantity",
+    "K5": "Price against the contract",
+    "K6": "Total against the order",
+    "K7": "Duplicate",
+    "K8": "Due date and pages",
+    "title": "{{rule}} {{name}}"
+  },
+  "side": {
+    "difference": "Difference",
+    "expected": "Expected",
+    "found": "Found",
+    "none": "—"
+  },
+  "table": {
+    "item": "Item {{line}}",
+    "name": "Field",
+    "none": "No field was read.",
+    "state": "State",
+    "title": "Fields read",
+    "value": "Value"
+  },
+  "total": "Total",
+  "value": {
+    "active": "Active",
+    "cancelled": "Cancelled",
+    "closed": "Closed",
+    "inactive": "Inactive",
+    "open": "Open"
+  },
+  "why": {
+    "about": "{{reason}}: {{what}}.",
+    "approved": "Approved.",
+    "difference": "{{reason}}: a difference of {{how}}.",
+    "failed": "Check {{rule}}, {{name}}, did not pass",
+    "flagged": "Waiting for approval, with checks that did not pass.",
+    "model_error": "The model could not read this document, and it waits for a person.",
+    "paid": "Posted to accounts payable: {{amount}}, to be paid on {{date}}.",
+    "passed": "All checks passed. Waiting for approval.",
+    "posted": "Posted to accounts payable.",
+    "posting": "Approved, being posted to accounts payable.",
+    "reading_error": "The file could not be read, and it waits for a person.",
+    "rejected": "Rejected.",
+    "sent_back": "Sent back to the sender.",
+    "unchecked": "Check {{rule}}, {{name}}, could not be made",
+    "units_one": "{{reason}}: {{units}} unit above what is allowed.",
+    "units_other": "{{reason}}: {{units}} units above what is allowed.",
+    "waiting_approval": "Waiting for approval.",
+    "waiting_review": "Waiting for review."
+  }
+}

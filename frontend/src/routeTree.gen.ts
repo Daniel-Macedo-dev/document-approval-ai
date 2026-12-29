@@ -15,6 +15,7 @@ import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutPartsRouteImport } from './routes/_layout/parts'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
+import { Route as LayoutCasesIdRouteImport } from './routes/_layout/cases.$id'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -45,6 +46,11 @@ const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutCasesIdRoute = LayoutCasesIdRouteImport.update({
+  id: '/cases/$id',
+  path: '/cases/$id',
+  getParentRoute: () => LayoutRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof LayoutAdminRoute
   '/parts': typeof LayoutPartsRoute
   '/settings': typeof LayoutSettingsRoute
+  '/cases/$id': typeof LayoutCasesIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/parts': typeof LayoutPartsRoute
   '/settings': typeof LayoutSettingsRoute
   '/': typeof LayoutIndexRoute
+  '/cases/$id': typeof LayoutCasesIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -68,12 +76,13 @@ export interface FileRoutesById {
   '/_layout/parts': typeof LayoutPartsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/': typeof LayoutIndexRoute
+  '/_layout/cases/$id': typeof LayoutCasesIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/admin' | '/parts' | '/settings'
+  fullPaths: '/' | '/login' | '/admin' | '/parts' | '/settings' | '/cases/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/admin' | '/parts' | '/settings' | '/'
+  to: '/login' | '/admin' | '/parts' | '/settings' | '/' | '/cases/$id'
   id:
     | '__root__'
     | '/_layout'
@@ -82,6 +91,7 @@ export interface FileRouteTypes {
     | '/_layout/parts'
     | '/_layout/settings'
     | '/_layout/'
+    | '/_layout/cases/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -133,6 +143,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutSettingsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/cases/$id': {
+      id: '/_layout/cases/$id'
+      path: '/cases/$id'
+      fullPath: '/cases/$id'
+      preLoaderRoute: typeof LayoutCasesIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
   }
 }
 
@@ -141,6 +158,7 @@ interface LayoutRouteChildren {
   LayoutPartsRoute: typeof LayoutPartsRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
+  LayoutCasesIdRoute: typeof LayoutCasesIdRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
@@ -148,6 +166,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutPartsRoute: LayoutPartsRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutIndexRoute: LayoutIndexRoute,
+  LayoutCasesIdRoute: LayoutCasesIdRoute,
 }
 
 const LayoutRouteWithChildren =
