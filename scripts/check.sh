@@ -73,7 +73,7 @@ check_lint() {
   # A Windows checkout may hold CRLF, but Git stores LF (.gitattributes), so the
   # copy in the container is checked as stored. The texts: none written in the
   # code, none missing in a language.
-  tool web 'find . -name node_modules -prune -o -type f ! -name "*.png" -exec sed -i "s/\r\$//" {} +
+  tool web 'find . -name node_modules -prune -o -type f ! -name "*.png" ! -name "*.pdf" -exec sed -i "s/\r\$//" {} +
     bunx biome ci .
     i18n() { bunx i18next-cli -c src/i18n/i18next.config.ts "$@"; }
     i18n lint
