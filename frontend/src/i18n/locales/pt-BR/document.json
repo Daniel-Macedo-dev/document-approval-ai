@@ -85,6 +85,7 @@
   },
   "pageTitle": "Documento",
   "paper": {
+    "back": "Voltar às evidências",
     "close": "Fechar",
     "failed": "Não foi possível mostrar o documento.",
     "noPlace": "Este item não tem lugar marcado no documento.",

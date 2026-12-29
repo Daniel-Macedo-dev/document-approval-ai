@@ -231,6 +231,21 @@ function CaseView({ data }: { data: Case }) {
             showCloseButton={false}
             aria-describedby={undefined}
             className="flex h-dvh max-w-none flex-col gap-2 rounded-none border-0 p-2 sm:max-w-none"
+            // With a menu of the viewer open, Escape closes only that menu.
+            // Its own handler leaves a prevented key alone, so it is closed
+            // with its button. This depends on the viewer's markup
+            onEscapeKeyDown={(event) => {
+              // Here the paper in the dialog is the only one on the page
+              const menu = document
+                .querySelector("embedpdf-viewer")
+                ?.shadowRoot?.querySelector<HTMLElement>(
+                  '[aria-haspopup][aria-expanded="true"]',
+                )
+              if (!menu) return
+              event.preventDefault()
+              menu.click()
+              menu.focus()
+            }}
             onCloseAutoFocus={(event) => {
               event.preventDefault()
               opener.current?.focus()
@@ -252,6 +267,15 @@ function CaseView({ data }: { data: Case }) {
               selection={selection}
               className="min-h-0 flex-1"
             />
+            {/* The focus trap does not see inside the viewer: without a
+                button after it, "Fechar" is first and last, and Tab stays */}
+            <div className="sr-only focus-within:not-sr-only">
+              <DialogClose asChild>
+                <Button variant="outline" className="h-11 w-full">
+                  {t("paper.back")}
+                </Button>
+              </DialogClose>
+            </div>
           </DialogContent>
         </Dialog>
       )}

@@ -84,6 +84,7 @@
   },
   "pageTitle": "Document",
   "paper": {
+    "back": "Back to the evidence",
     "close": "Close",
     "failed": "The document could not be shown.",
     "noPlace": "This item has no marked place on the document.",
