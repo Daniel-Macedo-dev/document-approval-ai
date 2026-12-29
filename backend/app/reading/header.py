@@ -46,6 +46,10 @@ _ORDERED = set(  # ordered, invoiced or missing: never the delivered quantity
     "solicitada solic faturado faturada fat faturamento nota nf nfe fiscal prevista "
     "previsto pendente saldo devolvido devolvida recusado recusada".split()
 )
+_OTHER = set(  # numbers under these are no count of pieces
+    "peso valor preco vlr unitario kg data hora lote ncm cfop validade obs observacao "
+    "observacoes medida comprimento largura altura linha seq".split()
+)
 _SKIPPED = set("do da de o a no n nr num numero".split())
 _FILLER = _SKIPPED | set(
     "item itens resumida resumido un und unid cx pc pcs kg".split()
@@ -105,7 +109,7 @@ def role(title: str) -> str | None:
 def counts(title: str) -> bool:
     """Whether a title reads as a quantity, also with an unknown word."""
     words = {_known(word) for word in _words(title)}
-    return role(title) in QUANTITY_ROLES or bool(words & _QUANTITY)
+    return bool(words & (_QUANTITY | _DELIVERED | _ORDERED))
 
 
 def _names(title: str) -> bool:
@@ -128,7 +132,7 @@ def _column_role(titles: list[str]) -> str | None:
     lower = role(titles[-1])
     if len(titles) == 1:
         return lower
-    if lower in (None, "quantity"):
+    if lower == "quantity":
         return role(" ".join(titles))
     if lower == "delivered" and {_known(w) for w in _words(titles[0])} & _ORDERED:
         return "ordered"
@@ -138,6 +142,12 @@ def _column_role(titles: list[str]) -> str | None:
 def _counts_lines(values: list[Any]) -> bool:
     numbers = [value for value in values if isinstance(value, int | float)]
     return bool(numbers) and numbers == list(range(1, len(numbers) + 1))
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, int | float) or (
+        isinstance(value, str) and convert("quantity", value) is not None
+    )
 
 
 def _may_count(titles: list[str], values: list[Any]) -> bool:
@@ -151,7 +161,9 @@ def _may_count(titles: list[str], values: list[Any]) -> bool:
         and (not isinstance(value, str) or convert("quantity", value) is None)
         for value in values
     )
-    return bool(words & (_DELIVERED | _ORDERED)) and not other
+    if words & (_DELIVERED | _ORDERED):
+        return not other
+    return not words & _OTHER and any(map(_is_number, values))
 
 
 def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
@@ -177,9 +189,8 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     }
     below = rows.get(top + 1, {})
     grouped = {number for group in groups.values() for number in group}
-    two = (
-        sum(_names(below.get(number, "")) for number in grouped) >= 2
-        and not any(c.isdigit() for text in below.values() for c in text)
+    two = sum(_names(below.get(number, "")) for number in grouped) >= 2 and not any(
+        c.isdigit() for text in below.values() for c in text
     )
     titles: dict[int, list[str]] = {}
     for column, text in texts.items():
@@ -188,6 +199,7 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     if two:
         for column, text in below.items():
             titles.setdefault(column, []).append(text)
+        titles = {c: t for c, t in titles.items() if c in below or c not in grouped}
     header_rows = [top, top + 1] if two else [top]
     under: dict[int, list[Any]] = {}
     for (row, column), cell in cells.items():
@@ -215,8 +227,9 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     # a second delivered quantity, under a title with an unknown word
     again = any(
         found is None
-        and counts(" ".join(titles[column]))
-        and {_known(w) for t in titles[column] for w in _words(t)} & _DELIVERED
+        and (words := {_known(w) for t in titles[column] for w in _words(t)})
+        & _DELIVERED
+        and (words & _QUANTITY or any(map(_is_number, under.get(column, []))))
         for column, found in roles_of.items()
     )
     delivered = of("delivered")
@@ -245,5 +258,7 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
         (column, [" ".join(_words(text)) for text in lines])
         for column, lines in titles.items()
     )
+    if grouped and not two and not any(c.isdigit() for x in below.values() for c in x):
+        normal += [(c, [" ".join(_words(x))]) for c, x in sorted(below.items())]
     fingerprint = hashlib.sha256(json.dumps(normal).encode()).hexdigest()
     return Layout(header_rows, columns, fingerprint)
