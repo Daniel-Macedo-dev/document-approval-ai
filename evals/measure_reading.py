@@ -52,6 +52,7 @@ class Score:
     used: tuple[int, int]  # the same for every field a check uses
     unclear: list[str]  # names that should have been found
     silent: list[str]  # wrong or left out, with no sign of doubt
+    lines: dict[str, tuple[int, list[str]]]  # by pass line: how many, the wrong ones
 
 
 def same(name: str, got: str, expected: str) -> bool:
@@ -103,19 +104,29 @@ def score(got: Got, truth: Expected, done: bool = True) -> Score:
             _, value, page = got[name]
             silent.append(f"{name}: got {value} (page {page}), expected {expected}")
     unclear = sorted(name for name in truth if state(name) == "unclear")
-    return Score(count(CRITICAL), count(used), unclear, silent)
+    # All fields are also the supplier name and the descriptions
+    groups = {"critical_fields": CRITICAL, "check_fields": used, "all_fields": names}
+    lines = {
+        line: (len(group), sorted(n for n in group if not (done and right(n))))
+        for line, group in groups.items()
+    }
+    return Score(count(CRITICAL), count(used), unclear, silent, lines)
+
+
+def truth_of(name: str) -> tuple[DocumentType, Expected]:
+    truth = TruthFile.model_validate_json(
+        (INVOICES / "truth" / f"{name}.json").read_bytes()
+    )
+    return truth.type, {key: (f.value, f.page) for key, f in truth.fields.items()}
 
 
 def read(name: str) -> tuple[Reading, Score, float]:
     content = (INVOICES / "pdf" / f"{name}.pdf").read_bytes()
-    truth = TruthFile.model_validate_json(
-        (INVOICES / "truth" / f"{name}.json").read_bytes()
-    )
+    _, expected = truth_of(name)
     started = time.perf_counter()
     reading = asyncio.run(read_document(content, DocumentType.invoice))
     seconds = time.perf_counter() - started
     got = {f.name: (str(f.state), f.value, f.page) for f in reading.fields}
-    expected = {key: (f.value, f.page) for key, f in truth.fields.items()}
     return reading, score(got, expected, reading.status == RunStatus.done), seconds
 
 

@@ -4,7 +4,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 usage() {
-  echo "usage: bash scripts/check.sh <lint|backend|flow|web|e2e|client|data|secrets|all>" >&2
+  echo "usage: bash scripts/check.sh <lint|backend|flow|web|e2e|client|data|evals|secrets|all>" >&2
   echo "       bash scripts/check.sh shots [page]" >&2
   echo "       MODEL_MODE=live runs the path on the real model (e2e, shots path)" >&2
   echo "       BACKEND_PARTS=2 runs the backend tests in two parts at once (backend, all)" >&2
@@ -12,7 +12,7 @@ usage() {
 }
 
 case ${1-} in
-  lint | backend | flow | web | e2e | client | data | secrets | all) [[ $# -eq 1 ]] || usage ;;
+  lint | backend | flow | web | e2e | client | data | evals | secrets | all) [[ $# -eq 1 ]] || usage ;;
   shots) [[ $# -le 2 && ${2-all} =~ ^[a-z-]+$ ]] || usage ;;
   *) usage ;;
 esac
@@ -291,6 +291,17 @@ check_data() {
   tool data 'cd backend && pytest -q -p no:cacheprovider --confcutdir=tests/data tests/data'
 }
 
+# The saved model answers against evals/pass_lines.json. The result is in
+# evals/out; a missed line or a problem exits with 1
+check_evals() {
+  compose build evals
+  mkdir -p evals/out
+  local folder="$PWD/evals/out"
+  if command -v cygpath >/dev/null; then folder=$(cygpath -m "$folder"); fi
+  compose run --rm --no-deps -T -w /app -v "$folder:/app/evals/out" evals \
+    python evals/evaluate.py --out /app/evals/out
+}
+
 check_secrets() {
   local git_dir output
   if [[ $(git rev-parse --is-shallow-repository) != false ]]; then
@@ -316,7 +327,7 @@ check_secrets() {
 
 page=${2-all}
 if [[ $1 == all ]]; then
-  for name in lint backend flow web e2e client data secrets; do
+  for name in lint backend flow web e2e client data evals secrets; do
     echo "== $name"
     "check_$name"
   done
