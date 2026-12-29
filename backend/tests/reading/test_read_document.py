@@ -1835,6 +1835,41 @@ def test_no_other_cnpj_is_taken_when_the_suppliers_is_in_a_rare_form(
     assert (found.state, found.original_text) == (FieldState.unclear, given)
 
 
+@pytest.mark.parametrize(
+    ("own", "other", "given"),
+    [
+        # No CNPJ of another company, and the answer has the buyer's
+        ("CNPJ 00.000.014/0001 00", [], "11.111.111/0001-11"),
+        # Words may stand between the label and its number
+        *(
+            (own, [Write(300, 786, OTHER_CNPJ)], given)
+            for own in (
+                "CNPJ/MF 00.000.014/0001 00",
+                "CNPJ/MF 12ABC34501DE35",
+                "CNPJ/MF 000.000.014/0001-00",
+                "CNPJ do emitente: 12ABC34501DE35",
+                "CNPJ do emitente: 000.000.014/0001-00",
+            )
+            for given in (None, "11.111.111/0001-11")
+        ),
+    ],
+)
+def test_a_cnpj_label_before_a_number_not_read_puts_the_suppliers_in_doubt(
+    model: FakeModel, own: str, other: list[Write], given: str | None
+) -> None:
+    page: list[Write | Box] = [
+        Write(40, 800, SUPPLIER),
+        Write(40, 786, own),
+        *other,
+        Write(40, 640, "Cliente CNPJ 11.111.111/0001-11"),
+    ]
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
 @pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
 @pytest.mark.parametrize("other", [[Write(300, 786, OTHER_CNPJ)], []])
 def test_numbers_on_two_lines_are_not_taken_as_the_suppliers_cnpj(

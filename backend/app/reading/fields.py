@@ -23,10 +23,8 @@ _CNPJ = re.compile(
     r"|(?<!\d)[^\W_]{2}[ .\t\n]{1,3}[^\W_]{3}[ .\t\n]{1,3}[^\W_]{3}[ \t\n]?/[ \t\n]?"
     r"[^\W_]{4}[ \t\n]?[-\u00ad\u2010-\u2015\u2212][ \t\n]?\d{2}(?!\d)"
 )
-_CNPJ_LABEL = re.compile(
-    r"(?i)c\.?\s?n\.?\s?p\.?\s?j\.?(?:\s?/\s?cpf)?(?:\W|n[ºo°])*"
-    r"(?=\w*\d|\w{2}\W{0,3}\w{3}\W{0,3}\w{3}\W{0,3}\w{4}(?:\W{0,3}|.)\d{2})"
-)
+# A label, with the words up to its number
+_CNPJ_LABEL = re.compile(r"(?i)c\.?\s?n\.?\s?p\.?\s?j[^\d]{0,40}(?=\d)")
 # The label words of each charge in a totals block, the preferred one first
 _CHARGES = {
     "freight": ("frete", "fretes"),
@@ -257,16 +255,17 @@ def _left_out(name: str, header: Line, text: Text) -> dict[str, Place | None]:
 
 
 def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
-    """When the answer gives no CNPJ for the supplier, or the buyer's, and the
-    page prints another: takes the one that the block of the issuer prints into
-    `header` and gives its place, or gives no place when its owner is not shown."""
+    """When the answer gives no CNPJ for the supplier, or the buyer's: takes the one
+    that the block of the issuer prints into `header` and gives its place. Gives no
+    place when the owner of another is not shown, or when the answer has the buyer's
+    and the page prints no other that is read."""
     buyer, printed = settings.BUYER_CNPJ, header["supplier_cnpj"]
     if printed and convert("supplier_cnpj", printed) != buyer:
         return {}
     others = {re.sub(r"\D", "", found): found for found in _CNPJ.findall(text.text)}
     buyers = text.find(others.pop(buyer, None))
-    if not others:
-        return {}
+    if not others:  # the buyer's own is never the supplier's
+        return {"supplier_cnpj": None} if printed else {}
     # The block of the issuer comes first: only one other CNPJ, with its marks, on
     # page 1, no lower than the buyer's, no other owner up to the supplier's name
     written = next(iter(others.values()))
