@@ -114,7 +114,6 @@ def test_the_document_reaches_the_model_as_data_without_hidden_words(
         ({"total": "1.280,4"}, "total"),
         ({"issue_date": "2026-11-17"}, "issue_date"),
         ({"supplier_cnpj": "0001-00"}, "supplier_cnpj"),
-        ({"supplier_cnpj": "11.111.111/0001-11"}, "supplier_cnpj"),
         ({"order_numbers": ["4471"]}, "order_number"),
         # A line total is no total of the document
         ({"total": "680,40"}, "total"),
@@ -1303,3 +1302,52 @@ def test_a_value_beside_others_that_the_page_names_is_unclear(
 
     assert found[field].state == FieldState.unclear
     assert f"{field}.2" not in found
+
+
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize("name", dataset.names())
+def test_a_supplier_cnpj_left_out_is_read_from_the_block_of_the_issuer(
+    model: FakeModel, name: str, given: str | None
+) -> None:
+    model.reply = truth_answer(name) | {"supplier_cnpj": given}
+    truth = dataset.truth(name).fields["supplier_cnpj"]
+
+    found = fields(read(dataset.pdf_path(name).read_bytes()))["supplier_cnpj"]
+
+    # These two print no CNPJ of the buyer, so nothing shows where its block is
+    if name in ("inv-18", "inv-29"):
+        assert found.state == FieldState.unclear
+    else:
+        assert (found.state, found.value, found.page) == ("found", truth.value, 1)
+        assert found.boxes
+
+
+@pytest.mark.parametrize("given", [None, "11.111.111/0001-11"])
+@pytest.mark.parametrize(
+    "printed",
+    [
+        # Under the block of the buyer
+        [(600, "CNPJ 22.222.222/0001-22")],
+        [(750, "Transportadora CNPJ 22.222.222/0001-22")],
+        [(750, "CNPJ 22.222.222/0001-22"), (736, "CNPJ 33.333.333/0001-33")],
+    ],
+)
+def test_a_cnpj_of_unknown_owner_is_not_given_as_the_suppliers(
+    model: FakeModel, printed: list[tuple[float, str]], given: str | None
+) -> None:
+    page: list[Write | Box] = [Write(40, y, words) for y, words in printed]
+    page.append(Write(40, 700, "Cliente CNPJ 11.111.111/0001-11"))
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+def test_a_supplier_cnpj_that_the_page_does_not_print_stays_missing(
+    model: FakeModel,
+) -> None:
+    page: list[Write | Box] = [Write(40, 700, "Cliente CNPJ 11.111.111/0001-11")]
+    model.reply = answer(supplier_cnpj=None)
+
+    assert state_of(read(make_pdf(page)), "supplier_cnpj") == [FieldState.missing]

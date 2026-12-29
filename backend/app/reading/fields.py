@@ -50,7 +50,9 @@ def _clean(printed: str | None) -> str | None:
     return " ".join((printed or "").split()) or None
 
 
-def _field(name: str, printed: str | None, place: Place | None) -> ReadField:
+def _field(
+    name: str, printed: str | None, place: Place | None, doubted: bool = False
+) -> ReadField:
     value = None if printed is None else convert(name, printed)
     if value is None:
         place = None
@@ -59,7 +61,7 @@ def _field(name: str, printed: str | None, place: Place | None) -> ReadField:
         name=name,
         value=printed if value is None else value,
         original_text=printed,
-        state=FieldState.missing if printed is None else state,
+        state=FieldState.missing if printed is None and not doubted else state,
         page=place.page if place else None,
         boxes=place.boxes if place else None,
         cell=None,
@@ -240,6 +242,41 @@ def _left_out(name: str, header: Line, text: Text) -> dict[str, Place | None]:
     return {f"{name}.2": place}
 
 
+def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
+    """When the answer gives no CNPJ for the supplier, or the buyer's, and the
+    page prints another: takes the one that the block of the issuer prints into
+    `header` and gives its place, or gives no place when its owner is not shown."""
+    buyer, printed = settings.BUYER_CNPJ, header["supplier_cnpj"]
+    if printed and convert("supplier_cnpj", printed) != buyer:
+        return {}
+    others = {re.sub(r"\D", "", found): found for found in _CNPJ.findall(text.text)}
+    buyers = text.find(others.pop(buyer, None))
+    if not others:
+        return {}
+    # The block of the issuer comes first: only one other CNPJ, on page 1, no
+    # lower than the buyer's, and not labelled as that of someone else
+    written = next(iter(others.values()))
+    places = [place for place in text.find(written) if place.page == 1]
+    place = max(places, key=lambda p: p.y, default=None)
+    if (
+        len(others) == 1
+        and place
+        and any(b.page == 1 and b.y <= place.y + 0.5 * place.size for b in buyers)
+        and not re.search(
+            "transport|destinat|cliente|comprador|cobrar",
+            " ".join(
+                word.text
+                for word in _on_line(place, text.words)
+                + _above(place, text.cells, 2 * place.size)
+            ),
+            re.IGNORECASE,
+        )
+    ):
+        header["supplier_cnpj"] = written
+        return {"supplier_cnpj": place}
+    return {"supplier_cnpj": None}
+
+
 def _label(place: Place, words: list[Word]) -> str | None:
     """The label word of a totals block that a place belongs to: the closest one
     left of it on its baseline, or else just above it."""
@@ -296,12 +333,6 @@ def _header_place(
     rows: list[Row | None],
     total: Place | None = None,
 ) -> Place | None:
-    if name == "supplier_cnpj" and printed:
-        # The buyer's own CNPJ, on a page that shows another one, is in doubt
-        buyer = settings.BUYER_CNPJ
-        others = {re.sub(r"\D", "", found) for found in _CNPJ.findall(text.text)}
-        if convert(name, printed) == buyer and others - {buyer}:
-            return None
     places = text.find(printed, amount=name in _AMOUNTS)
     outside = [p for p in places if not any(row and row.holds(p) for row in rows)]
     if name == "total":  # the last one outside the lines, never that of a line
@@ -390,6 +421,7 @@ def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
             settled |= _left_out(name, header, text)
         else:
             header[name] = _clean(getattr(answer, name))
+    settled |= _supplier_cnpj(header, text)
     total = _header_place("total", header["total"], text, rows)
     fields = [
         _field(
@@ -398,6 +430,7 @@ def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
             settled[name]
             if name in settled
             else _header_place(name, printed, text, rows, total),
+            name in settled,
         )
         for name, printed in header.items()
     ]
