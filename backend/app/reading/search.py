@@ -119,3 +119,8 @@ class Text:
             x, y, size = first.box[0], first.y, first.size
             places.append(Place(page, boxes, x, y, size, (start, end), cell))
         return places
+
+    def lowest_baseline(self, place: Place) -> float:
+        """That of the lowest line of a place."""
+        chars = [item[1] for item in self._chars[slice(*place.span)] if item]
+        return min(line[0].y for line in _lines(chars))

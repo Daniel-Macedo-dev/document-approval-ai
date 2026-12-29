@@ -760,3 +760,96 @@ def test_a_wrapped_description_alone_is_found(
     assert line_states(reading, "description", "unit_price", "line_total") == (
         [FieldState.found] * 3
     )
+
+
+ROW = ((300, "36 cx"), (390, "18,9000"), (480, "680,40"))
+RIGHT = {"quantity": "36 cx", "unit_price": "18,9000", "line_total": "680,40"}
+
+
+def two_line_item(description_y: float) -> list[Write | Box]:
+    return [
+        Write(40, 656, "P-204"),
+        Write(40, 644, "XL"),
+        Write(110, description_y, "Flange usinada"),
+    ]
+
+
+TWO_LINE_STARTS = [
+    (
+        [Write(110, 656, "Flange usinada"), Write(110, 644, "modelo pesado")],
+        None,
+        "Flange usinada modelo pesado",
+    ),
+    (two_line_item(656), "P-204 XL", "Flange usinada"),
+    (two_line_item(644), "P-204 XL", "Flange usinada"),
+]
+
+
+# Centred on the two lines, and beside the last one
+@pytest.mark.parametrize("numbers_y", [650, 644])
+@pytest.mark.parametrize(("start", "item", "description"), TWO_LINE_STARTS)
+def test_the_numbers_of_a_line_that_starts_on_two_lines_are_found(
+    model: FakeModel,
+    numbers_y: float,
+    start: list[Write | Box],
+    item: str | None,
+    description: str,
+) -> None:
+    model.reply = answer(lines=[{"item": item, "description": description, **RIGHT}])
+
+    reading = read(make_pdf([*start, *cells_at(numbers_y, *ROW)]))
+
+    assert line_states(reading, "item", "description", *NUMBERS) == (
+        ["found" if item else "missing"] + ["found"] * 4
+    )
+
+
+def test_a_line_that_starts_on_one_line_takes_no_number_from_under_it(
+    model: FakeModel,
+) -> None:
+    model.reply = answer(
+        lines=[{"item": "P-204", "description": "Flange usinada", **RIGHT}]
+    )
+    start = [Write(40, 656, "P-204"), Write(110, 656, "Flange usinada")]
+
+    reading = read(make_pdf([*start, *cells_at(650, *ROW)]))
+
+    assert line_states(reading, *NUMBERS) == [FieldState.unclear] * 3
+
+
+@pytest.mark.parametrize("numbers_y", [650, 644])
+@pytest.mark.parametrize(("start", "item", "description"), TWO_LINE_STARTS)
+@pytest.mark.parametrize(
+    ("taken", "states"),
+    [
+        ({"quantity": "1.200"}, ["unclear", "found", "found"]),
+        (
+            {"quantity": "1.200", "unit_price": "0,50", "line_total": "600,00"},
+            ["unclear", "unclear", "unclear"],
+        ),
+        (
+            {"quantity": None, "unit_price": "0,50", "line_total": "600,00"},
+            ["missing", "unclear", "unclear"],
+        ),
+    ],
+)
+def test_a_line_that_starts_on_two_lines_takes_no_number_of_the_next_row(
+    model: FakeModel,
+    numbers_y: float,
+    start: list[Write | Box],
+    item: str | None,
+    description: str,
+    taken: dict[str, str | None],
+    states: list[str],
+) -> None:
+    following = ((40, "AR-10"), (110, "Arruela"), (300, "1.200"))
+    page = [
+        *start,
+        *cells_at(numbers_y, *ROW),
+        *cells_at(632, *following, (390, "0,50"), (480, "600,00")),
+    ]
+    # The model leaves the second line out and takes numbers of it for the first
+    first = {"item": item, "description": description, **RIGHT, **taken}
+    model.reply = answer(lines=[first])
+
+    assert line_states(read(make_pdf(page)), *NUMBERS) == states

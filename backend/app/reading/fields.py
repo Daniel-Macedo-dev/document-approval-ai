@@ -60,9 +60,10 @@ def _field(name: str, printed: str | None, place: Place | None) -> ReadField:
     )
 
 
-def _beside(place: Place, start: Place) -> bool:
-    """Whether a place is on the baseline of another."""
-    return place.page == start.page and abs(place.y - start.y) <= 0.5 * start.size
+def _beside(place: Place, start: Place, text: Text) -> bool:
+    """Whether a place is on a baseline of another, or between two of them."""
+    low, half = text.lowest_baseline(start), 0.5 * start.size
+    return place.page == start.page and low - half <= place.y <= start.y + half
 
 
 def _rows(text: Text, lines: list[Line]) -> list[Row | None]:
@@ -83,7 +84,7 @@ def _rows(text: Text, lines: list[Line]) -> list[Row | None]:
             # the one with most values of the line beside it, then an item code,
             # then from the top
             key=lambda c: (
-                -sum(any(_beside(p, c) for p in places) for places in found.values()),
+                -sum(any(_beside(p, c, text) for p in ps) for ps in found.values()),
                 c not in found["item"],
                 c.page,
                 -c.y,
@@ -250,7 +251,7 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     # next row, also when the answer gives no number of this one
     if row:
         for n in _COLUMNS:
-            places[n] = [p for p in places[n] if _beside(p, row.anchor)]
+            places[n] = [p for p in places[n] if _beside(p, row.anchor, text)]
     chosen = _columns(places)
     chosen |= {n: places[n][0] for n in ("item", "description") if places[n]}
     # With the quantity taken from the description, the model may be one column
