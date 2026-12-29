@@ -15,8 +15,6 @@ from app.checks.common import (
 from app.statuses import CaseStatus, DocumentType, Reason
 
 NONE_EARLIER: Values = {"earlier_documents": 0}
-# decisions/rules.py imports the reader by this name
-_amendment = as_amendment_number
 
 
 def check_k7(facts: Facts) -> CheckOutput:

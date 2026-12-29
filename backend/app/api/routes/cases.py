@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.exceptions import RequestValidationError
 from sqlmodel import col, func, select
 
-from app.api.deps import CurrentUser, SessionDep, TokenDep, get_current_user
+from app.api.deps import CurrentUser, SessionDep, TokenDep, get_current_user, read_user
 from app.api.refusal import REFUSALS, RefusalRoute, Refused, not_built
 from app.decisions.approve import decide
 from app.decisions.rules import only_sent_by, visible
@@ -116,7 +116,7 @@ def decide_case(
         raise RequestValidationError(
             [{"type": "missing", "loc": ("body", "reason"), "msg": "Field required"}]
         )
-    if code := decide(session, partial(get_current_user, session, token), id, body):
+    if code := decide(session, partial(read_user, session, token), id, body):
         raise Refused(code, REFUSED[code])
     queue_case(id)  # if this is lost, the periodic job queues it
     return with_erp(case_view(session, session.get_one(WorkCase, id), user))

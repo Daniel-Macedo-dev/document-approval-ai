@@ -1,12 +1,13 @@
-"""The record of changes: what the database itself writes."""
+"""The record of changes: what the database itself writes, and whom it names."""
 
+import uuid
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, delete, insert, update
 from sqlmodel import Session, create_engine, text
 
-from app import crud
+from app import crud, history
 from app.models import ContractTerm, Policy, UserCreate, UserUpdate, WorkCase
 from tests.utils.scratch import add_run, alembic
 
@@ -71,6 +72,59 @@ def test_a_change_made_straight_in_the_database_is_recorded(database: Engine) ->
         ("insert", None),
         ("update", None),
         ("delete", None),
+    ]
+
+
+def test_a_write_by_the_application_with_no_person_is_the_platforms(
+    database: Engine,
+) -> None:
+    with Session(database) as session:
+        policy = Policy(code="T-1", version="1", title="Test policy")
+        session.add(policy)
+        session.commit()
+        policy.title = "Changed"
+        session.commit()
+        session.delete(policy)
+        session.commit()
+
+    assert authors(database, "policy") == [
+        ("insert", "platform"),
+        ("update", "platform"),
+        ("delete", "platform"),
+    ]
+
+
+def test_a_write_in_bulk_by_the_application_names_its_author_too(
+    database: Engine,
+) -> None:
+    statements = [
+        insert(Policy).values(id=uuid.uuid4(), code="T-1", version="1", title="One"),
+        update(Policy).values(title="Two"),
+        delete(Policy),
+    ]
+    for statement in statements:
+        with Session(database) as session:
+            session.execute(statement)
+            session.commit()
+
+    person = str(uuid.uuid4())
+    token = history.actor.set(person)
+    try:
+        with Session(database) as session:
+            session.execute(
+                insert(Policy).values(
+                    id=uuid.uuid4(), code="T-2", version="1", title="Theirs"
+                )
+            )
+            session.commit()
+    finally:
+        history.actor.reset(token)
+
+    assert authors(database, "policy") == [
+        ("insert", "platform"),
+        ("update", "platform"),
+        ("delete", "platform"),
+        ("insert", person),
     ]
 
 

@@ -8,8 +8,14 @@ from decimal import Decimal
 
 from sqlmodel import Session, col, select
 
-from app.checks.common import CENT, as_date, as_decimal, as_number, read
-from app.checks.k7 import _amendment
+from app.checks.common import (
+    CENT,
+    as_amendment_number,
+    as_date,
+    as_decimal,
+    as_number,
+    read,
+)
 from app.flow.store import stored_reading
 from app.models import CheckResult, Document, PolicyLimit, User, WorkCase
 from app.reading import Reading
@@ -97,14 +103,14 @@ def _only_contract(
         )
     )
     number = as_number(document.number or "")
-    amendment = read(reading, "amendment_number", _amendment)[0]
+    amendment = read(reading, "amendment_number", as_amendment_number)[0]
     for other, its_document in approved:
         if as_number(its_document.number or "") != number:
             continue
         if document.type == DocumentType.contract:
             return False
         theirs = stored_reading(session, other, its_document)
-        if read(theirs, "amendment_number", _amendment)[0] == amendment:
+        if read(theirs, "amendment_number", as_amendment_number)[0] == amendment:
             return False
     return True
 

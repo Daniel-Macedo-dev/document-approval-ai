@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"CT-606\",\n  \"supplier_name\": \"Rolamentos Fictícios Monte Verde Ltda.\",\n  \"supplier_cnpj\": \"77.888.999/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"valid_from\": \"01/01/2026\",\n  \"valid_until\": \"31/12/2026\",\n  \"payment_term_days\": \"30 dias\",\n  \"lines\": [\n    {\n      \"item\": \"RL-6204\",\n      \"description\": \"Rolamento rígido 6204\",\n      \"unit_price\": \"R$ 18,90\"\n    },\n    {\n      \"item\": \"RL-6305\",\n      \"description\": \"Rolamento rígido 6305\",\n      \"unit_price\": \"R$ 34,50\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T20:51:55.3558627Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 2843389600,
+        "load_duration": 6000800,
+        "prompt_eval_count": 1171,
+        "prompt_eval_duration": 353555000,
+        "eval_count": 245,
+        "eval_duration": 2452870000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"CT-606\",\n  \"supplier_name\": \"Rolamentos Fictícios Monte Verde Ltda.\",\n  \"supplier_cnpj\": \"77.888.999/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"valid_from\": \"01/01/2026\",\n  \"valid_until\": \"31/12/2026\",\n  \"payment_term_days\": \"30 dias\",\n  \"lines\": [\n    {\n      \"item\": \"RL-6204\",\n      \"description\": \"Rolamento rígido 6204\",\n      \"unit_price\": \"R$ 18,90\"\n    },\n    {\n      \"item\": \"RL-6305\",\n      \"description\": \"Rolamento rígido 6305\",\n      \"unit_price\": \"R$ 34,50\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T20:51:55.3558627Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 2843389600,
+            "load_duration": 6000800,
+            "prompt_eval_count": 1171,
+            "prompt_eval_duration": 353555000,
+            "eval_count": 245,
+            "eval_duration": 2452870000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c392-e036-70d6-8e3a-ffc7d610251a-0",
+          "usage_metadata": {
+            "input_tokens": 1171,
+            "output_tokens": 245,
+            "total_tokens": 1416
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

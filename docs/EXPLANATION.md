@@ -2,7 +2,7 @@
 
 A short text in Portuguese, written by a local model or by code, says why a case needs a person. It passes a guard before it is shown, because an explanation that says something false is worse than none.
 
-The guard is `refusals(text, checks, passages)` in `backend/app/explanation`. It returns one code for each broken rule, each code once, in the order of the table. An empty list means that the text is proved. It denies by default: what it cannot prove, it refuses, and it may refuse ordinary true wording. Nothing shows an explanation yet.
+The guard is `refusals(text, checks, passages)` in `backend/app/explanation`. It returns one code for each broken rule, each code once, in the order of the table. An empty list means that the text is proved. It denies by default: what it cannot prove, it refuses, and it may refuse ordinary true wording.
 
 | Code | The text is refused because |
 |---|---|
@@ -20,6 +20,14 @@ The guard is `refusals(text, checks, passages)` in `backend/app/explanation`. It
 | `too_many_sentences` | it has more than four sentences |
 
 A blank text gives `empty_text` alone. A text with more than 2000 characters, counted with its spaces and quotes, gives `too_long` alone, before anything is read.
+
+## What is written now
+
+Code writes the text; no model does yet. Only one reason has a sentence: K6, total above the tolerance (`fail`). The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text.
+
+The step `explain` stores it in `run.explanation`, after the checks and the route are committed. It is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped, and the case keeps `null`.
+
+An order with a total of zero has no percent and no "R$ 0,00" in its text, and a percent that rounds to 0,00% is left out: the guard refuses both.
 
 ## Where the values come from
 

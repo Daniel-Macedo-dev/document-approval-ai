@@ -71,6 +71,14 @@ def test_empty_database_gets_exactly_one_administrator(scratch: Engine) -> None:
     run(scratch, "app/initial_data.py")
     run(scratch, "app/initial_data.py")
 
+    with scratch.connect() as connection:
+        written = connection.execute(
+            text(
+                "SELECT DISTINCT t.actor_id FROM activity a "
+                "LEFT JOIN transaction t ON t.id = a.transaction_id"
+            )
+        )
+        assert written.scalars().all() == ["platform"]
     assert accounts(scratch) == [(settings.FIRST_SUPERUSER, Role.administrator)]
 
     change_only_user(scratch, email="renamed@example.com", role=Role.administrator)
