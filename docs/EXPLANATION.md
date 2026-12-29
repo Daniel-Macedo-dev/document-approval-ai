@@ -16,7 +16,7 @@ The guard is `refusals(text, checks, passages)` in `backend/app/explanation`. It
 | `payment_statement` | it states a payment or advises one |
 | `link_or_code` | it has a link or program code |
 | `not_portuguese` | it is not Portuguese |
-| `too_many_sentences` | it has more than four sentences |
+| `too_many_sentences` | it has more than four sentences or more than 2000 characters |
 
 A blank text gives `empty_text` alone.
 
@@ -34,7 +34,7 @@ From the findings of the checks: their expected, found and difference values, th
 
 Numbers are read in the Brazilian format (`6.195,00`), also when written in words ("seis mil cento e noventa e cinco", "cinco reais e noventa centavos", "dois e meio por cento"). Dates are `dd/mm/yyyy`, `dd-mm-yyyy`, `dd.mm.yyyy`, `yyyy-mm-dd` or "17 de novembro de 2026". A month, or "dia" with a day ("dia primeiro", "dia 5"), outside a full date is `foreign_date`. Codes are compared without case, separators and leading zeros (`CT-31` is `CT-031`). "dúzia", "dezena", "centena", "milhar", "terço", "dobro", "triplo" and "metade" are never proved.
 
-A sentence ends at `.`, `!`, `?` or `…` before a space or the end, at a blank line, and before or after a list item. Decimals, common abbreviations and the inside of a quote end none.
+A sentence ends at `.`, `!`, `?` or `…` before a space or the end, at a blank line, and before or after a list item. Decimals, common abbreviations and the inside of a quote end none. The whole text, with its spaces and quotes, has at most 2000 characters.
 
 ## Citations
 
@@ -65,7 +65,7 @@ When no other rule is broken, every word outside the quotes must be in the close
 
 Some other words pass only in a fixed place, such as "passa do total", "Vale a POL-03", "no dia" and "antes do permitido". A whole clause of a passage (split at `.`, `:` and `;`) may be said too; if the sentence names a policy, only a clause of that policy. A phrase or a clause with "não", "nem" or "nenhum" before it in the same part of the sentence is read word by word.
 
-Some sentences are refused even when their words are listed: "não", "nem", "nenhum", "nenhuma" or "sem" before "diferença", "acima", "maior", "cobra", "soma", or a form of "mudar" followed by "preço", "preços", "total" or "valor"; "não muda" (also with "nem" or "sem") right after "preço", "preços", "total" or "valor", also "nenhum preço muda"; "diferença" with "zero" or `0` in the same sentence; "diferença" followed by "nenhum" or "nenhuma"; "está" or "estão" followed by "com", "no", "na" or "em"; an amount written as `R$ 0` or `R$ 0,00`; and a sentence that ends in "não" or "não há". Quotes and allowed phrases or clauses are not read for this.
+Some sentences are refused even when their words are listed: "não", "nem", "nenhum", "nenhuma" or "sem" before "diferença", "acima", "maior", "cobra", "soma", or a form of "mudar" followed by "preço", "preços", "total" or "valor"; "não muda" (also with "nem" or "sem") right after "preço", "preços", "total" or "valor", with or without "do" or "da" and one word between ("o total do pedido não muda"), also "nenhum preço muda"; "diferença" with "zero" or `0` in the same sentence; "diferença" followed by "nenhum" or "nenhuma"; "está" or "estão" followed by "com", "no", "na" or "em"; an amount written as `R$ 0` or `R$ 0,00`; and a sentence that ends in "não" or "não há". Quotes and allowed phrases or clauses are not read for this.
 
 ## Statements, links and language
 
