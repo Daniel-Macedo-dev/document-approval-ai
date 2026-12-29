@@ -14,9 +14,9 @@ def check_k1(facts: Facts) -> CheckOutput:
     if buyer is None:
         report.unknown("3.1", Reason.data_missing, "buyer_cnpj")
     identified_by = _supplier(report, buyer)
-    _recipient(report, buyer)
+    recipient = _recipient(report, buyer)
     shown = _record(facts.supplier) if facts.supplier else None
-    return report.output("2.1", [identified_by, "recipient_cnpj"], EXPECTED, shown)
+    return report.output("2.1", [identified_by, *recipient], EXPECTED, shown)
 
 
 def _supplier(report: Report, buyer: str | None) -> str:
@@ -45,7 +45,7 @@ def _supplier(report: Report, buyer: str | None) -> str:
         as_cnpj(supplier.cnpj) == cnpj if cnpj else as_name(supplier.name) == name
     ):
         report.unknown(section, Reason.no_supplier, "supplier", [field])
-    elif as_cnpj(supplier.cnpj) == buyer:
+    elif buyer and as_cnpj(supplier.cnpj) == buyer:
         report.add("2.4", Reason.buyers_own_cnpj, [field], EXPECTED, _record(supplier))
     elif not supplier.active:
         report.add(
@@ -54,17 +54,19 @@ def _supplier(report: Report, buyer: str | None) -> str:
     return field
 
 
-def _recipient(report: Report, buyer: str | None) -> None:
+def _recipient(report: Report, buyer: str | None) -> list[str]:
+    """Judges the recipient. Returns its field, unless the sheet shows none."""
     facts, field = report.facts, "recipient_cnpj"
     cnpj, problem = read(facts.reading, field, as_cnpj)
     if problem == Reason.data_missing and facts.type == DocumentType.delivery_sheet:
-        return
+        return []
     if problem:
         report.unknown("3.1", problem, field, [field])
     elif buyer and cnpj != buyer:
         report.add(
             "3.1", Reason.other_recipient, [field], {field: buyer}, {field: str(cnpj)}
         )
+    return [field]
 
 
 def _record(supplier: SupplierFacts) -> Values:

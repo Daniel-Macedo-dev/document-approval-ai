@@ -6,7 +6,7 @@ from app.checks import BUILT
 from app.statuses import CHECKS, Rule
 from tests.checks import labelled
 
-HERE = (Rule.K1, Rule.K2, Rule.K3, Rule.K4, Rule.K6, Rule.K7)
+HERE = (Rule.K1, Rule.K2, Rule.K3, Rule.K4, Rule.K5, Rule.K6, Rule.K7)
 CASES = [
     (entry, rule)
     for entry in labelled.entries()

@@ -1,6 +1,6 @@
 """K6. Total against the order: what is charged on it, inside the tolerance."""
 
-from decimal import ROUND_DOWN, ROUND_HALF_UP
+from decimal import ROUND_DOWN
 
 from app.checks import CheckOutput, Facts
 from app.checks.common import (
@@ -10,6 +10,7 @@ from app.checks.common import (
     as_decimal,
     counted,
     money,
+    percent,
     read,
 )
 from app.checks.k4 import WAITING, ZERO, _on_order
@@ -49,8 +50,7 @@ def check_k6(facts: Facts) -> CheckOutput:
     found: Values = {"charged": money(charged)}
     difference: Values = {"amount": money(above)}
     if order.total:
-        percent = (above * 100 / order.total).quantize(CENT, ROUND_HALF_UP)
-        difference["percent"] = f"{percent:f}"
+        difference["percent"] = percent(above, order.total)
 
     # A total that is not known can only add, so a known excess is already a fail
     if charged > maximum:

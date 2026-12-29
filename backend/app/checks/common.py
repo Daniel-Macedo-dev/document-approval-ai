@@ -1,8 +1,10 @@
 """What the checks share: reading fields, normalising and building a result."""
 
 import re
+import uuid
 from collections.abc import Callable, Collection, Sequence
-from decimal import Decimal
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.checks import CheckOutput, Facts, OtherCase
 from app.reading import Reading
@@ -37,6 +39,13 @@ def as_decimal(text: str) -> Decimal | None:
     return Decimal(text) if plain else None
 
 
+def as_date(text: str) -> date | None:
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
 def read[T](
     reading: Reading, name: str, parse: Callable[[str], T | None]
 ) -> tuple[T | None, Reason | None]:
@@ -62,6 +71,12 @@ def line_numbers(reading: Reading) -> list[int]:
 def money(value: Decimal) -> str:
     cents = value.quantize(CENT)
     return f"{cents if cents == value else value:f}"
+
+
+def percent(part: Decimal, whole: Decimal) -> str:
+    """Rounded half up to 2 places."""
+    value = (part * 100 / whole).quantize(CENT, ROUND_HALF_UP)
+    return f"{+value:f}"  # the plus turns -0.00 into 0.00
 
 
 def units(value: Decimal) -> str:
@@ -99,6 +114,7 @@ class Report:
         expected: Values | None = None,
         found: Values | None = None,
         difference: Values | None = None,
+        contract_term_id: uuid.UUID | None = None,
     ) -> None:
         self.findings.append(
             Finding(
@@ -108,6 +124,7 @@ class Report:
                 difference=difference or {},
                 fields=list(fields),
                 passage_id=self.facts.passages[(self.policy, section)],
+                contract_term_id=contract_term_id,
             )
         )
 
@@ -124,6 +141,7 @@ class Report:
         expected: Values | None = None,
         found: Values | None = None,
         difference: Values | None = None,
+        contract_term_id: uuid.UUID | None = None,
     ) -> CheckOutput:
         """The result. The arguments make the finding of a pass."""
         # Only a cannot_check says that something is "missing"
@@ -138,5 +156,7 @@ class Report:
         result = CheckOutcome.fail if failed else CheckOutcome.cannot_check
         if not self.findings:
             result = CheckOutcome.pass_
-            self.add(section, None, fields, expected, found, difference)
+            self.add(
+                section, None, fields, expected, found, difference, contract_term_id
+            )
         return CheckOutput(result=result, findings=self.findings)
