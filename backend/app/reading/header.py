@@ -1,0 +1,201 @@
+"""The header of a delivery sheet, found by code from its column titles.
+
+The columns are a proposal that a person confirms. In doubt, a column stays empty.
+"""
+
+import hashlib
+import importlib
+import json
+import re
+import unicodedata
+from collections.abc import Mapping
+from typing import Any, NamedTuple
+
+from rapidfuzz import fuzz
+
+from app.truth import SheetColumns
+
+# openpyxl carries no types, so it is loaded in a way the type checkers accept
+get_column_letter = importlib.import_module("openpyxl.utils").get_column_letter
+At = tuple[int, int]  # row and column, from 1
+
+
+class Cell(NamedTuple):
+    text: str
+    value: Any  # None if not to be trusted: no saved result, an error or a boolean
+    unsaved: bool = False  # a formula with no saved result
+
+
+# The words of column titles
+_CODE = set("codigo cod referencia ref sku".split())
+_DESC = set(
+    "descricao desc especificacao discriminacao material materiais produto produtos "
+    "mercadoria".split()
+)
+_QUANTITY = set(
+    "qtd qtde qtdade qte qt quant quantidade quantidades vol volume volumes".split()
+)
+_DELIVERED = set(
+    "entr entregue entregues recebido recebida recebidos recebidas conferido "
+    "conferida conferidos conferidas atendido atendida".split()
+)
+_ORDERED = set(  # ordered, invoiced or missing: never the delivered quantity
+    "ped pedido pedidos pedida pedidas oc po ordem compra comprada solicitado "
+    "solicitada solic faturado faturada fat faturamento nota nf nfe fiscal prevista "
+    "previsto pendente saldo devolvido devolvida recusado recusada".split()
+)
+_SKIPPED = set("do da de o a no n nr num numero".split())
+_FILLER = _SKIPPED | set("item itens resumida resumido un und unid cx pc pcs kg".split())
+_WORDS = _CODE | _DESC | _QUANTITY | _DELIVERED | _ORDERED | _FILLER
+QUANTITY_ROLES = {"quantity", "delivered", "ordered"}
+
+# A column with one of these titles that holds order numbers is no ordered quantity
+_ORDER_KEYS = {"oc", "po", "pedido", "ped compra", "pedido compra", "ordem compra"}
+_ORDER = re.compile(r"[A-Za-z]+[-/.]?\d+")
+
+
+class Layout(NamedTuple):
+    header_rows: list[int]
+    columns: SheetColumns | None
+    fingerprint: str  # of the column titles only; empty with no header
+
+
+def _words(text: str) -> list[str]:
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return re.findall(r"[a-z0-9]+", plain)
+
+
+def _key(text: str) -> str:
+    return " ".join(word for word in _words(text) if word not in _SKIPPED)
+
+
+def _known(word: str) -> str:
+    """The word of the vocabulary, also for a small typing error in a long one."""
+    if word in _WORDS or len(word) < 6:
+        return word
+    close = (known for known in sorted(_WORDS) if fuzz.ratio(word, known) >= 90)
+    return next(close, word)
+
+
+def role(title: str) -> str | None:
+    """What a column title names. None: not a title, or one with an unknown word."""
+    found = {_known(word) for word in _words(title)}
+    if title.rstrip().endswith(":") or not found or not found <= _WORDS:
+        return None
+    for name, words in (
+        ("ordered", _ORDERED),
+        ("delivered", _DELIVERED),
+        ("quantity", _QUANTITY),
+        ("item", _CODE),
+        ("description", _DESC),
+        ("plain_item", {"item"}),  # a code, or only the number of the line
+    ):
+        if found & words:
+            return name
+    return None
+
+
+def area(merged: Any, row: int, column: int) -> Any:
+    """The merged range that covers the cell, or None."""
+    for found in merged:
+        if found.min_row <= row <= found.max_row:
+            if found.min_col <= column <= found.max_col:
+                return found
+    return None
+
+
+def _column_role(titles: list[str]) -> str | None:
+    """Of one column; `titles` has the title of the group first, if there is one."""
+    lower = role(titles[-1])
+    if len(titles) == 1:
+        return lower
+    if lower in (None, "quantity"):
+        return role(" ".join(titles))
+    if lower == "delivered" and {_known(w) for w in _words(titles[0])} & _ORDERED:
+        return "ordered"
+    return lower
+
+
+def _counts_lines(values: list[Any]) -> bool:
+    numbers = [value for value in values if isinstance(value, int | float)]
+    return bool(numbers) and numbers == list(range(1, len(numbers) + 1))
+
+
+def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
+    """The header is the first row that titles two columns, one of them a name.
+
+    A second row belongs to it only under titles merged across columns, so the
+    first line of the table cannot move it.
+    """
+    rows: dict[int, dict[int, str]] = {}
+    for (row, column), cell in cells.items():
+        rows.setdefault(row, {})[column] = cell.text
+    for top, texts in sorted(rows.items()):
+        roles = [named for text in texts.values() if (named := role(text))]
+        if len(roles) >= 2 and {"item", "description", "plain_item"} & set(roles):
+            break
+    else:
+        return Layout([], None, "")
+    groups = {
+        column: range(wide.min_col, wide.max_col + 1)
+        for column in texts
+        if (wide := area(merged, top, column)) and wide.max_col > wide.min_col
+    }
+    below = rows.get(top + 1, {})
+    two = (
+        bool(groups)
+        and all(role(below.get(n, "")) for group in groups.values() for n in group)
+        and not any(c.isdigit() for text in below.values() for c in text)
+    )
+    titles: dict[int, list[str]] = {}
+    for column, text in texts.items():
+        for number in groups.get(column, [column]) if two else [column]:
+            titles[number] = [text]
+    if two:
+        for column, text in below.items():
+            titles.setdefault(column, []).append(text)
+    header_rows = [top, top + 1] if two else [top]
+    under: dict[int, list[Any]] = {}
+    for (row, column), cell in cells.items():
+        if row > header_rows[-1]:
+            under.setdefault(column, []).append(cell.value)
+    orders = [
+        column
+        for column, lines in titles.items()
+        if _key(lines[-1]) in _ORDER_KEYS
+        and any(_ORDER.fullmatch(str(value)) for value in under.get(column, []))
+    ]
+    roles_of = {column: _column_role(lines) for column, lines in titles.items()}
+
+    def of(wanted: str) -> list[int]:
+        return [column for column, found in roles_of.items() if found == wanted]
+
+    ordered = [column for column in of("ordered") if column not in orders]
+    codes = of("item") or [
+        c for c in of("plain_item") if not _counts_lines(under.get(c, []))
+    ]
+    chosen = {
+        "item": codes,
+        "description": of("description"),
+        # with an ordered column, a bare "quantity" may be either one
+        "quantity": of("delivered") or ([] if ordered else of("quantity")),
+    }
+    letters = {
+        key: get_column_letter(found[0]) if len(found) == 1 else None
+        for key, found in chosen.items()
+    }
+    columns = None
+    if any(letters.values()):
+        columns = SheetColumns(
+            item=letters["item"],
+            description=letters["description"],
+            quantity=letters["quantity"],
+            header_rows=header_rows,
+        )
+    normal = sorted(
+        (column, [" ".join(_words(text)) for text in lines])
+        for column, lines in titles.items()
+    )
+    fingerprint = hashlib.sha256(json.dumps(normal).encode()).hexdigest()
+    return Layout(header_rows, columns, fingerprint)
