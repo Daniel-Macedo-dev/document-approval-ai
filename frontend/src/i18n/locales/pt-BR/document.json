@@ -12,6 +12,15 @@
     "number": "Contrato {{number}}",
     "page": "página {{page}}"
   },
+  "decision": {
+    "approved": "Aprovação registrada.",
+    "approving": "Aprovando…",
+    "current": "Esta é a situação atual do caso: {{status}}.",
+    "label": "Decisão",
+    "loading": "Carregando o caso de novo…",
+    "noAnswer": "O pedido de aprovação ficou sem resposta.",
+    "unread": "Não foi possível carregar o caso."
+  },
   "field": {
     "inLine": "{{name}} (item {{line}})",
     "other": "Outro dado ({{key}})",
