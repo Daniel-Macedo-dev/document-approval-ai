@@ -19,6 +19,7 @@ from app.models import (
     CheckResult,
     ContractTerm,
     Document,
+    Policy,
     PolicyPassage,
     User,
     UserCreate,
@@ -611,6 +612,52 @@ def test_a_sender_is_not_told_about_the_earlier_case_of_another(
         assert seen["seen_fingerprint"] == view["seen_fingerprint"], name
     session.refresh(k7)
     assert k7.findings[0]["found"] == earlier(theirs)
+
+
+def test_the_passage_does_not_tell_the_status_of_a_hidden_case(
+    session: Session,
+    client: TestClient,
+    sender: uuid.UUID,
+    people: dict[str, Person],
+) -> None:
+    ana = Person(client, Role.sender)
+    theirs = a_case(session, sender, checks=())
+    own = a_case(session, ana.id, checks=())
+    of_k7 = select(PolicyPassage).join(Policy).where(Policy.code == "POL-06")
+    passages = {passage.section: passage for passage in session.exec(of_k7)}
+    duplicate: Stored = (Rule.K7, CheckOutcome.fail, "same_number", {})
+    case = a_case(session, ana.id, checks=(duplicate,))
+    query = select(CheckResult).where(CheckResult.run_id == case.current_run_id)
+    k7 = session.exec(query).one()
+    stored = [
+        k7.findings[0]
+        | {
+            "found": {"case_id": str(earlier.id), "number": "000819"},
+            "passage_id": str(passages[section].id),
+        }
+        for earlier in (theirs, own)
+        for section in ("3.1", "3.2")
+    ]
+    k7.findings = stored
+    session.add(k7)
+    session.commit()
+
+    def written(*sections: str) -> list[tuple[str, str, str]]:
+        return [(str(passages[s].id), s, passages[s].text) for s in sections]
+
+    def shown(view: Any) -> list[tuple[str, str, str]]:
+        found = [finding["passage"] for finding in view["checks"][0]["findings"]]
+        return [(p["id"], p["section"], p["text"]) for p in found]
+
+    view = ana.case(case.id)
+
+    assert shown(view) == written("2.1", "2.2", "3.1", "3.2")
+    for name in ("reviewer", "level_1", "level_2", "administrator"):
+        seen = people[name].case(case.id)
+        assert shown(seen) == written("3.1", "3.2", "3.1", "3.2"), name
+        assert seen["seen_fingerprint"] == view["seen_fingerprint"], name
+    session.refresh(k7)
+    assert k7.findings == stored
 
 
 def test_the_erp_gives_the_supplier_name_and_the_payable(

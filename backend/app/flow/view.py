@@ -39,6 +39,8 @@ from app.statuses import CaseStatus, Finding, Rule
 logger = logging.getLogger(__name__)
 # Not part of what was seen: they depend on the person or on the ERP answering
 NOT_SEEN = {"seen_fingerprint", "allowed_actions", "supplier_name", "payable"}
+# The sections of K7 that tell the status of the earlier case, and their plain ones
+WITHOUT_STATUS = {"3.1": "2.1", "3.2": "2.2"}
 
 
 def _checks(session: Session, run_id: uuid.UUID | None) -> list[CheckResult]:
@@ -81,6 +83,16 @@ def _hide_cases_of_others(session: Session, view: Case, user: User) -> None:
         earlier = session.get_one(WorkCase, uuid.UUID(str(finding.found["case_id"])))
         if not visible(user, session.get_one(Document, earlier.document_id)):
             finding.found = {"number": finding.found["number"]}
+            if section := WITHOUT_STATUS.get(finding.passage.section):
+                told = session.get_one(PolicyPassage, finding.passage.id)
+                query = select(PolicyPassage).where(
+                    PolicyPassage.policy_id == told.policy_id,
+                    PolicyPassage.section == section,
+                )
+                plain = session.exec(query).one()
+                finding.passage = finding.passage.model_copy(
+                    update={"id": plain.id, "section": section, "text": plain.text}
+                )
 
 
 def case_view(session: Session, case: WorkCase, user: User) -> Case:
