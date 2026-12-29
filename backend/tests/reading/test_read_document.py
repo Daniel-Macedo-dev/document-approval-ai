@@ -1622,3 +1622,45 @@ def test_a_second_value_in_a_cell_of_a_row_with_close_lines_is_unclear(
     reading = read(make_pdf(page))
 
     assert line_states(reading, *NUMBERS) == states
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        # On one line
+        [(40, 560, "NOTA 000123"), (200, 560, "SERIE 001"), (300, 560, "17/11/2026")],
+        # Under the heads of their columns
+        [
+            (40, 574, "Numero"),
+            (200, 574, "Serie"),
+            (300, 574, "Emissao"),
+            (40, 560, "000123"),
+            (200, 560, "001"),
+            (300, 560, "17/11/2026"),
+        ],
+        # In one cell
+        [(40, 560, "NOTA 000123 SERIE 001 17/11/2026")],
+    ],
+)
+def test_the_issue_date_after_a_series_number_is_no_due_date(
+    model: FakeModel, added: list[tuple[float, float, str]]
+) -> None:
+    page = [*invoice_page(), *(Write(x, y, words) for x, y, words in added)]
+    model.reply = answer()
+
+    found = fields(read(make_pdf(page)))
+
+    assert found["due_date"].state == FieldState.found
+    assert "due_date.2" not in found
+
+
+def test_an_instalment_after_the_amount_of_the_one_before_names_its_date(
+    model: FakeModel,
+) -> None:
+    first, second = "001 17/12/2026 640,20", "002 17/01/2027 640,20"
+    page = [*invoice_page(), *cells_at(560, (40, first), (300, second))]
+    model.reply = answer()
+
+    found = fields(read(make_pdf(page)))["due_date.2"]
+
+    assert (found.value, found.state) == ("2027-01-17", FieldState.found)

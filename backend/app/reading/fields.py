@@ -30,7 +30,7 @@ _AMOUNTS = {*_COLUMNS, *_CHARGES, "total"}  # money and quantities
 # What names a due date or an order number on a page, with all that may stand
 # between it and the value. On a DANFE the number of an instalment names its date
 _NAMED_BY = {
-    "due_date": r"(?:\bven[cç]\w*|\bvcto\b)\W{0,12}(?:em\b\W{0,3})?|(?<![\w.,/-])00\d ",
+    "due_date": r"(?:\bven[cç]\w*|\bvcto\b)\W{0,12}(?:em\b\W{0,3})?|(?:^|,\d\d )00\d ",
     "order_number": (
         r"(?:\bpedidos?\b(?: de compra| do cliente)?|\bordem de compra\b)"
         r"\W{0,12}(?:n[ºo.]*\W{1,3})?"
