@@ -1,0 +1,302 @@
+"""Turns the answer of the model into fields, each checked against the page."""
+
+import re
+from dataclasses import dataclass
+from itertools import combinations, pairwise, product
+
+from app.core.config import settings
+from app.reading.answer import InvoiceAnswer
+from app.reading.pdf import Word
+from app.reading.search import Place, Text
+from app.reading.values import convert
+from app.schemas.cases import ReadField
+from app.statuses import DocumentType, FieldState
+from app.truth import FIELD_NAMES
+
+_COLUMNS = ("quantity", "unit_price", "line_total")  # from left to right
+_CNPJ = re.compile(r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}")
+# The label words of each charge in a totals block, the preferred one first
+_CHARGES = {
+    "freight": ("frete",),
+    "discount": ("desconto",),
+    "taxes": ("ipi",),
+    "other_charges": ("outras", "seguro"),
+}
+_LABELS = {label for labels in _CHARGES.values() for label in labels} | {"icms"}
+_AMOUNTS = {*_COLUMNS, *_CHARGES, "total"}  # money and quantities
+
+Line = dict[str, str | None]
+
+
+@dataclass(frozen=True)
+class Row:
+    """The band of the page that one line of the invoice takes."""
+
+    anchor: Place
+    bottom: float
+
+    def holds(self, place: Place, above: float = 0.8) -> bool:
+        top = self.anchor.y + above * self.anchor.size
+        return place.page == self.anchor.page and self.bottom < place.y <= top
+
+
+def _clean(printed: str | None) -> str | None:
+    return " ".join((printed or "").split()) or None
+
+
+def _field(name: str, printed: str | None, place: Place | None) -> ReadField:
+    value = None if printed is None else convert(name, printed)
+    if value is None:
+        place = None
+    state = FieldState.found if place else FieldState.unclear
+    return ReadField(
+        name=name,
+        value=printed if value is None else value,
+        original_text=printed,
+        state=FieldState.missing if printed is None else state,
+        page=place.page if place else None,
+        boxes=place.boxes if place else None,
+        cell=None,
+    )
+
+
+def _beside(place: Place, start: Place, text: Text) -> bool:
+    """Whether a place is on a baseline of another, or between two of them."""
+    low, half = text.lowest_baseline(start), 0.5 * start.size
+    return place.page == start.page and low - half <= place.y <= start.y + half
+
+
+def _rows(text: Text, lines: list[Line]) -> list[Row | None]:
+    """A line starts at its item code or at its description."""
+    anchors: list[Place | None] = []
+    last: Place | None = None
+    for line in lines:
+        found = {name: text.find(value) for name, value in line.items()}
+        starts = [
+            p
+            for name in ("item", "description")
+            for p in found[name]
+            # further down the document than the line before
+            if last is None
+            or (p.page, -p.y)
+            > (last.page, 0.5 * last.size - text.lowest_baseline(last))
+        ]
+        anchor = min(
+            starts,
+            # the one with most values of the line beside it, then an item code,
+            # then from the top
+            key=lambda c: (
+                -sum(any(_beside(p, c, text) for p in ps) for ps in found.values()),
+                c not in found["item"],
+                c.page,
+                -c.y,
+                c.x,
+            ),
+            default=None,
+        )
+        anchors.append(anchor)
+        last = anchor or last
+    rows: list[Row | None] = []
+    for anchor, following in pairwise([*anchors, None]):
+        if anchor is None:
+            rows.append(None)
+        elif following and following.page == anchor.page:
+            rows.append(Row(anchor, following.y + 0.8 * following.size))
+        else:
+            low = text.lowest_baseline(anchor)
+            rows.append(Row(anchor, low - 1.5 * anchor.size))
+    return rows
+
+
+def _in_order(places: dict[str, list[Place]], names: list[str]) -> dict[str, Place]:
+    """One place for each name, from left to right at about one height, or nothing."""
+    chains = (
+        chain
+        for chain in product(*(places[name] for name in names))
+        if chain
+        and all(left.x < right.x for left, right in pairwise(chain))
+        and max(p.y for p in chain) - min(p.y for p in chain)
+        <= 0.5 * min(p.size for p in chain)
+    )
+    best = min(chains, key=lambda c: (c[len(c) // 2].x, -c[0].x, c[-1].x), default=())
+    return dict(zip(names, best, strict=False))
+
+
+def _columns(places: dict[str, list[Place]]) -> dict[str, Place]:
+    """The places of the three numbers of a row; those in doubt are left out."""
+    names = [name for name in _COLUMNS if places[name]]
+    if whole := _in_order(places, names):
+        return whole
+    # Order only: a pair on two heights must not leave the third number trusted
+    doubted = {
+        name
+        for pair in combinations(names, 2)
+        if not any(a.x < b.x for a in places[pair[0]] for b in places[pair[1]])
+        for name in pair
+    } or set(names)
+    return _in_order(places, [name for name in names if name not in doubted])
+
+
+def _one_or_two(name: str, printed: list[str]) -> Line:
+    """The first value and, when the answer has a different one, the second."""
+
+    def key(value: str) -> str:
+        return re.sub(r"\W", "", convert(name, value) or value).upper().lstrip("0")
+
+    values = [value for value in map(_clean, printed) if value]
+    found: Line = {name: values[0] if values else None}
+    if other := next((v for v in values if key(v) != key(values[0])), None):
+        found[f"{name}.2"] = other
+    return found
+
+
+def _label(place: Place, words: list[Word]) -> str | None:
+    """The label word of a totals block that a place belongs to: the closest one
+    left of it on its baseline, or else just above it."""
+    right = place.boxes[0][2]
+    beside: list[tuple[float, str]] = []
+    above: list[tuple[float, str]] = []
+    for word in words:
+        name = re.sub(r"[^a-z]", "", word.text.lower())
+        if word.page != place.page or name not in _LABELS:
+            continue
+        first = word.chars[0]
+        left, rise = first.box[0], first.y - place.y
+        if abs(rise) <= 0.5 * place.size:
+            if left < place.x:
+                beside.append((left, name))
+        elif 0 < rise <= 2 * place.size and left < right:
+            above.append((left, name))
+    return max(beside or above, default=(0.0, None))[1]
+
+
+def _charge_place(
+    name: str, places: list[Place], words: list[Word], total: Place | None
+) -> Place | None:
+    """Which of the places outside the product lines is that of a charge."""
+    if name == "taxes":  # ICMS is inside the prices, never a tax added to them
+        places = [place for place in places if _label(place, words) != "icms"]
+    if len(places) <= 1:
+        return next(iter(places), None)
+    labelled = [(place, _label(place, words)) for place in places]
+    kept: list[Place] = []
+    for wanted in _CHARGES[name]:
+        if kept := [place for place, label in labelled if label == wanted]:
+            break
+    if len(kept) == 1:
+        return kept[0]
+    if total is None:
+        return None
+    level = total.y
+
+    def height(place: Place) -> float:
+        return abs(place.y - level)
+
+    # the nearest in height to the total, when one is clearly nearer
+    near = sorted((p for p in kept if p.page == total.page), key=height)
+    if len(near) > 1 and height(near[1]) - height(near[0]) <= 0.5 * total.size:
+        return None
+    return next(iter(near), None)
+
+
+def _header_place(
+    name: str,
+    printed: str | None,
+    text: Text,
+    rows: list[Row | None],
+    total: Place | None = None,
+) -> Place | None:
+    if name == "supplier_cnpj" and printed:
+        # The buyer's own CNPJ, on a page that shows another one, is in doubt
+        buyer = settings.BUYER_CNPJ
+        others = {re.sub(r"\D", "", found) for found in _CNPJ.findall(text.text)}
+        if convert(name, printed) == buyer and others - {buyer}:
+            return None
+    places = text.find(printed, amount=name in _AMOUNTS)
+    outside = [p for p in places if not any(row and row.holds(p) for row in rows)]
+    if name == "total":  # the last one outside the lines, never that of a line
+        return max(outside, key=lambda p: (p.page, -p.y), default=None)
+    if name in _CHARGES:  # never a place inside a line
+        return _charge_place(name, outside, text.words, total)
+    return next(iter(outside or places), None)
+
+
+def _number_between(left: Place, right: Place, words: list[Word]) -> bool:
+    """Whether another number stands between two places of a row."""
+    return any(
+        word.page == left.page
+        and abs(word.chars[0].y - left.y) <= 0.5 * left.size
+        and left.boxes[0][2] < word.chars[0].box[0] < right.x
+        and convert("unit_price", word.text) is not None
+        for word in words
+    )
+
+
+def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
+    """The place of each value of a line in its row, without those in doubt."""
+    places = {
+        name: [
+            p
+            for p in text.find(value, amount=name in _AMOUNTS)
+            # a wrapped description, centred on its row, starts higher
+            if row and row.holds(p, 1.5 if name == "description" else 0.8)
+        ]
+        for name, value in line.items()
+    }
+    descriptions, quantities = places["description"], places["quantity"]
+    # A part of a cell is not the description, and what stands inside that cell
+    # is not the number of a column
+    places["description"] = [p for p in descriptions if p.cell == p.span]
+    for n in _COLUMNS:
+        places[n] = [
+            p
+            for p in places[n]
+            if not any(d.cell[0] < p.span[0] < d.cell[1] for d in descriptions)
+        ]
+    # The numbers of a line are beside its start: one below belongs to the next
+    # row, also when the answer gives no number of this one
+    if row:
+        for n in _COLUMNS:
+            places[n] = [p for p in places[n] if _beside(p, row.anchor, text)]
+    misread = quantities and not places["quantity"]
+    chosen = _columns(places)
+    chosen |= {n: places[n][0] for n in ("item", "description") if places[n]}
+    # With the quantity taken from the description, the model may be one column
+    # off: then a number is left over between its unit price and its line total
+    if misread and (price := chosen.get("unit_price")):
+        total = chosen.get("line_total")
+        if total is None or _number_between(price, total, text.words):
+            del chosen["unit_price"]
+    # A description that runs over a wide gap took the next cell with it, and
+    # then quantity and unit price may be read one column off
+    if any("\t" in text.text[slice(*d.span)] for d in descriptions):
+        for n in ("description", "quantity", "unit_price"):
+            chosen.pop(n, None)
+    return chosen
+
+
+def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
+    names = FIELD_NAMES[DocumentType.invoice]
+    lines: list[Line] = [
+        {name: _clean(value) for name, value in line.model_dump().items()}
+        for line in answer.lines
+    ]
+    rows = _rows(text, lines)
+    lists = {"due_date": answer.due_dates, "order_number": answer.order_numbers}
+    header: Line = {}
+    for name in names.header:
+        if name in lists:
+            header |= _one_or_two(name, lists[name])
+        else:
+            header[name] = _clean(getattr(answer, name))
+    total = _header_place("total", header["total"], text, rows)
+    fields = [
+        _field(name, printed, _header_place(name, printed, text, rows, total))
+        for name, printed in header.items()
+    ]
+    for number, (line, row) in enumerate(zip(lines, rows, strict=True), start=1):
+        chosen = _line_places(line, row, text)
+        fields += [
+            _field(f"lines.{number}.{n}", line[n], chosen.get(n)) for n in names.lines
+        ]
+    return fields
