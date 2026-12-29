@@ -56,7 +56,6 @@ _FILLER = _SKIPPED | set(
 )
 _WORDS = _CODE | _DESC | _QUANTITY | _DELIVERED | _ORDERED | _FILLER
 _VOCABULARY = sorted(_WORDS)
-QUANTITY_ROLES = {"quantity", "delivered", "ordered"}
 
 # A column with one of these titles that holds order numbers is no ordered quantity
 _ORDER_KEYS = {"oc", "po", "pedido", "ped compra", "pedido compra", "ordem compra"}
@@ -132,11 +131,7 @@ def _column_role(titles: list[str]) -> str | None:
     lower = role(titles[-1])
     if len(titles) == 1:
         return lower
-    if lower == "quantity":
-        return role(" ".join(titles))
-    if lower == "delivered" and {_known(w) for w in _words(titles[0])} & _ORDERED:
-        return "ordered"
-    return lower
+    return role(" ".join(titles)) if lower in ("quantity", "delivered") else lower
 
 
 def _counts_lines(values: list[Any]) -> bool:
@@ -155,6 +150,8 @@ def _may_count(titles: list[str], values: list[Any]) -> bool:
     words = {_known(word) for title in titles for word in _words(title)}
     if words & _QUANTITY:
         return True
+    if words <= _SKIPPED and _counts_lines(values):
+        return False
     other = bool(values) and all(
         value is not None
         and not isinstance(value, int | float)
@@ -199,7 +196,6 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     if two:
         for column, text in below.items():
             titles.setdefault(column, []).append(text)
-        titles = {c: t for c, t in titles.items() if c in below or c not in grouped}
     header_rows = [top, top + 1] if two else [top]
     under: dict[int, list[Any]] = {}
     for (row, column), cell in cells.items():
@@ -211,7 +207,11 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
         if _key(lines[-1]) in _ORDER_KEYS
         and any(_ORDER.fullmatch(str(value)) for value in under.get(column, []))
     ]
-    roles_of = {column: _column_role(lines) for column, lines in titles.items()}
+    roles_of = {
+        column: _column_role(lines)
+        for column, lines in titles.items()
+        if not two or column in below or column not in grouped
+    }
 
     def of(wanted: str) -> list[int]:
         return [column for column, found in roles_of.items() if found == wanted]

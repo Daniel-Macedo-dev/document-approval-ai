@@ -231,6 +231,52 @@ def test_a_second_row_that_is_not_read_still_changes_the_fingerprint() -> None:
     assert fingerprint("Pedida", "Enviada") != fingerprint("Enviada", "Pedida")
 
 
+def test_no_quantity_from_an_order_and_delivery_pair_under_a_value_title() -> None:
+    made = book(
+        ["Código", "Descrição", "Valor", None],
+        [None, None, "Pedido", "Entregue"],
+        ["P-1", "Tubo", 5000, 4000],
+    )
+    for merged in ("A1:A2", "B1:B2", "C1:D1"):
+        made.worksheets[0].merge_cells(merged)
+
+    found = read_header(saved(made)).columns
+
+    assert found and found.quantity is None
+
+
+def test_a_title_merged_over_columns_and_rows_is_in_the_fingerprint() -> None:
+    def fingerprint(title: str) -> str:
+        made = book(
+            ["Material", None, title, None, "Peso", None],
+            ["Código", "Descrição", None, None, "Bruto", "Líquido"],
+            ["P-1", "Tubo", 80, None, 9, 8],
+        )
+        for merged in ("A1:B1", "C1:D2", "E1:F1"):
+            made.worksheets[0].merge_cells(merged)
+        return read_header(saved(made)).header_fingerprint
+
+    assert fingerprint("Qtde entregue") != fingerprint("Qtde pedida")
+
+
+@pytest.mark.parametrize(
+    ("title", "value"),
+    [([], []), (["Valor unitário"], [7])],
+    ids=["alone", "beside a price"],
+)
+def test_a_column_that_numbers_the_lines_keeps_the_quantity(
+    title: list[str], value: list[int]
+) -> None:
+    found = header_of(
+        ["N.", "Código", "Descrição", "Quantidade", *title],
+        [1, "P-1", "Tubo", 100, *value],
+        [2, "P-2", "Luva", 80, *value],
+        [3, "P-3", "Cola", 60, *value],
+    ).columns
+
+    assert found and found.quantity == "D"
+
+
 def test_no_header_gives_no_columns_and_a_reading_error() -> None:
     made = book(["Entrega de teste"], ["P-1", 5])
 
