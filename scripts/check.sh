@@ -6,6 +6,7 @@ export MSYS_NO_PATHCONV=1
 usage() {
   echo "usage: bash scripts/check.sh <lint|backend|flow|web|e2e|client|data|secrets|all>" >&2
   echo "       bash scripts/check.sh shots [page]" >&2
+  echo "       MODEL_MODE=live runs the path on the real model (e2e, shots path)" >&2
   exit 2
 }
 
@@ -17,13 +18,14 @@ esac
 
 cd "$(dirname "$0")/.."
 
-# An unknown page matches no capture, so it is refused before any is deleted
-if [[ $1 == shots && ${2-all} != all ]]; then
+# An unknown page matches no capture, so it is refused before any is deleted.
+# "path" is not in the list: it is captured by the test of the path
+if [[ $1 == shots && ${2-all} != all && ${2-all} != path ]]; then
   # The first word of each entry of the list, however the lines are wrapped
   names=$(sed -n '/^export const shots/,/^]/p' frontend/tests/shots.pages.ts |
     tr -d '[:space:]' | grep -o '\["[a-z-]*"' | tr -d '["' | sort -u)
   if ! grep -qxF -- "$2" <<<"$names"; then
-    echo "shots: no page is named '$2'. Valid names: all ${names//$'\n'/ }" >&2
+    echo "shots: no page is named '$2'. Valid names: all path ${names//$'\n'/ }" >&2
     exit 2
   fi
 fi
@@ -113,19 +115,32 @@ check_web() {
 
 start_app() {
   down
-  compose --profile e2e build backend prestart playwright
-  compose up -d --wait backend
+  compose --profile e2e build backend prestart worker erp playwright
+  compose up -d --wait backend worker erp
 }
 
-# Captures of the screens in frontend/tests/shots.pages.ts, written to shots/
+# The approved contract that the path test needs: nothing reads contracts yet
+seed_story() {
+  compose exec -T backend python - <frontend/tests/seed_story.py
+}
+
+# Captures of the screens in frontend/tests/shots.pages.ts, written to shots/.
+# They use fixed answers. "path" is apart: the real services, in one run of
+# frontend/tests/path.spec.ts
 check_shots() {
   start_app
   mkdir -p shots
-  if [[ $page == all ]]; then rm -f shots/*.png; else rm -f shots/"$page"-*.png; fi
+  local spec=shots.spec.ts old="$page-*.png"
+  if [[ $page == all ]]; then old="*.png"; fi
+  if [[ $page == path ]]; then
+    spec=path.spec.ts old="*-real-*.png"
+    seed_story
+  fi
+  rm -f shots/$old # unquoted, so that the pattern is expanded
   local folder="$PWD/shots"
   if command -v cygpath >/dev/null; then folder=$(cygpath -m "$folder"); fi
   compose run --rm -T -e SHOTS="$page" -v "$folder:/app/shots" playwright \
-    bunx playwright test shots.spec.ts --project=chromium --workers=1 --reporter=list
+    bunx playwright test "$spec" --project=chromium --workers=1 --reporter=list
 }
 
 check_e2e() {
@@ -134,6 +149,7 @@ check_e2e() {
   echo
   compose exec -T backend curl -fsS http://localhost:8000/ >"$tmp/front.html"
   grep -q 'id="root"' "$tmp/front.html"
+  seed_story
   compose run --rm -T playwright \
     bunx playwright test --fail-on-flaky-tests --reporter=list
 }

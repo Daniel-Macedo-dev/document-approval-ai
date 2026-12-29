@@ -120,7 +120,7 @@ const partsGrey = async (page: Page) => {
 const narrow = (page: Page) => page.viewportSize()!.width < 1024
 
 // The paper is drawn, and the mark too where something on it did not pass
-const paperDrawn = async (page: Page, answer: Case) => {
+export const paperDrawn = async (page: Page, answer: Case) => {
   await expect(
     page
       .locator('embedpdf-viewer [style*="isolation: isolate"]')
