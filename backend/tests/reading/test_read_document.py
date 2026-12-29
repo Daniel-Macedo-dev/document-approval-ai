@@ -432,6 +432,33 @@ def test_a_value_labelled_icms_is_never_the_tax(model: FakeModel) -> None:
     assert state_of(read(make_pdf(page)), "taxes") == [FieldState.unclear]
 
 
+@pytest.mark.parametrize(
+    ("old", "new", "changes", "name", "state"),
+    [
+        ("Total R$ 1.280,40", "Total (1.280,40)", {}, "total", "unclear"),
+        ("Total R$ 1.280,40", "Total (R$ 1.280,40)", {}, "total", "unclear"),
+        ("Total R$ 1.280,40", "Total R$ (1.280,40)", {}, "total", "unclear"),
+        ("Total R$ 1.280,40", "Total 1.280,40 -", {}, "total", "unclear"),
+        ("Total R$ 1.280,40", "Total R$ 1.280,40 –", {}, "total", "unclear"),
+        ("36 cx", "(36 cx)", {}, "lines.1.quantity", "unclear"),
+        ("36 cx", "36 cx -", {}, "lines.1.quantity", "unclear"),
+        # A dash with more text after it is no sign
+        ("Total R$ 1.280,40", "Total 1.280,40 - saldo", {}, "total", "found"),
+    ],
+)
+def test_an_amount_in_brackets_or_before_a_last_dash_is_unclear(
+    model: FakeModel,
+    old: str,
+    new: str,
+    changes: dict[str, object],
+    name: str,
+    state: str,
+) -> None:
+    model.reply = answer(**changes)
+
+    assert state_of(read(make_pdf(printed_as(old, new))), name) == [state]
+
+
 def test_the_zeros_of_a_danfe_are_those_of_the_total_block(model: FakeModel) -> None:
     model.reply = truth_answer("inv-02")
 

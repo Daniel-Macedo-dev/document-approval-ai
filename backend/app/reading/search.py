@@ -11,6 +11,10 @@ _BEFORE = r"(?<![^\W_])(?<![^\W_][.,/-])"
 _AFTER = r"(?![^\W_])(?![.,/-][^\W_])"
 _DASH = "[-‐‑‒–—−]"  # each of them can be a minus sign
 _BREAK = re.compile("[\t\n\f]")  # where a cell of the page ends, see _gap
+# An amount may also be negative in brackets, or with a dash that ends its cell
+_OPENS = re.compile(r"\( ?(?:R\$[ \t]?)?$")
+_CLOSES = re.compile(r" ?\)")
+_LAST_DASH = re.compile(rf" {_DASH}(?![^\t\n\f])")
 # Where two pieces of the text are one number: a space as the thousands mark, or
 # a point or comma that ends a line
 _SEAM = re.compile(
@@ -95,6 +99,12 @@ class Text:
             if start in self._cut_start or end in self._cut_end:
                 continue  # only a part of a number
             if signed and signed.search(self.text, max(0, start - 8), start):
+                continue
+            if amount and (
+                _LAST_DASH.match(self.text, end)
+                or _CLOSES.match(self.text, end)
+                and _OPENS.search(self.text, max(0, start - 6), start)
+            ):
                 continue
             found = [item for item in self._chars[start:end] if item]
             page, first = found[0]
