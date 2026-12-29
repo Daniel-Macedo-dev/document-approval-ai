@@ -161,7 +161,7 @@ The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`,
 
 ### Files that are refused
 
-The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx.
+The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. Delivery sheets cannot be sent yet, because their checks are not finished: the upload refuses every one as `wrong_type`, without opening it.
 
 A refused file is answered 403 `unsafe_file`. It makes no case and it is not stored. `detail` is one of:
 

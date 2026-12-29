@@ -851,6 +851,25 @@ def test_the_file_is_kept_under_its_sha_256(ana: Person) -> None:
     assert sql("SELECT fingerprint, pages_received FROM document") == [(fingerprint, 1)]
 
 
+@pytest.mark.parametrize(
+    ("path", "type"),
+    [
+        pytest.param(path, type, id=path.stem)
+        for folder, type in (
+            ("invoices", DocumentType.invoice),
+            ("contracts", DocumentType.contract),
+        )
+        for path in sorted(TRUTH.parents[1].glob(f"{folder}/pdf/*.pdf"))
+    ],
+)
+def test_every_pdf_of_the_data_enters(
+    path: Path, type: DocumentType, ana: Person
+) -> None:
+    r = ana.upload(path.read_bytes(), type)
+
+    assert r.status_code == 201, r.text
+
+
 def test_a_sender_gets_only_their_own_file(client: TestClient, ana: Person) -> None:
     content = a_pdf()
     assert ana.upload(content).status_code == 201
@@ -924,30 +943,37 @@ def test_a_name_with_a_nul_byte_is_refused(ana: Person) -> None:
     nothing_was_kept()
 
 
+def test_a_file_with_no_name_is_given_one(ana: Person) -> None:
+    r = upload_named(ana, b"", a_pdf(), DocumentType.invoice)
+
+    assert r.status_code == 201
+    assert sql("SELECT file_name FROM document") == [("document.pdf",)]
+
+
 @pytest.mark.parametrize(
-    ("type", "content", "file_name"),
-    [
-        (DocumentType.invoice, a_pdf(), "document.pdf"),
-        (DocumentType.delivery_sheet, a_workbook(), "document.xlsx"),
-    ],
-    ids=["pdf", "xlsx"],
+    "content",
+    # The second would be answered `damaged` if anything opened it
+    [a_workbook(), b"PK\x03\x04"],
+    ids=["good-workbook", "broken-workbook"],
 )
-def test_a_file_with_no_name_is_given_one(
-    type: DocumentType, content: bytes, file_name: str, ana: Person
-) -> None:
-    assert upload_named(ana, b"", content, type).status_code == 201
+def test_a_delivery_sheet_is_refused_unopened(content: bytes, ana: Person) -> None:
+    r = ana.upload(content, DocumentType.delivery_sheet)
 
-    assert sql("SELECT file_name FROM document") == [(file_name,)]
+    refusal = {"code": "unsafe_file", "detail": "wrong_type"}
+    assert (r.status_code, r.json()) == (403, refusal)
+    nothing_was_kept()
 
 
-def test_a_delivery_sheet_is_taken_and_answered_as_a_sheet(ana: Person) -> None:
+def test_a_stored_delivery_sheet_is_answered_as_a_sheet(ana: Person) -> None:
     content = a_workbook()
+    # No sheet can be uploaded yet: a stored PDF is made into one
+    assert ana.upload(a_pdf()).status_code == 201
+    ((document, fingerprint),) = sql("SELECT id, fingerprint FROM document")
+    (settings.FILES_DIR / fingerprint).write_bytes(content)
+    sql("UPDATE document SET type = 'delivery_sheet'")
 
-    assert ana.upload(content, DocumentType.delivery_sheet).status_code == 201
-
-    ((document, pages),) = sql("SELECT id, pages_received FROM document")
     own = ana.file(document)
-    assert pages == 2  # its tabs
+
     assert own.content == content
     assert own.headers["content-type"] == (
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

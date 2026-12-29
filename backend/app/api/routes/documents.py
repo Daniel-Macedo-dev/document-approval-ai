@@ -53,6 +53,9 @@ def upload_document(
     """
     Take a document from its sender, who states its type.
     """
+    # No delivery sheet enters yet: the checks on a sheet file are not finished
+    if type == DocumentType.delivery_sheet:
+        raise Refused(RefusalCode.unsafe_file, "wrong_type")
     # One byte over the limit is enough to know that a file is too large
     content = file.file.read(settings.UPLOAD_MAX_BYTES + 1)
     sheet = type == DocumentType.delivery_sheet
