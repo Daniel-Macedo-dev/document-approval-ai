@@ -139,6 +139,20 @@ def test_a_value_shown_in_doubt_is_not_listed_as_wrong(
     assert (score.critical, score.used) == ((4, 6), (0, 4))
 
 
+def test_no_recorded_invoice_has_a_wrong_value_with_no_doubt(
+    measure: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(settings, "MODEL_MODE", "recorded")
+    monkeypatch.setattr(recordings, "DIRECTORY", ROOT / "data" / "recordings")
+
+    measure.main(["--out", str(tmp_path)])
+
+    report = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "30 documents" in report
+    assert "no recorded answer" not in report
+    assert "Wrong values with no sign of doubt:\n\n- none\n" in report
+
+
 def test_recording_is_refused_without_a_real_model(
     measure: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
