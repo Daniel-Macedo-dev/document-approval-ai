@@ -401,6 +401,33 @@ def test_the_description_is_its_whole_cell(
     )
 
 
+def test_a_description_that_took_the_next_cell_puts_its_columns_in_doubt(
+    model: FakeModel,
+) -> None:
+    cells = ("QX-9", "Tinta 3,6L", "8 GL", "129,90", "1.039,20", "1.039,20")
+    page: list[Write | Box] = [
+        Write(x, 650, cell)
+        for x, cell in zip((40, 110, 300, 390, 470, 540), cells, strict=True)
+    ]
+    # The model put the quantity cell in the description, and then gave the unit
+    # price as the quantity and the line total as the unit price
+    row = {
+        "item": "QX-9",
+        "description": "Tinta 3,6L 8 GL",
+        "quantity": "129,90",
+        "unit_price": "1.039,20",
+        "line_total": "1.039,20",
+    }
+    model.reply = answer(lines=[row])
+
+    reading = read(make_pdf(page))
+
+    names = ("description", "quantity", "unit_price", "line_total")
+    assert state_of(reading, *(f"lines.1.{n}" for n in names)) == (
+        [FieldState.unclear] * 3 + [FieldState.found]
+    )
+
+
 def test_numbers_read_one_column_off_are_unclear(model: FakeModel) -> None:
     # What the real model answered on inv-04: a size taken for the quantity, and
     # the quantity taken for the unit price

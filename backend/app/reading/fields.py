@@ -259,6 +259,11 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
         total = chosen.get("line_total")
         if total is None or _number_between(price, total, text.words):
             del chosen["unit_price"]
+    # A description that runs over a wide gap took the next cell with it, and
+    # then quantity and unit price may be read one column off
+    if any("\t" in text.text[slice(*d.span)] for d in descriptions):
+        for n in ("description", "quantity", "unit_price"):
+            chosen.pop(n, None)
     return chosen
 
 
