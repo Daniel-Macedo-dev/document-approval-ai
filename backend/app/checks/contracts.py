@@ -3,6 +3,7 @@
 K5 and K8 read them here, and nothing else works them out.
 """
 
+import uuid
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -19,7 +20,8 @@ class Contract:
     end: date | None
     payment_term_days: int | None
     # The terms that price the item: id, price, clause and page. Empty when the
-    # contract does not price it, several only if one source repeats the item.
+    # contract does not price it, several only if one source repeats the item,
+    # then by page, clause and id.
     prices: list[ContractTerm]
 
     def valid_on(self, day: date) -> bool:
@@ -29,6 +31,11 @@ class Contract:
 def _shown_first(contract: Contract) -> tuple[date, int, str]:
     digits = "".join(c for c in contract.number if c.isdecimal())
     return contract.start, int(digits or 0), as_number(contract.number) or ""
+
+
+def _place(row: ContractTerm) -> tuple[bool, int, bool, str, uuid.UUID]:
+    """Where a term is written. One without a page or clause comes last."""
+    return row.page is None, row.page or 0, row.clause is None, row.clause or "", row.id
 
 
 def contracts_in_force(
@@ -78,11 +85,14 @@ def contracts_in_force(
                 start=originals[0].valid_from,
                 end=ends[-1] if ends else None,
                 payment_term_days=days[-1] if days else None,
-                prices=[
-                    row
-                    for row in naming
-                    if row.amendment_number == naming[-1].amendment_number
-                ],
+                prices=sorted(
+                    (
+                        row
+                        for row in naming
+                        if row.amendment_number == naming[-1].amendment_number
+                    ),
+                    key=_place,
+                ),
             )
         )
     return sorted(contracts, key=_shown_first, reverse=True)
