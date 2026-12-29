@@ -46,7 +46,7 @@ tool() {
 
 check_lint() {
   compose build check web
-  tool check 'mypy app && ty check app && ruff check . ../scripts ../data && ruff format --check . ../scripts ../data'
+  tool check 'mypy app ../erp && ty check app ../erp && ruff check . ../scripts ../data ../erp && ruff format --check . ../scripts ../data ../erp'
   tool web 'bunx biome ci .'
   git ls-files -z --cached --others --exclude-standard |
     while IFS= read -r -d '' file; do
