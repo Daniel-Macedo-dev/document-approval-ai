@@ -44,6 +44,17 @@ down() {
   compose --profile check --profile e2e down --volumes --remove-orphans
 }
 
+# The trap below removes the whole project, so one that is already there stops here
+label="label=com.docker.compose.project=$project"
+containers=$(docker ps -aq --filter "$label")
+volumes=$(docker volume ls -q --filter "$label")
+if [[ -n $containers$volumes ]]; then
+  echo "check: project $project already has containers or volumes, so nothing was run." >&2
+  echo "If no check is running, remove it from the repository root with:" >&2
+  echo "docker compose -p $project --env-file .env.example -f compose.yml -f compose.override.yml -f scripts/compose.check.yml --profile check --profile e2e down --volumes --remove-orphans" >&2
+  exit 1
+fi
+
 tmp=$(mktemp -d)
 cleanup() {
   down >/dev/null 2>&1 || echo "warning: could not remove project $project" >&2
