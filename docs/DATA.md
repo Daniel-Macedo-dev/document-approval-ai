@@ -107,7 +107,9 @@ The documents in the order they are received: all contracts and amendments, then
 
 K8 of a delivery sheet has no `fail` in the rules: more than 40 item lines is `cannot_check`.
 
-The lines of a sheet are read by code from the named `columns` (`backend/app/reading/sheet.py`), with no model. A column or a header row that the sheet does not have is refused. The lines are the rows after the last header row, without total rows, empty rows, footer labels and notes. A row with no quantity is a line only if no blank row comes before it in the table. A formula is never run: its saved result is read, and without one the value is `unclear`.
+The lines of a sheet are read by code from the named `columns` (`backend/app/reading/sheet.py`), with no model. A column or a header row that the sheet does not have is refused. The lines are looked for in the rows after the last header row. A row with something in its quantity cell is a line, with or without a code or a description, unless it is a total. It is a total only if it does not have both a code and a description, its number equals the sum of the lines above it (or of the lines since the last total), and its code or description starts with a total word; a row with neither needs a cell that starts with a total word, or at least two lines in the sum. A line above with an unreadable quantity leaves the sum unknown. A row with both a code and a description and no quantity is a line too, also after an empty row, unless one of the two ends with `:` (a label of the footer). A row with only one of them and no quantity is a line only if the sheet names just one of the two columns, no empty row comes before it in the table, and it is not a note or a total. A row with a code but no description and no quantity inside the table (e.g. `P-2 | | `) is left out as a note, because code cannot tell it from a section title.
+
+Only one tab is read: the first visible one with a title in every named column, or else in any of them. Another visible tab with a quantity does not count as read. A formula is never run: its saved result is read, and without one the value is `unclear`.
 
 ## Reproducibility
 
