@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterator
 
 from app.explanation.claims import _CHUNKS, as_code
+from app.explanation.forms import joined
 from app.explanation.sentences import QUOTE_MARKS, Sentence, sentences
 from app.explanation.vocabulary import JOINING, NOT_APPROVED, PHRASES, WORDS
 from app.explanation.words import normalise, to_digits
@@ -68,7 +69,7 @@ def statements(
     if _LINK_OR_CODE.search(plain):
         yield "link_or_code"
     found = sentences(text)
-    if len(found) > 4 or len(text) > 2000:
+    if len(found) > 4:
         yield "too_many_sentences"
     for sentence in found:
         yield from _sentence(sentence, passages, clauses)
@@ -77,14 +78,16 @@ def statements(
 def unlisted(text: str, passages: list[Passage]) -> bool:
     """Whether a word outside the quotes is not part of the closed wording."""
     for sentence in sentences(text):
-        named = {as_code(code) for code in re.findall(_POLICY, sentence.text)}
-        left = sentence.text
+        # joined before anything is removed, so that it hides no word
+        left = joined(to_digits(sentence.text))
+        named = {as_code(code) for code in re.findall(_POLICY, left)}
         for p in passages:
             if not named or as_code(p.policy_code) in named:
                 for c in filter(None, re.split(r"[.:;](?: |$)", normalise(p.text))):
-                    left = re.sub(rf"(?<!\w){re.escape(c)}(?!\w)", _unless_denied, left)
+                    said = re.escape(joined(to_digits(c)))
+                    left = re.sub(rf"(?<!\w){said}(?!\w)", _unless_denied, left)
         left = PHRASES.sub(_unless_denied, NOT_APPROVED.sub(" ", left))
-        if re.search(_ALL_CLEAR, left) or set(_words(to_digits(left))) - WORDS:
+        if re.search(_ALL_CLEAR, left) or set(_words(left)) - WORDS:
             return True
     return False
 
@@ -105,10 +108,11 @@ def _sentence(
     sentence: Sentence, passages: list[Passage], clauses: set[tuple[str, str]]
 ) -> Iterator[str]:
     text = sentence.text
-    policies = {as_code(code) for code in re.findall(_POLICY, text)}
+    codes = joined(to_digits(text))  # "CT 031" names a contract as "CT-031" does
+    policies = {as_code(code) for code in re.findall(_POLICY, codes)}
     owned = [p for p in passages if not policies or as_code(p.policy_code) in policies]
-    contracts = {c for c, _ in clauses} & {as_code(t) for t in _CHUNKS.split(text)}
-    contracts |= {as_code(c) for c in re.findall(r"contrato ([a-z]++-?[0-9]++)", text)}
+    contracts = {c for c, _ in clauses} & {as_code(t) for t in _CHUNKS.split(codes)}
+    contracts |= {as_code(c) for c in re.findall(r"contrato ([a-z]++-?[0-9]++)", codes)}
     of_contract = bool(contracts) or "contrato" in text
     false = bool(_NEVER_CITED.search(text))
     false |= not policies <= {as_code(p.policy_code) for p in owned}
