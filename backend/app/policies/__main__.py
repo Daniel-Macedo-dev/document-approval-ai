@@ -17,7 +17,11 @@ def main() -> None:
             made = make_vectors(session)
     except SearchUnavailable as error:
         # The application still starts, and the search says it is unavailable
-        logger.warning("No policy vectors were made: %s (%r)", error, error.__cause__)
+        logger.warning(
+            "Not all policy vectors were made, those already made are kept: %s (%r)",
+            error,
+            error.__cause__,
+        )
         return
     logger.info("Made %d policy vectors", made)
 

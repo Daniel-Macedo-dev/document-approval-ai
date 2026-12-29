@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Documento sem o CNPJ exigido, ou emitido para outra empresa, não é aceito sem revisão.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:08:56.4223739Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 629861500,
+        "load_duration": 3501700,
+        "prompt_eval_count": 397,
+        "prompt_eval_duration": 195639000,
+        "eval_count": 32,
+        "eval_duration": 386037000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Documento sem o CNPJ exigido, ou emitido para outra empresa, não é aceito sem revisão.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:08:56.4223739Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 629861500,
+            "load_duration": 3501700,
+            "prompt_eval_count": 397,
+            "prompt_eval_duration": 195639000,
+            "eval_count": 32,
+            "eval_duration": 386037000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-c36b-77f0-a0f8-edf37c089bf4-0",
+          "usage_metadata": {
+            "input_tokens": 397,
+            "output_tokens": 32,
+            "total_tokens": 429
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

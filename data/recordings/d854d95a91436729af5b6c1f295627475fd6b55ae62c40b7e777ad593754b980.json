@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"O total da nota deve ser exatamente a soma das linhas, mais frete, outras despesas e tributos cobrados à parte, menos o desconto.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:08:37.2182484Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 801518700,
+        "load_duration": 3999300,
+        "prompt_eval_count": 359,
+        "prompt_eval_duration": 192339000,
+        "eval_count": 39,
+        "eval_duration": 549869000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"O total da nota deve ser exatamente a soma das linhas, mais frete, outras despesas e tributos cobrados à parte, menos o desconto.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:08:37.2182484Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 801518700,
+            "load_duration": 3999300,
+            "prompt_eval_count": 359,
+            "prompt_eval_duration": 192339000,
+            "eval_count": 39,
+            "eval_duration": 549869000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-77bb-74a9-aaa9-ebab8f3db6fd-0",
+          "usage_metadata": {
+            "input_tokens": 359,
+            "output_tokens": 39,
+            "total_tokens": 398
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

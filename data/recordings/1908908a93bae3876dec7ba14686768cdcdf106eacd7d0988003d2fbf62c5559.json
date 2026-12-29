@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Um aditivo aprovado vale a partir da sua data de início.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:03.7308527Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 562961000,
+        "load_duration": 4000400,
+        "prompt_eval_count": 368,
+        "prompt_eval_duration": 181860000,
+        "eval_count": 23,
+        "eval_duration": 344161000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Um aditivo aprovado vale a partir da sua data de início.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:03.7308527Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 562961000,
+            "load_duration": 4000400,
+            "prompt_eval_count": 368,
+            "prompt_eval_duration": 181860000,
+            "eval_count": 23,
+            "eval_duration": 344161000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-e03a-7632-a8bf-e35623ca9d11-0",
+          "usage_metadata": {
+            "input_tokens": 368,
+            "output_tokens": 23,
+            "total_tokens": 391
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"O vencimento contratual é a data de emissão da nota fiscal mais o prazo de pagamento do contrato, em dias corridos.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:09.1889999Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 725326500,
+        "load_duration": 5998500,
+        "prompt_eval_count": 341,
+        "prompt_eval_duration": 175037000,
+        "eval_count": 37,
+        "eval_duration": 508097000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"O vencimento contratual é a data de emissão da nota fiscal mais o prazo de pagamento do contrato, em dias corridos.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:09.1889999Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 725326500,
+            "load_duration": 5998500,
+            "prompt_eval_count": 341,
+            "prompt_eval_duration": 175037000,
+            "eval_count": 37,
+            "eval_duration": 508097000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-f4e9-778f-b8c2-a1ff1ba0d610-0",
+          "usage_metadata": {
+            "input_tokens": 341,
+            "output_tokens": 37,
+            "total_tokens": 378
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

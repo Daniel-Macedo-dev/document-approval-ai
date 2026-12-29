@@ -8,6 +8,7 @@ from sqlmodel import Session, col, create_engine, func, select, update
 
 from app.initial_data import load_policies
 from app.models import Policy, PolicyPassage
+from app.policies import note_model
 from tests.utils.scratch import alembic, scratch_database
 
 
@@ -28,6 +29,7 @@ def set_vectors(session: Session, values: list[float] | None, *names: str) -> No
         .where(col(PolicyPassage.id).in_(ids))
         .values(vector=values)
     )
+    note_model(session)  # as if EMBEDDING_MODEL had made them
     session.commit()
 
 

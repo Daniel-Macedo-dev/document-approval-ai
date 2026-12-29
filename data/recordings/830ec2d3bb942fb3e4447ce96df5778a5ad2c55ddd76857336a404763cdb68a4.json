@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Nota fiscal, contrato e aditivo devem mostrar o CNPJ do destinatário ou do contratante, e ele deve ser o da empresa.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:08:54.9185559Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 679666000,
+        "load_duration": 5001100,
+        "prompt_eval_count": 387,
+        "prompt_eval_duration": 192046000,
+        "eval_count": 38,
+        "eval_duration": 447495000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Nota fiscal, contrato e aditivo devem mostrar o CNPJ do destinatário ou do contratante, e ele deve ser o da empresa.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:08:54.9185559Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 679666000,
+            "load_duration": 5001100,
+            "prompt_eval_count": 387,
+            "prompt_eval_duration": 192046000,
+            "eval_count": 38,
+            "eval_duration": 447495000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-bd57-73b2-a188-df5fdea7088d-0",
+          "usage_metadata": {
+            "input_tokens": 387,
+            "output_tokens": 38,
+            "total_tokens": 425
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

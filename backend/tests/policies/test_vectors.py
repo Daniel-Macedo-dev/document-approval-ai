@@ -92,14 +92,70 @@ def test_a_vector_that_cannot_be_compared_is_unavailable(
             policies.search_policies("preço", session=session, embed=lambda _: unusable)
         return
     set_vectors(session, None, "POL-03 2.1", "POL-04 2.1")
-    answers = iter([MADE, unusable])  # a good vector first, which is not kept
+    answers = iter([MADE, unusable])  # a good vector first, which is kept
 
     with pytest.raises(policies.SearchUnavailable):
         policies.make_vectors(session, embed=lambda _: next(answers))
 
     session.close()
     with Session(database) as other:
-        assert missing(other) == 2
+        assert missing(other) == 1
+
+
+def test_an_interrupted_run_keeps_what_was_made(
+    database: Engine, session: Session
+) -> None:
+    before = missing(session)
+    made = []
+
+    def embed(_prompt: str) -> list[float]:
+        if len(made) == 2:
+            raise KeyboardInterrupt
+        made.append(True)
+        return MADE
+
+    with pytest.raises(KeyboardInterrupt):
+        policies.make_vectors(session, embed=embed)
+
+    session.close()
+    with Session(database) as other:
+        assert missing(other) == before - 2
+
+
+@pytest.mark.parametrize("model", ["another-model", "it's 100%s \\ another"])
+def test_a_changed_embedding_model_never_mixes_vectors(
+    session: Session, monkeypatch: pytest.MonkeyPatch, model: str
+) -> None:
+    set_vectors(session, vector(1))
+    monkeypatch.setattr(settings, "EMBEDDING_MODEL", model)
+
+    with pytest.raises(policies.SearchUnavailable, match="made again"):
+        policies.search_policies("preço", session=session, embed=lambda _: MADE)
+
+    made = policies.make_vectors(session, embed=lambda _: MADE)
+
+    assert made == len(stored(session))
+    assert len(set(stored(session).values())) == 1
+    assert policies.search_policies(
+        "preço", session=session, embed=lambda _: MADE
+    ).passages
+    assert policies.make_vectors(session, embed=lambda _: MADE) == 0
+
+
+def test_vectors_of_an_unknown_model_are_removed_even_with_the_model_off(
+    session: Session,
+) -> None:
+    set_vectors(session, vector(1))
+    session.exec(text("COMMENT ON INDEX policy_passage_pkey IS NULL"))  # type: ignore
+    session.commit()
+
+    def embed(_prompt: str) -> list[float]:
+        raise ConnectionError("refused")
+
+    with pytest.raises(policies.SearchUnavailable):
+        policies.make_vectors(session, embed=embed)
+
+    assert missing(session) == len(stored(session))
 
 
 def test_the_command_makes_the_vectors(
@@ -107,6 +163,7 @@ def test_the_command_makes_the_vectors(
 ) -> None:
     from app.policies import __main__ as command
 
+    monkeypatch.setattr(settings, "MODEL_MODE", "live")
     monkeypatch.setattr(command, "engine", database)
     monkeypatch.setattr(policies, "embed_with_model", lambda _: MADE)
 
@@ -115,12 +172,40 @@ def test_the_command_makes_the_vectors(
     assert missing(session) == 0
 
 
+def test_the_command_says_that_the_vectors_made_before_a_stop_are_kept(
+    database: Engine,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.policies import __main__ as command
+
+    before = missing(session)
+    answers = iter([MADE])
+
+    def embed(_prompt: str) -> list[float]:
+        if made := next(answers, None):
+            return made
+        raise ConnectionError("refused")
+
+    monkeypatch.setattr(settings, "MODEL_MODE", "live")
+    monkeypatch.setattr(command, "engine", database)
+    monkeypatch.setattr(policies, "embed_with_model", embed)
+
+    command.main()
+
+    assert missing(session) == before - 1
+    assert "those already made are kept" in caplog.text
+    assert "No policy vectors were made" not in caplog.text
+
+
 def test_the_command_ends_well_with_the_model_off(
     session: Session,
     scratch_url: str,
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
 ) -> None:
+    monkeypatch.setenv("MODEL_MODE", "live")
     monkeypatch.setenv("OLLAMA_URL", "http://127.0.0.1:9")
     monkeypatch.setattr(settings, "OLLAMA_URL", "http://127.0.0.1:9")
     before = missing(session)

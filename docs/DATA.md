@@ -123,14 +123,17 @@ With `MODEL_MODE=recorded`, the invoice reader takes each answer of the model fr
 
 A question with no recording is a `model_error` and reaches no model. The key of a file holds the question, the model name and its options, not the address of the server.
 
+The production app image copies `data/recordings`.
+
 ## Data of the policy search
 
 ### The questions
 
-`data/policy_questions.json` holds two lists. An AI wrote the questions. A second AI family checked the labels of the 40 in review: 37 were kept and 3 were corrected.
+`data/policy_questions.json` holds three lists. An AI wrote the questions. A second AI family checked the labels of the 40 in review: 37 were kept and 3 were corrected.
 
 - `questions`: 40 questions that measure the search. 32 name the right passage or passages. 8 have no answer in the policies but are close to them in subject. Some share no important word with their passage, and some are whole spoken questions. The list was written and committed before the first run of the search.
-- `calibration`: 22 questions used only to choose the limit of closeness. They are the 12 of the first trial of the model and 10 more with no answer. 11 have an answer and 11 have none.
+- `calibration`: 22 questions, made to choose a limit of closeness that has since been removed. They are the 12 of the first trial of the model and 10 more with no answer. 11 have an answer and 11 have none.
+- `new`: 12 questions, committed before the first prompt of the quote step.
 
 #### Labels corrected after the first run
 
@@ -142,48 +145,74 @@ No question text changed. Each of these 3 labels also accepted a passage that do
 
 The totals over the 40 did not change. P30 now finds its right passage in the second place instead of the first, with closeness 0.4655.
 
-### The limit of closeness
+### The search
 
-A passage is returned only if its closeness to the question is at least `POLICY_MIN_CLOSENESS`, which is 0.455. Closeness is 1 minus the cosine distance.
+`search_policies` returns the five passages in force that are closest in meaning to the question, however close they are. With the saved vectors, 30 of the 32 answerable questions of the 40 have a right passage in the first five (all but P11 and P19). A passage returned by the search is not proof that the policies answer the question.
 
-The limit was chosen from the `calibration` list only. A question is right when one with an answer returns a right passage, or one with no answer returns nothing. Both kinds of error count the same, as in the two marks over the 40.
+A limit of closeness was tried first and removed: the closeness of questions with and without an answer overlaps, so no limit separates them. The `calibration` list was made to choose that limit.
 
-- Limits above 0.4485 and up to 0.4636 get the most questions right: 18 of 22. 0.455 is about the middle of that range.
-- No limit can get more than 21 right: the right passage of one question (T09) is not among the first 5, and only those can be returned.
-- Below the range, refusals are lost and no real answer is won back until 0.3838. There one real answer returns, and five more questions with no answer get passages.
-- Above the range, real answers are lost first. The first extra refusal, above 0.5042, costs two real answers. The next one, above 0.5954, costs three more.
+### The quoted sentence
 
-The closeness of questions with and without an answer overlaps. No limit separates them, so some errors remain.
+`answer_question` gives the passage with the sentence that answers, or "not found". The local model (`MODEL_NAME`) sees only the question and the five passages, and returns a quote or `null`. Code accepts the quote only if it has at least three words and stands word for word in one of the five passages, without cutting a word or a number; only spaces and line ends may differ. The passage is the closest one that holds it. A refused quote is "not found", and the result keeps its text.
+
+The result never gives a piece of a sentence, because a piece can say the opposite ("é aceito sem revisão" out of "nenhum centavo ... é aceito sem revisão"). Code widens an accepted quote to the whole sentence, or sentences, of the passage that hold it, and to all those in between when it stands more than once. A sentence ends at `.`, `!` or `?` followed by spaces and a capital letter, or at the end of the passage.
+
+A question of more than 4000 characters is not available: cut, it could end in a wrong "not found".
+
+The proof by code shows that the quoted sentence is in the passage, not that it answers the question.
+
+A model that is off or too slow, or an answer that cannot be used, means "not available", never "not found". In live mode, so does a quote that is not found while a passage in force has no vector.
+
+This design came after the first measure of the 40, so the 40 are no longer unseen questions. A third list, `new`, with 12 questions, was committed before the first prompt.
+
+### The result of the answers
+
+The prompt was chosen on the `calibration` list only. The first version, `policy-1`, was kept, and no other version was tried. There, 10 of 11 answerable questions quote a right passage and 10 of 11 unanswerable ones say "not found". The wrong ones: T09 gets POL-03 2.2 and C05 gets POL-07 2.2.
+
+After that, the command ran once on `questions` and once on `new`:
+
+| Outcome | The 40 | `new` (12) |
+|---|---|---|
+| With an answer: a right passage quoted | 28 of 32 | 5 of 6 |
+| A wrong passage quoted | 2 | 0 |
+| A quote that is not in the text, refused by code | 1 | 0 |
+| With an answer: "not found", which is wrong | 2 | 1 |
+| With no answer: "not found", which is right | 8 of 8 | 6 of 6 |
+| Not available | 0 | 0 |
+
+- A wrong passage: P02 got POL-01 3.1 and P11 got POL-07 3.2.
+- The refused quote: for N02 the model returned the word "null" as the quote. It counts as "not found", so it is also one of the 8.
+- A wrong "not found": P05 and P19 among the 40, and V01 in `new`.
+
+| Mark over the 40 | Result |
+|---|---|
+| 29 of the 32 with an answer quote a right passage | **Missed** by one: 28 |
+| 7 of the 8 with no answer say "not found" | Met: 8 |
+
+P11 and P19 have no right passage among the five closest, so 30 of 32 was the most that could be reached.
+
+A question took 0.4 to 1.0 seconds on the video card once the model was loaded; the call that loaded it took 15 seconds. The machine was also running containers of another project, so these times are not comparable with other measures.
+
+### The model of the vectors
+
+The name of the model that made the stored vectors is kept as the comment of the index `policy_passage_pkey`. When it differs from `EMBEDDING_MODEL`, or is absent, `python -m app.policies` removes every vector before it makes new ones, and saves each as it is made. Until then the search is not available, so vectors of two models are never compared.
 
 ### The saved vectors
 
-`data/recordings/policies/vectors.json` holds the name of the model and one vector for each policy passage and each question of both lists. The key is the exact text given to the model, with its prompt. The value is 768 little-endian 16-bit floats in base64.
+`data/recordings/policies/vectors.json` holds the name of the model and one vector for each policy passage and question. The key is the exact text given to the model, with its prompt. The value is 768 little-endian 16-bit floats in base64.
 
-The measure (`backend/tests/policies/test_measure.py`) reads this file, so it needs no model.
+With `MODEL_MODE=recorded`, no model is called. The vectors of the passages and of the questions come from this file, and the answers of the model from `data/recordings/`. So a first start loads the saved vectors. A passage whose text or model is not the one of a saved vector is logged and stays without a vector, and then the search is not available. A question with no saved vector or no recorded answer is not available either.
 
-Record the file again after a change to a passage, a question, a prompt or the model. Run this from `backend/`, in the backend's Python environment, with a running Ollama that has the model:
+The measure of the search (`backend/tests/policies/test_measure.py`) and a replay of the answers (`measure_answers.py`) read this file, so they need no model. `test_answer_marks.py` replays `questions` and `new` and fails when a result above changes; the missed mark is an expected failure.
+
+Record the file again after a change to a passage, a question, a prompt or the model. Run this from `backend/`, in the backend's Python environment, with a database and a running Ollama that has the models. `--record-vectors` makes the vectors of every passage and of the three lists, and `--record` saves the answers of the model:
 
 ```bash
-python scripts/record_policy_vectors.py
+python -m tests.policies.measure_answers --list calibration --record-vectors --record --out answers.json
 ```
 
-### The result over the 40
-
-At 0.455, the marks are **not met**:
-
-| Questions | Right | Mark |
-|---|---|---|
-| With an answer: a right passage in the first 5 | 21 of 32 | 29 |
-| With no answer: nothing returned | 2 of 8 | 7 |
-
-The two tests of the marks are recorded as expected failures, and another test stops the result from getting worse. A passage returned by this search is therefore not proof that the policies answer the question, and anything that cites it must not treat it as such.
-
-- Missed: P04, P05, P07, P09, P11, P12, P15, P16, P19, P31, P32.
-- Answered with no answer: N01, N02, N03, N04, N05, N07.
-- With no limit, 30 of 32 find a right passage in the first 5 (all but P11 and P19), and none of the 8 is refused.
-
-No single limit meets both marks: the closeness of the two kinds overlaps too much. `pytest` prints the closeness of every question.
+The lists `questions` and `new` are measured the same way, without `--record-vectors`. Without `--record` the command replays the saved answers. `scripts/record_policy_vectors.py` records the vectors of `questions` and `calibration` only, so it drops those of `new`.
 
 ### Running with Docker Compose
 
-`compose.yml` does not pass `EMBEDDING_MODEL` or `POLICY_MIN_CLOSENESS` to the containers, so they use the defaults of the settings. On Linux, `host.docker.internal` needs its own setting.
+`compose.yml` passes `EMBEDDING_MODEL` to the containers. On Linux, `host.docker.internal` needs its own setting.

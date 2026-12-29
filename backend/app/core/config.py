@@ -65,9 +65,6 @@ class Settings(BaseSettings):
     OPENING_SECONDS: float = 4  # a refusal is answered in under 5 seconds
     OPENING_MEMORY_MB: int = 1024  # of the process that opens the file
     EMBEDDING_MODEL: str = "embeddinggemma"
-    # A passage of the policies below this closeness to a question is not an answer.
-    # Chosen on the calibration questions only, see docs/DATA.md
-    POLICY_MIN_CLOSENESS: float = 0.455
 
     def _check_default_secret(self, var_name: str, value: str | None) -> None:
         if value == "changethis":

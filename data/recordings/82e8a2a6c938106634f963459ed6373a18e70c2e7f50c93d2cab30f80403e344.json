@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Depois de uma alteração no pedido, os documentos que aguardam decisão são conferidos de novo antes de qualquer aprovação.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:31.677582Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 765146600,
+        "load_duration": 5000000,
+        "prompt_eval_count": 398,
+        "prompt_eval_duration": 186826000,
+        "eval_count": 34,
+        "eval_duration": 528936000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Depois de uma alteração no pedido, os documentos que aguardam decisão são conferidos de novo antes de qualquer aprovação.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:31.677582Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 765146600,
+            "load_duration": 5000000,
+            "prompt_eval_count": 398,
+            "prompt_eval_duration": 186826000,
+            "eval_count": 34,
+            "eval_duration": 528936000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c7-4c9a-7702-8756-02cd9a41d31b-0",
+          "usage_metadata": {
+            "input_tokens": 398,
+            "output_tokens": 34,
+            "total_tokens": 432
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

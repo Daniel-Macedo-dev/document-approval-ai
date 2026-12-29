@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"O administrador cuida de usuários, limites e políticas e não decide documentos.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:17.5381358Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 717450300,
+        "load_duration": 4499100,
+        "prompt_eval_count": 326,
+        "prompt_eval_duration": 167172000,
+        "eval_count": 25,
+        "eval_duration": 489906000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"O administrador cuida de usuários, limites e políticas e não decide documentos.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:17.5381358Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 717450300,
+            "load_duration": 4499100,
+            "prompt_eval_count": 326,
+            "prompt_eval_duration": 167172000,
+            "eval_count": 25,
+            "eval_duration": 489906000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c7-158f-7307-b425-b6428e57c4d5-0",
+          "usage_metadata": {
+            "input_tokens": 326,
+            "output_tokens": 25,
+            "total_tokens": 351
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
