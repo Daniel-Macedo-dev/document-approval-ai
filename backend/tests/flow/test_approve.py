@@ -254,6 +254,24 @@ def test_a_case_passed_on_with_the_same_results_is_approved(
     assert payables() == ONE_PAYABLE
 
 
+@pytest.mark.usefixtures("erp")
+def test_an_invoice_on_an_order_of_another_supplier_is_posted(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    with erp_database() as database:
+        database.execute(
+            "UPDATE erp.purchase_order SET supplier_cnpj = '22333444000100'"
+            " WHERE order_number = 'PO-4471'"
+        )
+    case_id = passed_on(ana, readings, reading_of("inv-12"))
+
+    assert carla.approve(case_id).status_code == 200
+
+    run_jobs()
+    assert carla.case(case_id)["status"] == "posted"
+    assert payables() == ONE_PAYABLE
+
+
 @pytest.mark.parametrize("role", [Role.reviewer, Role.administrator])
 @pytest.mark.usefixtures("erp")
 def test_only_an_approver_approves(
