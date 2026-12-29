@@ -16,8 +16,7 @@
 | psycopg | 3.3.11 | not stated | PostgreSQL driver |
 | PyJWT | 2.15.1 | MIT | login tokens |
 | pwdlib | 0.4.2 | MIT | password hashing |
-| PostgreSQL | 18, image `pgvector/pgvector:1.0.0-pg18` | not stated | database, with the vector extension |
-| pgvector for Python | 0.5.1 | MIT | vector column in the database models; the search itself is not built |
+| PostgreSQL | 18, image `pgvector/pgvector:1.0.0-pg18` | not stated | database; its vector extension is used for search by meaning |
 | MCP SDK | 2.4.1 | MIT | ERP server and its tests |
 | langgraph-checkpoint-postgres | 3.3.0 | MIT | so far only a migration test, which creates its tables |
 | Procrastinate | 3.12.0 | MIT | job queue inside PostgreSQL; so far only a migration test uses it |
@@ -50,6 +49,10 @@
 | coverage | 7.17.5 | not stated | test coverage |
 | Playwright | 1.65.1 | Apache-2.0 | browser tests |
 | Gitleaks | 8.30.1 | MIT | secret scan |
+| pgvector for Python | 0.5.1 | MIT | search by meaning |
+| `langchain-ollama` | 1.2.0 | MIT | connection to local models |
+| Ollama | 0.40.26 | MIT | run models locally |
+| `embeddinggemma` | not stated | Gemma Terms of Use | policy search; used, not shipped with the repository; read the terms again before hosting it for others |
 
 ## Planned
 
@@ -60,11 +63,8 @@ No code uses these yet. Some are already locked as dependencies, at the version 
 | PostgreSQL-Audit | 0.18.0 | BSD-2 | change record kept by database triggers |
 | LangGraph | 1.3.6 | MIT | flow of a case |
 | `langchain[mcp]` | 1.7.1 | MIT | model calls and tools (its MCP part is beta) |
-| `langchain-ollama` | 1.2.0 | MIT | connection to local models |
 | MCP Inspector | 2.21.0 | MIT, moving to Apache-2.0 | test the ERP server |
-| Ollama | 0.40.26 | MIT | run models locally |
 | `qwen3.5:4b` | 4b | Apache-2.0 | language model |
-| `embeddinggemma` | not stated | not stated | policy search; its licence is to be read first |
 | Docling | 2.159.2 | MIT | tested as a PDF reader; used only if it does better |
 | openpyxl | 3.1.5 | MIT | spreadsheets |
 | RapidFuzz | 4.0.1 | MIT | match titles without AI |
