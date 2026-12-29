@@ -17,6 +17,7 @@ x-app-environment: &app-environment
   OLLAMA_URL: ${OLLAMA_URL:-}
   MODEL_NAME: ${MODEL_NAME:-}
   MODEL_MODE: ${MODEL_MODE:-}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
   FILES_DIR: ${FILES_DIR:-/app/files}
 
 services:
