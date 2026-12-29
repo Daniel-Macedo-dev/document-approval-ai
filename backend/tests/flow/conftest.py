@@ -1,5 +1,7 @@
 """A real database with the policies, the ERP server and the calls made to it."""
 
+import faulthandler
+import os
 import uuid
 from collections.abc import Generator
 from typing import Any
@@ -27,6 +29,21 @@ class ErpCalls:
     @property
     def tools(self) -> list[str]:
         return [tool for tool, _ in self.made]
+
+
+@pytest.fixture(autouse=True)
+def bounded_test(request: pytest.FixtureRequest) -> Generator[None]:
+    """Ends the run, with the traceback of every thread, if a test never ends.
+
+    For the waits that no timeout can interrupt: a blocked loop, a joined thread.
+    """
+    capture = request.config.pluginmanager.getplugin("capturemanager")
+    with capture.global_and_fixture_disabled():
+        stderr = os.dup(2)  # the real one: what is captured dies with the process
+    faulthandler.dump_traceback_later(300, exit=True, file=stderr)
+    yield
+    faulthandler.cancel_dump_traceback_later()
+    os.close(stderr)
 
 
 @pytest.fixture(scope="module", autouse=True)
