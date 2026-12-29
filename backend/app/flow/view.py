@@ -1,0 +1,190 @@
+"""A case as the screen shows it."""
+
+import asyncio
+import hashlib
+import json
+import logging
+import uuid
+
+from sqlmodel import Session, col, select
+
+from app.decisions.rules import allowed_actions
+from app.flow import erp
+from app.flow.store import stored_reading
+from app.models import (
+    CheckResult,
+    ContractTerm,
+    Document,
+    Policy,
+    PolicyPassage,
+    Run,
+    User,
+    WorkCase,
+)
+from app.schemas.cases import (
+    Case,
+    CaseCheck,
+    CaseDocument,
+    CaseFinding,
+    CasePayable,
+    CaseRow,
+    CaseRun,
+    FailedCheck,
+    FindingContract,
+    Passage,
+    Person,
+)
+from app.statuses import CaseStatus, Finding
+
+logger = logging.getLogger(__name__)
+# Not part of what was seen: they depend on the person or on the ERP answering
+NOT_SEEN = {"seen_fingerprint", "allowed_actions", "supplier_name", "payable"}
+
+
+def _checks(session: Session, run_id: uuid.UUID | None) -> list[CheckResult]:
+    query = select(CheckResult).where(CheckResult.run_id == run_id)
+    return list(session.exec(query.order_by(col(CheckResult.rule))))
+
+
+def _finding(session: Session, stored: dict[str, object]) -> CaseFinding:
+    finding = Finding.model_validate(stored)
+    passage = session.get_one(PolicyPassage, finding.passage_id)
+    policy = session.get_one(Policy, passage.policy_id)
+    contract = None
+    if finding.contract_term_id:
+        term = session.get_one(ContractTerm, finding.contract_term_id)
+        contract = FindingContract(
+            case_id=term.case_id,
+            number=term.contract_number,
+            amendment_number=term.amendment_number,
+            clause=term.clause,
+            page=term.page,
+        )
+    return CaseFinding(
+        **finding.model_dump(exclude={"passage_id", "contract_term_id"}),
+        passage=Passage(
+            id=passage.id,
+            policy_code=policy.code,
+            section=passage.section,
+            text=passage.text,
+        ),
+        contract=contract,
+    )
+
+
+def case_view(session: Session, case: WorkCase, user: User) -> Case:
+    """The case from the database alone, with the fingerprint of what it shows."""
+    document = session.get_one(Document, case.document_id)
+    sender = session.get_one(User, document.uploaded_by)
+    reading = stored_reading(session, case, document)
+    run = session.get(Run, case.current_run_id) if case.current_run_id else None
+    view = Case(
+        id=case.id,
+        status=case.status,
+        sender=Person(id=sender.id, name=sender.full_name),
+        received_at=document.received_at,
+        supplier_cnpj=case.supplier_cnpj,
+        supplier_name=None,
+        order_number=case.order_number,
+        total=case.total,
+        document=CaseDocument.model_validate(document, from_attributes=True),
+        fields=reading.fields,
+        checks=[
+            CaseCheck(
+                rule=row.rule,
+                result=row.result,
+                findings=[_finding(session, f) for f in row.findings],
+            )
+            for row in _checks(session, case.current_run_id)
+        ],
+        hidden_text=reading.hidden_text,
+        explanation=None,
+        run=CaseRun.model_validate(run, from_attributes=True) if run else None,
+        payable=None,
+        sheet_columns=None,
+        seen_fingerprint="",
+        allowed_actions=[],
+    )
+    seen = view.model_dump(mode="json", exclude=NOT_SEEN)
+    text = json.dumps(seen, sort_keys=True)
+    view.seen_fingerprint = hashlib.sha256(text.encode()).hexdigest()
+    view.allowed_actions = allowed_actions(session, user, case, document)
+    return view
+
+
+def checks_of(
+    session: Session, cases: list[WorkCase]
+) -> dict[uuid.UUID | None, list[CheckResult]]:
+    """The check results of the current runs of these cases, in one query."""
+    runs = [case.current_run_id for case in cases if case.current_run_id]
+    query = select(CheckResult).where(col(CheckResult.run_id).in_(runs))
+    found: dict[uuid.UUID | None, list[CheckResult]] = {}
+    for row in session.exec(query.order_by(col(CheckResult.rule))):
+        found.setdefault(row.run_id, []).append(row)
+    return found
+
+
+def case_row(
+    case: WorkCase,
+    document: Document,
+    sender: User,
+    checks: list[CheckResult],
+    names: dict[str, str],
+) -> CaseRow:
+    reasons = dict.fromkeys(
+        (row.rule, finding["reason"])
+        for row in checks
+        for finding in row.findings
+        if finding["reason"]
+    )
+    return CaseRow(
+        id=case.id,
+        status=case.status,
+        type=document.type,
+        number=document.number,
+        supplier_name=names.get(case.supplier_cnpj or ""),
+        total=case.total,
+        sender=Person(id=sender.id, name=sender.full_name),
+        received_at=document.received_at,
+        reasons=[FailedCheck(rule=rule, reason=reason) for rule, reason in reasons],
+    )
+
+
+def supplier_names(cnpjs: set[str]) -> dict[str, str]:
+    """From the ERP, as they are now. Empty when it does not answer."""
+
+    async def ask() -> dict[str, str]:
+        names = {}
+        for number in cnpjs:
+            if found := await erp.call("get_supplier", cnpj=number):
+                names[number] = found["name"]
+        return names
+
+    try:
+        return asyncio.run(ask())
+    except erp.ErpUnavailable:
+        logger.warning("No supplier names: the ERP did not answer", exc_info=True)
+        return {}
+
+
+def with_erp(view: Case) -> Case:
+    """Adds the supplier's name and the payable, which only the ERP has."""
+    number = view.supplier_cnpj
+    if not number:
+        return view
+    view.supplier_name = supplier_names({number}).get(number)
+    if view.status == CaseStatus.posted and view.document.number:
+        try:
+            payables = asyncio.run(
+                erp.call(
+                    "list_payables",
+                    supplier_cnpj=number,
+                    invoice_number=view.document.number,
+                )
+            )
+        except erp.ErpUnavailable:
+            logger.warning("No payable: the ERP did not answer", exc_info=True)
+        else:
+            if payables:
+                view.payable = CasePayable.model_validate(payables[0])
+    return view
