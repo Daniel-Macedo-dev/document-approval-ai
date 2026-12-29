@@ -127,6 +127,7 @@ def test_the_guard_proves_every_sentence_that_code_writes() -> None:
         assert refusals(told.text, checks, told.passages) == [], (name, told.text)
         reasons |= {finding.reason for finding in checks[0].findings}
 
+    reasons |= {reason for reason, _, _ in FAILS}  # proved by the test of each one
     assert reasons == set(written._SENTENCES)  # a new sentence needs a case here
 
 
