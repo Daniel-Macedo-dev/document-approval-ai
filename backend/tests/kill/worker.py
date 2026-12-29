@@ -1,8 +1,8 @@
 """The worker of the kill tests: the real one, with a fixed reading and a hold.
 
-MARKS is a file that gets one line for each reading and write. HOLD says where a
-step waits, so that the test can kill the process there. NO_KEY makes every
-write have another key, as an ERP without the unique key would see it.
+MARKS is a file that gets one line for each reading, post step and write. HOLD
+says where a step waits, so that the test can kill the process there. NO_KEY
+makes every write have another key, as an ERP without the unique key would see it.
 """
 
 import asyncio
@@ -12,12 +12,12 @@ from pathlib import Path
 from typing import Any
 
 from app import reading
-from app.flow import erp, tasks
+from app.flow import erp, graph, tasks
 from app.reading import Reading
 from app.statuses import DocumentType
 from tests.flow.story import reading_of
 
-HOLD = os.environ.get("HOLD")  # "read", "before_write" or "written"
+HOLD = os.environ.get("HOLD")  # "read", "post", "before_write" or "written"
 SECONDS = float(os.environ.get("HOLD_SECONDS", "300"))
 
 
@@ -31,7 +31,17 @@ async def reached(point: str) -> None:
 
 async def read_document(content: bytes, type: DocumentType) -> Reading:  # noqa: ARG001
     await reached("read")
+    if type == DocumentType.contract:  # a number that no stored contract has
+        return reading_of("contracts/ct-01", number="CT-032")
     return reading_of("inv-12")
+
+
+real_post = graph.post
+
+
+def post(state: graph.State) -> None:
+    asyncio.run(reached("post"))  # a step runs in a thread, which has no loop
+    real_post(state)
 
 
 real_call = erp.call
@@ -50,6 +60,7 @@ async def call(tool: str, /, **arguments: Any) -> Any:
 
 async def main() -> None:
     reading.read_document = read_document
+    graph.post = post  # build() takes the step from the module each time
     erp.call = call
     async with tasks.app.open_async():
         # The job rows stay, so that a test can see how often a job ran
