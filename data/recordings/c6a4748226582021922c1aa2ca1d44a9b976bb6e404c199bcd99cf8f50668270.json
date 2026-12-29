@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"CT-520\",\n  \"supplier_name\": \"Ferramentas Inventadas Pedra Alta Ltda.\",\n  \"supplier_cnpj\": \"66.777.888/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"valid_from\": \"01/01/2026\",\n  \"valid_until\": \"20/11/2025\",\n  \"payment_term_days\": \"30 dias\",\n  \"lines\": [\n    {\n      \"item\": \"FR-08\",\n      \"description\": \"Fresa de topo 8 mm\",\n      \"unit_price\": \"62,00\"\n    },\n    {\n      \"item\": \"BR-05\",\n      \"description\": \"Broca de aço rápido 5 mm\",\n      \"unit_price\": \"54,00\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T20:51:58.1175027Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 2676432100,
+        "load_duration": 3501700,
+        "prompt_eval_count": 857,
+        "prompt_eval_duration": 270769000,
+        "eval_count": 232,
+        "eval_duration": 2352678000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"CT-520\",\n  \"supplier_name\": \"Ferramentas Inventadas Pedra Alta Ltda.\",\n  \"supplier_cnpj\": \"66.777.888/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"valid_from\": \"01/01/2026\",\n  \"valid_until\": \"20/11/2025\",\n  \"payment_term_days\": \"30 dias\",\n  \"lines\": [\n    {\n      \"item\": \"FR-08\",\n      \"description\": \"Fresa de topo 8 mm\",\n      \"unit_price\": \"62,00\"\n    },\n    {\n      \"item\": \"BR-05\",\n      \"description\": \"Broca de aço rápido 5 mm\",\n      \"unit_price\": \"54,00\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T20:51:58.1175027Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 2676432100,
+            "load_duration": 3501700,
+            "prompt_eval_count": 857,
+            "prompt_eval_duration": 270769000,
+            "eval_count": 232,
+            "eval_duration": 2352678000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c392-ebab-767a-a485-cabba4a45339-0",
+          "usage_metadata": {
+            "input_tokens": 857,
+            "output_tokens": 232,
+            "total_tokens": 1089
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

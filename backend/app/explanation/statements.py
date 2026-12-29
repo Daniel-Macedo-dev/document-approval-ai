@@ -80,6 +80,15 @@ def statements(
 
 def unlisted(text: str, passages: list[Passage]) -> bool:
     """Whether a word outside the quotes is not part of the closed wording."""
+    for left in without_clauses(text, passages):
+        left = PHRASES.sub(_unless_denied, NOT_APPROVED.sub(" ", left))
+        if re.search(_ALL_CLEAR, left) or set(_words(left)) - WORDS:
+            return True
+    return False
+
+
+def without_clauses(text: str, passages: list[Passage]) -> Iterator[str]:
+    """Each sentence outside the quotes, without the passage clauses it says."""
     for sentence in sentences(text):
         # joined before anything is removed, so that it hides no word
         left = joined(to_digits(sentence.text))
@@ -89,10 +98,7 @@ def unlisted(text: str, passages: list[Passage]) -> bool:
                 for c in filter(None, re.split(r"[.:;](?: |$)", normalise(p.text))):
                     said = re.escape(joined(to_digits(c)))
                     left = re.sub(rf"(?<!\w){said}(?!\w)", _unless_denied, left)
-        left = PHRASES.sub(_unless_denied, NOT_APPROVED.sub(" ", left))
-        if re.search(_ALL_CLEAR, left) or set(_words(left)) - WORDS:
-            return True
-    return False
+        yield left
 
 
 def _unless_denied(match: re.Match[str]) -> str:

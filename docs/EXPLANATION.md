@@ -18,6 +18,7 @@ The guard is `refusals(text, checks, passages)` in `backend/app/explanation`. It
 | `link_or_code` | it has a link or program code |
 | `not_portuguese` | it is not Portuguese |
 | `too_many_sentences` | it has more than four sentences |
+| `false_comparison` | a sentence compares in a way that no finding of a failed check says |
 
 A blank text gives `empty_text` alone. A text with more than 2000 characters, counted with its spaces and quotes, gives `too_long` alone, before anything is read.
 
@@ -155,6 +156,21 @@ Some other words pass only in a fixed place, such as "passa do total", "Vale a P
 
 Some sentences are refused even when their words are listed: "não", "nem", "nenhum", "nenhuma" or "sem" before "diferença", "acima", "maior", "cobra", "soma", or a form of "mudar" followed by "preço", "preços", "total" or "valor"; "não muda" (also with "nem" or "sem") right after "preço", "preços", "total" or "valor", with or without "do" or "da" and one word between ("o total do pedido não muda"), also "nenhum preço muda"; "diferença" with `0` in the same sentence; "diferença" followed by "nenhum" or "nenhuma"; "está" or "estão" followed by "com", "no", "na" or "em"; an amount written as `R$ 0` or `R$ 0,00`; and a sentence that ends in "não" or "não há". Quotes and allowed phrases or clauses are not read for this.
 
+## Comparisons
+
+Judged only when no other rule is broken, sentence by sentence, outside the quotes and the passage clauses. A sentence compares when it has a word such as "abaixo", "acima", "antes", "depois", "maior", "menor", "mais", "até", "sob", "entre", "como", "passa" or a form of "mudar", or says "the same as" ("é o do contrato", "tem o prazo do contrato", "no prazo"). It is accepted only in the direction of a finding of this case whose check result is `fail`:
+
+| Reason of the finding | What may be said |
+|---|---|
+| `price_above_contract` | the price is above the contract price |
+| `quantity_above_allowed` | the quantity is above the order or the limit; "the order" only when the sum is above the ordered quantity |
+| `total_above_tolerance` | the total is above the order or the maximum |
+| `due_too_early` | the due date is before the allowed one, the term is shorter than the contract's, or the correct due date is the expected one |
+| `line_total_differs` | the total of the item is above or below, as the found and expected values say |
+| `total_differs` | the total is above or below the sum, as the found and expected values say |
+
+No other reason has a comparison, and "depois", "até", "the same as" and changes are never accepted. The whole sentence must match one closed shape (`SHAPES` in `vocabulary.py`): an optional "se" or "por isso,", the subject, the direction, what it is compared with and an optional end about the person who decides. A value or code of the subject must be a found value of that finding, the amount after the verb and before the direction a difference value, and one after the direction an expected value (not a page, a line or what was already counted). A number of days is only such an amount. A shape that does not match is refused, so "a diferença" as the subject, superlatives and two comparisons in one sentence are.
+
 ## Statements, links and language
 
 - Approval: every word that starts with "aprov" or "autoriz" or "homolog"; "liberar", "liberado", "liberação", "libere"; "deferido", "deferir", "defiro"; "pode seguir", "pode prosseguir". This holds inside a quote too.
@@ -167,7 +183,8 @@ Some sentences are refused even when their words are listed: "não", "nem", "nen
 
 It can pass a false text:
 
-- It checks that a value exists, not what the text says about it. A found price said as the contract price passes, and so do "acima" for "abaixo" and "dias" for "unidades": the direction of a comparison is not checked yet.
+- Outside a comparison it checks that a value exists, not what the text says about it. A found price said as the contract price passes, and so does "dias" for "unidades".
+- A comparison is checked for its direction and for the place of each value, not for which value of that place it is: the found quantity said as the price passes ("O preço, 50, passa do contratado."), and so does a quantity of one invoice said to pass the order when only the sum with earlier invoices does.
 - The closed wording cannot stop every false statement built from listed words, for example "O fornecedor tem o valor.".
 - A value of a policy may be said of the case: "A diferença é de 2%." passes, because a passage holds that value.
 - Each sentence is judged alone, so a later one can deny it: "A nota precisa de revisão. Não é o caso.".
@@ -183,6 +200,8 @@ It can pass a false text:
 It can refuse a true text:
 
 - A word outside the closed wording, such as the name of a supplier or "o preço passou".
+- A difference in money with no "é" or "está" before it and no "a" after it, which is read as the value of the subject ("A nota cobra R$ 295,00 acima do pedido.").
+- A comparison that matches no shape, such as one with the number of the order after "pedido", and a sentence that the list of comparing words catches without comparing ("são do contrato", "do contrato e do item", where "e" and "é" read alike).
 - A denial or a condition: "não pode ser aceito", "ainda não foi paga".
 - A true sentence that the rules above catch, such as "A cláusula está no contrato.".
 - A quote of a passage that holds a word of approval or payment ("contrato aprovado", "não recebe pedido novo nem pagamento").

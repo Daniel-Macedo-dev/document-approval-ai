@@ -1,4 +1,4 @@
-"""Asks the model for the fields of an invoice, each as printed."""
+"""Asks the model for the fields of a document, each as printed."""
 
 import json
 import logging
@@ -94,10 +94,17 @@ class InvoiceAnswer(_Strict):
     lines: list[LineAnswer]
 
 
-async def ask(document: str) -> tuple[InvoiceAnswer | None, ReadingCall]:
+async def ask[Answer: BaseModel](
+    document: str,
+    schema: type[Answer],
+    *,
+    rules: str = RULES,
+    question: str = QUESTION,
+    step: str = "read_invoice",
+) -> tuple[Answer | None, ReadingCall]:
     """The answer of the model, or None with the reason in the call's status."""
     data = document.replace("<", "‹")  # it must not be able to close its own tag
-    question = f"{QUESTION}\n\n<document>\n{data}\n</document>"
+    asked = f"{question}\n\n<document>\n{data}\n</document>"
     # Live mode uses no recording, unless a measuring run makes them
     live = settings.MODEL_MODE == "live"
     cache: BaseCache | bool = False
@@ -111,11 +118,9 @@ async def ask(document: str) -> tuple[InvoiceAnswer | None, ReadingCall]:
         client_kwargs={"timeout": 600},  # seconds
         **OPTIONS,
     )
-    chain = llm.with_structured_output(
-        InvoiceAnswer, method="json_schema", include_raw=True
-    )
+    chain = llm.with_structured_output(schema, method="json_schema", include_raw=True)
     call = ReadingCall(
-        step="read_invoice",
+        step=step,
         model=settings.MODEL_NAME,
         tokens_in=0,
         tokens_out=0,
@@ -123,7 +128,7 @@ async def ask(document: str) -> tuple[InvoiceAnswer | None, ReadingCall]:
         status="ok",
     )
     try:
-        messages = [SystemMessage(RULES), HumanMessage(question)]
+        messages = [SystemMessage(rules), HumanMessage(asked)]
         result = cast(dict[str, Any], await chain.ainvoke(messages))
     except recordings.RecordingMissing:
         call.status = "no recorded answer"
@@ -144,14 +149,14 @@ async def ask(document: str) -> tuple[InvoiceAnswer | None, ReadingCall]:
         # Ollama silently drops a message when not all fit in num_ctx. A token is
         # under 8 characters; after a drop, less than the rules' room is left unused
         elif (
-            call.tokens_in < (len(RULES) + len(question)) // 8
-            or call.tokens_in > OPTIONS["num_ctx"] - len(RULES) // 3
+            call.tokens_in < (len(rules) + len(asked)) // 8
+            or call.tokens_in > OPTIONS["num_ctx"] - len(rules) // 3
         ):
             call.status = "the model did not get the whole prompt"
         else:
             try:
-                return InvoiceAnswer.model_validate_json(raw.content), call
+                return schema.model_validate_json(raw.content), call
             except ValidationError:
                 call.status = "the answer does not match the schema"
-    logger.warning("Reading an invoice: %s", call.status)
+    logger.warning("%s: %s", step, call.status)
     return None, call

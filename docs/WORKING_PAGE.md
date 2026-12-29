@@ -133,9 +133,14 @@ The database records every change to these tables, also one made outside the app
 - `sheet_layout`
 - `user`
 
+The author of a change is:
+
+- the person who is logged in, for a change made by their request;
+- `platform`, for what the application writes with no person: the first data, a job, a public route;
+- nobody, for a write outside the application or around its ORM that stands alone. After an ORM write in the same transaction, such a write takes the author of that transaction: the person of the request or `platform`.
+
 The limits of the record:
 
-- NOT YET: no change carries an author. That the application names who writes is planned.
 - The password hash is never recorded, so a change of password alone leaves no line.
 - A `TRUNCATE` leaves no line.
 - The application still connects as the owner of the database, so whoever has that access can change or delete the record. A separate database user is planned.
@@ -195,6 +200,8 @@ A refused file is answered 403 `unsafe_file`. It makes no case and it is not sto
 | `macros` | holds macros |
 | `bad_name` | has a name that the database cannot hold: a NUL byte, or text that is not UTF-8 |
 
+An xlsx is `damaged` when what it says about itself (its list of parts, content types and relations) is not what it holds: a named tab or shared text that is missing, a false size or checksum, or two parts with one name. Its workbook is found by its relation and content type, not by its file name, and only the ordinary `.xlsx` main type is taken: one with macros or a binary one is `macros`, a template or any other type is `wrong_type`.
+
 Before a file is kept, a separate process opens all of it, as the reader will, with a limit of time and of memory. Each server process opens one file at a time. No formula and no macro is ever run.
 
 The limits are settings (see `.env.example`). Each is far above a real document: the largest test PDF has about 21 KB, and the largest test xlsx about 6 KB, about 28 KB unpacked, in 10 parts.
@@ -224,7 +231,7 @@ The ERP has its own database server (`erp-db`) and user, which the application's
 
 `order_number` may be null, in `create_payable` and in a payable, because an invoice without an order number can be approved.
 
-A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. The key is the supplier CNPJ plus the invoice number, and it alone makes sure there is one payable. An empty key, or an `amount` that is not positive with at most 2 decimals, is a tool error. `get_supplier` by name is null unless exactly one normalised name matches. Read and write use different keys; the server does not check them yet.
+A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. The key is the supplier CNPJ plus the invoice number, and it alone makes sure there is one payable. An empty key, or an `amount` that is not positive with at most 2 decimals, is a tool error. `get_supplier` by name is null unless exactly one normalised name matches. Read and write use different keys; the server does not check them yet. An order never refuses a write: the server only logs a warning when the order of a new payable is not found or is of another supplier, or when a key that exists is sent with another supplier or amount. The server waits 3 s to connect to its database and cancels a statement after 5 s, so a write does not go on past that database limit. The client gives up after 10 s. When opening the session is slow, the write can still end after the client gave up; the same key makes that harmless.
 
 ### Reader and checks
 
@@ -232,7 +239,7 @@ A `write_key` that already exists returns the same payable with `created` false,
 - A check is a function `(Facts) -> CheckOutput` with no database and no network, one file each (`k1.py` to `k8.py`) in `app/checks`, and one line in `BUILT`. `Facts` holds the data of RULES.md Part 2. `CheckOutput` has the result and at least one finding.
 - K1 to K8 are written.
 - `app/flow/facts.py` gathers the `Facts` of a stored case. `app/flow/store.py` stores a reading and its check results as one run of the case, and gives the case its route. A check of the type that did not run is not a `pass`.
-- `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and waits there. After a `reject` or a `send_back` the graph ends. After an approval it moves an invoice to `posting`, writes one payable (weekend due dates are paid on Monday) and moves it to `posted`; if the ERP already holds another payable under that write key (other amount, payment date or order number), the worker logs an error and the case stays `posting`. The status of the case, not the last checkpoint, says where a run starts. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and those running for over 30 minutes, and queues a job for a case that has none and is `received`, `reading`, `checking`, `posting` or an `approved` invoice, and for one that is `rejected` or `sent_back` until its graph has ended. So a write that the ERP did not answer is tried again, with the same key and data, until it succeeds. Before an approval, a failed job is retried five times, 10 seconds apart (an ERP that does not answer is a failure too), and then the case goes to `waiting_review`, with every check `cannot_check` unless only the ERP was away. An approved case never goes back to a person. Successful jobs are removed.
+- `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and waits there. After a `reject` or a `send_back` the graph ends. The approval of a contract or an amendment writes its `contract_term` rows in the transaction of the decision, so they exist once; an approved delivery sheet needs no row, as K4 counts its case. After an approval the graph moves an invoice to `posting`, writes one payable (weekend due dates are paid on Monday) and moves it to `posted`; if the ERP already holds another payable under that write key (other amount, payment date or order number), the worker logs an error and the case stays `posting`. The status of the case, not the last checkpoint, says where a run starts. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and those running for over 30 minutes, and queues a job for a case that has none and is `received`, `reading`, `checking`, `posting` or an `approved` invoice, and for one that is `rejected` or `sent_back`, or an `approved` contract, amendment or delivery sheet, until its graph has ended. So a write that the ERP did not answer is tried again, with the same key and data, until it succeeds. Before an approval, a failed job is retried five times, 10 seconds apart (an ERP that does not answer is a failure too), and then the case goes to `waiting_review`, with every check `cannot_check` unless only the ERP was away. An approved case never goes back to a person. Successful jobs are removed.
 - `bash scripts/check.sh flow` kills workers in the middle of these steps, on real database and ERP containers (`backend/tests/kill`).
 - `app/flow/setup.py` makes the tables of the job queue and of the graph checkpoints at every start, after the migrations.
 
