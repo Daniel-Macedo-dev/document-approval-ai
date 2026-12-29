@@ -1,4 +1,5 @@
 import {
+  useIsFetching,
   useIsMutating,
   useMutation,
   useQueryClient,
@@ -45,14 +46,12 @@ export function Decision({
   data,
   loadedAt,
   fresh,
-  loading,
 }: {
   data: Case
   /** When the case on screen arrived. */
   loadedAt: number
   /** Whether it arrived after the page was opened. */
   fresh: boolean
-  loading: boolean
 }) {
   const { t, i18n } = useTranslation("document")
   const words = useWords()
@@ -94,6 +93,8 @@ export function Decision({
     },
   })
   const sending = useIsMutating({ mutationKey }) > 0
+  // Read from the cache at render: the page's own query can be a render behind
+  const loading = useIsFetching({ queryKey }) > 0
   const { changed, forget } = useSeenChange(data)
   const approvable = data.allowed_actions.includes("approve")
   // The values on screen are not the ones to approve: they are from before this

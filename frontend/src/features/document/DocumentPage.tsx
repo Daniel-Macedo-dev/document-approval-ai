@@ -62,7 +62,7 @@ export function DocumentPage({ id }: { id: string }) {
   // Values kept from an earlier visit are older than this. The route mounts the
   // page again for each case
   const [openedAt] = useState(Date.now)
-  const { data, error, dataUpdatedAt, isFetching, refetch } = useQuery({
+  const { data, error, dataUpdatedAt, refetch } = useQuery({
     queryKey: ["cases", id],
     // The timeout turns a server that never answers into a failed request
     queryFn: async () =>
@@ -83,7 +83,6 @@ export function DocumentPage({ id }: { id: string }) {
         data={data}
         loadedAt={dataUpdatedAt}
         fresh={dataUpdatedAt >= openedAt}
-        loading={isFetching}
       />
     )
   }
@@ -187,7 +186,6 @@ function CaseView({
   data: Case
   loadedAt: number
   fresh: boolean
-  loading: boolean
 }) {
   const { t } = useTranslation("document")
   // One state for what is selected and its place on the paper. It opens on the
