@@ -36,29 +36,38 @@ def k6(total: str = "6195.00", **parts: Any) -> CaseCheck:
     return CaseCheck(rule=Rule.K6, result=output.result, findings=findings)
 
 
+# What k6 is given for each sentence that code can write
+PARTS: dict[str, dict[str, Any]] = {
+    "one invoice": {},
+    "two invoices": {"total": "3100.00", "other_cases": [other(total="3000.00")]},
+    "percent that rounds to zero": {
+        "total": "5900.01",
+        "limits": {**LIMIT_VALUES, "TOTAL_TOLERANCE_PERCENT": Decimal(0)},
+    },
+    "order of zero, with no percent": {"total": "10.00", "order": order(total="0")},
+}
+
+
 @pytest.mark.parametrize(
     ("parts", "text"),
     [
-        pytest.param({}, STORY, id="one invoice"),
+        pytest.param(PARTS["one invoice"], STORY, id="one invoice"),
         pytest.param(
-            {"total": "3100.00", "other_cases": [other(total="3000.00")]},
+            PARTS["two invoices"],
             "A soma cobrada no pedido é de R$ 6.100,00, acima do máximo de "
             "R$ 6.018,00. A diferença para o total do pedido, de R$ 5.900,00, "
             f"é de R$ 200,00 (3,39%). {RULE}",
             id="two invoices",
         ),
         pytest.param(
-            {
-                "total": "5900.01",
-                "limits": {**LIMIT_VALUES, "TOTAL_TOLERANCE_PERCENT": Decimal(0)},
-            },
+            PARTS["percent that rounds to zero"],
             "A soma cobrada no pedido é de R$ 5.900,01, acima do máximo de "
             "R$ 5.900,00. A diferença para o total do pedido, de R$ 5.900,00, "
             f"é de R$ 0,01. {RULE}",
             id="percent that rounds to zero",
         ),
         pytest.param(
-            {"total": "10.00", "order": order(total="0")},
+            PARTS["order of zero, with no percent"],
             f"A soma cobrada no pedido é de R$ 10,00, acima do total do pedido. {RULE}",
             id="order of zero, with no percent",
         ),
@@ -77,6 +86,19 @@ def test_a_total_above_the_tolerance_is_told_and_proved(
     assert told.passages == [TOTAL]
     assert refusals(told.text, checks, told.passages) == []
     assert explain(checks) == told
+
+
+def test_the_guard_proves_every_sentence_that_code_writes() -> None:
+    reasons: set[Reason | None] = set()
+    for name, parts in PARTS.items():
+        checks = [k6(**parts)]
+
+        told = by_code(checks)
+
+        assert refusals(told.text, checks, told.passages) == [], (name, told.text)
+        reasons |= {finding.reason for finding in checks[0].findings}
+
+    assert reasons == set(written._SENTENCES)  # a new sentence needs a case here
 
 
 def test_the_checks_that_pass_add_nothing_to_the_text() -> None:

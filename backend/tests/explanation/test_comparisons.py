@@ -45,7 +45,24 @@ def _computed(reason: Reason, expected: str, found: str) -> list[CaseCheck]:
     return _check(Rule.K3, reason, {key: expected}, {key: found}, {"amount": "10.00"})
 
 
+def _over_the_order(
+    order_total: str, maximum: str, charged: str, difference: dict[str, str | int]
+) -> list[CaseCheck]:
+    """A finding of K6 with the values that the text of code reads."""
+    return _check(
+        Rule.K6,
+        Reason.total_above_tolerance,
+        {"order_total": order_total, "maximum": maximum},
+        {"charged": charged},
+        difference,
+    )
+
+
 CASES = {
+    "over": _over_the_order(
+        "5900.00", "6018.00", "6195.00", {"amount": "295.00", "percent": "5.00"}
+    ),
+    "zero_order": _over_the_order("0.00", "0.00", "10.00", {"amount": "10.00"}),
     "case": CHECKS,  # price, total against the order and due date
     "quantity": _quantity("100", "100", "110"),
     "delivered": _quantity("100", "90", "95"),  # above the delivery, not the order
@@ -105,6 +122,20 @@ CASES = {
         ("case", "O total de R$ 6.018,00 passa do máximo de R$ 6.195,00."),
         ("case", "O total passa do contratado."),
         ("case", "A nota cobra o total do pedido."),
+        (
+            "over",
+            "A soma cobrada no pedido é de R$ 6.018,00, acima do máximo de "
+            "R$ 6.195,00.",
+        ),
+        (
+            "over",
+            "A soma cobrada no pedido é de R$ 6.195,00, abaixo do máximo de "
+            "R$ 6.018,00.",
+        ),
+        (
+            "over",
+            "A soma cobrada no pedido é de R$ 295,00, acima do máximo de R$ 6.018,00.",
+        ),
         # Due date and term
         ("case", "A nota vence depois do permitido."),
         ("case", "O vencimento é depois do prazo."),
@@ -167,6 +198,15 @@ def test_a_comparison_with_an_unlisted_word_is_still_refused(text: str) -> None:
 @pytest.mark.parametrize(
     ("case", "text"),
     [
+        (
+            "over",
+            "A soma cobrada no pedido é de R$ 6.195,00, acima do máximo de "
+            "R$ 6.018,00.",
+        ),
+        (
+            "zero_order",
+            "A soma cobrada no pedido é de R$ 10,00, acima do total do pedido.",
+        ),
         ("case", "O preço cobrado, R$ 123,90, passa do contratado, R$ 118,00."),
         (
             "case",

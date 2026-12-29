@@ -108,7 +108,10 @@ SHAPES = (
     ),
     _shape(
         Reason.total_above_tolerance,
-        _subject(rf"(?:{_INVOICE_TOTAL}|(?:a nota|ela)(?: tambem)? cobra)"),
+        _subject(
+            rf"(?:{_INVOICE_TOTAL}|(?:a nota|ela)(?: tambem)? cobra|"
+            r"a soma cobrada no pedido(?: e)?)"  # "é" before the value
+        ),
         _ABOVE,
         rf"(?: (?:total )?(?:do )?(?:pedido|maximo|limite))?{_SAID}",
     ),
