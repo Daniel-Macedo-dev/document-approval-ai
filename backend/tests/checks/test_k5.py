@@ -336,6 +336,38 @@ def test_the_order_of_the_terms_changes_nothing(
     )
 
 
+@pytest.mark.parametrize("amendment", [0, 1], ids=["contract", "amendment"])
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ((2, "4.1"), (3, "4.1")),
+        ((2, "4.1"), (2, "4.2")),
+        ((2, "4.2"), (3, "4.1")),  # the page counts before the clause
+        ((2, "4.1"), (None, "4.1")),
+        ((2, "4.1"), (2, None)),
+    ],
+)
+def test_of_a_repeated_item_the_first_page_and_clause_are_shown(
+    amendment: int, first: tuple[int | None, str], second: tuple[int | None, str | None]
+) -> None:
+    shown = term(amendment=amendment, page=first[0], clause=first[1])
+    hidden = term(amendment=amendment, page=second[0], clause=second[1])
+    base = [CT031] if amendment else []
+
+    outputs = [
+        k5(invoice(terms=[*base, *pair])) for pair in ([shown, hidden], [hidden, shown])
+    ]
+
+    assert outputs[0] == outputs[1]
+    assert outputs[0].findings[0].contract_term_id == shown.id
+
+
+def test_of_a_repeated_item_on_one_page_and_clause_one_term_is_shown() -> None:
+    first, second = term(), term()
+
+    assert k5(invoice(terms=[first, second])) == k5(invoice(terms=[second, first]))
+
+
 def test_numbers_are_compared_normalised() -> None:
     original = term("CT-031", item="p 0204", end="2026-06-30")
     extension = change(1, "2026-06-01", number="ct031", end="2026-12-31")
