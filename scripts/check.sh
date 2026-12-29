@@ -90,7 +90,7 @@ tool() {
 
 check_lint() {
   compose build check web
-  tool check 'mypy app ../erp && ty check app ../erp && ruff check . ../scripts ../data ../erp && ruff format --check . ../scripts ../data ../erp'
+  tool check 'mypy app ../erp ../evals && ty check app ../erp ../evals --extra-search-path ../evals && ruff check . ../scripts ../data ../erp ../evals && ruff format --check . ../scripts ../data ../erp ../evals'
   # A Windows checkout may hold CRLF, but Git stores LF (.gitattributes), so the
   # copy in the container is checked as stored. The texts: none written in the
   # code, none missing in a language.
