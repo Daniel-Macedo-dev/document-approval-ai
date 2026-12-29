@@ -57,6 +57,9 @@ def upload_document(
     content = file.file.read(settings.UPLOAD_MAX_BYTES + 1)
     sheet = type == DocumentType.delivery_sheet
     file_name = file.filename or ("document.xlsx" if sheet else "document.pdf")
+    user_id = user.id
+    # An upload can wait long for its turn: it holds no database connection then
+    session.close()
     try:
         pages = safety.check(content, type, file_name)
     except safety.Unsafe as refusal:
@@ -67,7 +70,7 @@ def upload_document(
         fingerprint=fingerprint,
         type=type,
         file_name=file_name,
-        uploaded_by=user.id,
+        uploaded_by=user_id,
         pages_received=pages,
     )
     session.add(document)
