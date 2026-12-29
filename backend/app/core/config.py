@@ -36,6 +36,11 @@ class Settings(BaseSettings):
                 return database_url.replace(scheme, "postgresql+psycopg://", 1)
         return database_url
 
+    @property
+    def LIBPQ_URL(self) -> str:
+        """DATABASE_URL as psycopg takes it, without the name of the driver."""
+        return str(self.DATABASE_URL).replace("+psycopg", "", 1)
+
     FIRST_SUPERUSER: EmailStr
     FIRST_SUPERUSER_PASSWORD: str
 
