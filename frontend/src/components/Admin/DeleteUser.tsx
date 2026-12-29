@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
+import { useTranslation } from "react-i18next"
 
 import { UsersService } from "@/client"
 import { Button } from "@/components/ui/button"
@@ -14,18 +15,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
 interface DeleteUserProps {
   id: string
-  onSuccess: () => void
+  opener: HTMLElement | null
 }
 
-const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
-  const [isOpen, setIsOpen] = useState(false)
+// Mounted by the page when asked for, so it starts open
+const DeleteUser = ({ id, opener }: DeleteUserProps) => {
+  const { t } = useTranslation("admin")
+  const [isOpen, setIsOpen] = useState(true)
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const { handleSubmit } = useForm()
@@ -37,9 +39,8 @@ const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
   const mutation = useMutation({
     mutationFn: deleteUser,
     onSuccess: () => {
-      showSuccessToast("The user was deleted successfully")
+      showSuccessToast(t("deleted"))
       setIsOpen(false)
-      onSuccess()
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () => {
@@ -53,36 +54,26 @@ const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DropdownMenuItem
-        variant="destructive"
-        onSelect={(e) => e.preventDefault()}
-        onClick={() => setIsOpen(true)}
+      <DialogContent
+        className="sm:max-w-md"
+        showCloseButton={false}
+        onCloseAutoFocus={() => opener?.focus()}
       >
-        <Trash2 />
-        Delete User
-      </DropdownMenuItem>
-      <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit(onSubmit)}>
           <DialogHeader>
-            <DialogTitle>Delete User</DialogTitle>
-            <DialogDescription>
-              This user will be <strong>permanently deleted.</strong> Are you
-              sure? You will not be able to undo this action.
-            </DialogDescription>
+            <DialogTitle>{t("deleteUser")}</DialogTitle>
+            <DialogDescription>{t("deleteDescription")}</DialogDescription>
           </DialogHeader>
 
           <DialogFooter className="mt-4">
             <DialogClose asChild>
               <Button variant="outline" disabled={mutation.isPending}>
-                Cancel
+                {t("common:button.cancel")}
               </Button>
             </DialogClose>
-            <LoadingButton
-              variant="destructive"
-              type="submit"
-              loading={mutation.isPending}
-            >
-              Delete
+            <LoadingButton type="submit" loading={mutation.isPending}>
+              <Trash2 />
+              {t("delete")}
             </LoadingButton>
           </DialogFooter>
         </form>

@@ -34,29 +34,27 @@ test("Inputs are visible, empty and editable", async ({ page }) => {
 test("Log In button is visible", async ({ page }) => {
   await page.goto("/login")
 
-  await expect(page.getByRole("button", { name: "Log In" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible()
 })
 
 test("Log in with valid email and password ", async ({ page }) => {
   await page.goto("/login")
 
   await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await page.getByRole("button", { name: "Entrar" }).click()
 
   await page.waitForURL("/")
 
-  await expect(
-    page.getByText("Welcome back, nice to see you again!"),
-  ).toBeVisible()
+  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
 })
 
 test("Log in with invalid email", async ({ page }) => {
   await page.goto("/login")
 
   await fillForm(page, "invalidemail", firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await page.getByRole("button", { name: "Entrar" }).click()
 
-  await expect(page.getByText("Invalid email address")).toBeVisible()
+  await expect(page.getByText("Endereço de e-mail inválido")).toBeVisible()
 })
 
 test("Log in with invalid password", async ({ page }) => {
@@ -64,25 +62,23 @@ test("Log in with invalid password", async ({ page }) => {
 
   await page.goto("/login")
   await fillForm(page, firstSuperuser, password)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await page.getByRole("button", { name: "Entrar" }).click()
 
-  await expect(page.getByText("Incorrect email or password")).toBeVisible()
+  await expect(page.getByText("E-mail ou senha incorretos")).toBeVisible()
 })
 
 test("Successful log out", async ({ page }) => {
   await page.goto("/login")
 
   await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await page.getByRole("button", { name: "Entrar" }).click()
 
   await page.waitForURL("/")
 
-  await expect(
-    page.getByText("Welcome back, nice to see you again!"),
-  ).toBeVisible()
+  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
 
   await page.getByTestId("user-menu").click()
-  await page.getByRole("menuitem", { name: "Log out" }).click()
+  await page.getByRole("menuitem", { name: "Sair" }).click()
   await page.waitForURL("/login")
 })
 
@@ -90,16 +86,14 @@ test("Logged-out user cannot access protected routes", async ({ page }) => {
   await page.goto("/login")
 
   await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await page.getByRole("button", { name: "Entrar" }).click()
 
   await page.waitForURL("/")
 
-  await expect(
-    page.getByText("Welcome back, nice to see you again!"),
-  ).toBeVisible()
+  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
 
   await page.getByTestId("user-menu").click()
-  await page.getByRole("menuitem", { name: "Log out" }).click()
+  await page.getByRole("menuitem", { name: "Sair" }).click()
   await page.waitForURL("/login")
 
   await page.goto("/settings")
@@ -154,7 +148,7 @@ test("Redirects to /login when token has expired", async ({ page }) => {
   // Control: a token signed here is accepted while it has not expired
   await openSettingsWith(signToken({ sub, exp: now + 60 }))
   await expect(
-    page.getByRole("heading", { name: "User Settings" }),
+    page.getByRole("heading", { name: "Configurações" }),
   ).toBeVisible()
 
   await openSettingsWith(signToken({ sub, exp: now - 60 }))
@@ -182,10 +176,8 @@ const logInAsNewUser = async (page: Page) => {
 
   await page.goto("/login")
   await fillForm(page, email, password)
-  await page.getByRole("button", { name: "Log In" }).click()
-  await expect(
-    page.getByText("Welcome back, nice to see you again!"),
-  ).toBeVisible()
+  await page.getByRole("button", { name: "Entrar" }).click()
+  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
 
   return { id: user.id, email, password }
 }
@@ -200,8 +192,8 @@ test("A switched-off user is sent to /login", async ({ page }) => {
 
   // The login form sends no token, so it shows the reason and stays put
   await fillForm(page, email, password)
-  await page.getByRole("button", { name: "Log In" }).click()
-  await expect(page.getByText("Inactive user")).toBeVisible()
+  await page.getByRole("button", { name: "Entrar" }).click()
+  await expect(page.getByText("Usuário inativo")).toBeVisible()
 })
 
 test("A refused login in one tab keeps the login of another tab", async ({
@@ -218,17 +210,15 @@ test("A refused login in one tab keeps the login of another tab", async ({
   await otherTab.goto("/login")
 
   await fillForm(page, firstSuperuser, firstSuperuserPassword)
-  await page.getByRole("button", { name: "Log In" }).click()
+  await page.getByRole("button", { name: "Entrar" }).click()
   await page.waitForURL("/")
 
   await fillForm(otherTab, email, password)
-  await otherTab.getByRole("button", { name: "Log In" }).click()
-  await expect(otherTab.getByText("Inactive user")).toBeVisible()
+  await otherTab.getByRole("button", { name: "Entrar" }).click()
+  await expect(otherTab.getByText("Usuário inativo")).toBeVisible()
 
   await page.reload()
-  await expect(
-    page.getByText("Welcome back, nice to see you again!"),
-  ).toBeVisible()
+  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
 })
 
 test("A late refusal of an old login keeps the newer one", async ({ page }) => {
@@ -258,7 +248,7 @@ test("A late refusal of an old login keeps the newer one", async ({ page }) => {
   await oldRequest.continue()
 
   await expect(
-    page.getByRole("heading", { name: "User Settings" }),
+    page.getByRole("heading", { name: "Configurações" }),
   ).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe(
     newer,
@@ -270,14 +260,14 @@ test("A form sent after another tab removed the login goes to /login", async ({
 }) => {
   await logInAsNewUser(page)
   await page.goto("/settings")
-  await page.getByRole("button", { name: "Edit" }).click()
-  await page.getByLabel("Full name").fill("Another Name")
+  await page.getByRole("button", { name: "Editar" }).click()
+  await page.getByLabel("Nome completo").fill("Another Name")
 
   // What another tab does when its own request is refused
   await page.evaluate(() => {
     localStorage.removeItem("access_token")
   })
-  await page.getByRole("button", { name: "Save" }).click()
+  await page.getByRole("button", { name: "Salvar" }).click()
 
   await expectLoggedOut(page)
 })
@@ -305,18 +295,18 @@ test("A refused action keeps the person logged in", async ({ page }) => {
   const { id } = await logInAsNewUser(page)
   await setSuperuser(id, true)
   await page.goto("/admin")
-  await page.getByRole("button", { name: "Add User" }).click()
+  await page.getByRole("button", { name: "Novo usuário" }).click()
 
   // The page is already open when the person loses the right to use it
   await setSuperuser(id, false)
   const password = randomPassword()
-  await page.getByPlaceholder("Email").fill(randomEmail())
-  await page.getByPlaceholder("Password").first().fill(password)
-  await page.getByPlaceholder("Password").last().fill(password)
-  await page.getByRole("button", { name: "Save" }).click()
+  await page.getByPlaceholder("E-mail").fill(randomEmail())
+  await page.getByPlaceholder("Senha").first().fill(password)
+  await page.getByPlaceholder("Senha").last().fill(password)
+  await page.getByRole("button", { name: "Salvar" }).click()
 
   await expect(
-    page.getByText("The user doesn't have enough privileges"),
+    page.getByText("Você não tem permissão para esta ação"),
   ).toBeVisible()
   await expect(page).toHaveURL("/admin")
   expect(

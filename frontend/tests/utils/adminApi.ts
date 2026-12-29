@@ -28,6 +28,16 @@ export const createUser = async ({
   return data
 }
 
+export const readUsers = async () => {
+  const { data } = await UsersService.readUsers({
+    baseURL,
+    auth: await superuserToken(),
+    query: { skip: 0, limit: 100 },
+    throwOnError: true,
+  })
+  return data.data
+}
+
 export const switchOffUser = async (userId: string) => {
   await UsersService.updateUser({
     baseURL,

@@ -1,0 +1,15 @@
+{
+  "currentPassword": "Current password",
+  "edit": "Edit",
+  "newPassword": "New password",
+  "pageTitle": "Settings",
+  "passwordTitle": "Change password",
+  "passwordUpdated": "Password updated successfully",
+  "profileTitle": "Your details",
+  "subtitle": "Manage your account",
+  "tabPassword": "Password",
+  "tabProfile": "My profile",
+  "title": "Settings",
+  "updated": "User updated successfully",
+  "updatePassword": "Update password"
+}
