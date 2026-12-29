@@ -183,11 +183,13 @@ The limits are settings (see `.env.example`). Each is far above a real document:
 | Setting | Value | Why |
 |---|---|---|
 | `UPLOAD_MAX_BYTES` | 5,000,000 | room for a long document with pictures, without reading a huge file into memory |
-| `UPLOAD_MAX_PAGES` | 50 | pages of a PDF or tabs of a sheet; it bounds the time of a reading |
+| `UPLOAD_MAX_PAGES` | 30 | pages of a PDF or tabs of a sheet; it bounds the time of a reading |
 | `XLSX_MAX_UNPACKED_BYTES` | 20,000,000 | an xlsx is a ZIP, and a small one can unpack to gigabytes |
-| `XLSX_MAX_PARTS` | 200 | a workbook with 50 tabs stays well under it |
+| `XLSX_MAX_PARTS` | 200 | a workbook with 30 tabs stays well under it |
 | `OPENING_SECONDS` | 4 | a refusal is answered in under 5 seconds |
 | `OPENING_MEMORY_MB` | 1024 | enough to open a real document, and a limit for a file made to fill the memory |
+
+A document with dense text can reach the time limit before the page limit, and is then refused as `too_large`.
 
 ### ERP tools
 

@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     # An upload is opened before it is kept, and a file made to exhaust the
     # server ends at one of these. All are far above a real document
     UPLOAD_MAX_BYTES: int = 5_000_000
-    UPLOAD_MAX_PAGES: int = 50  # pages of a PDF, tabs of a sheet
+    UPLOAD_MAX_PAGES: int = 30  # pages of a PDF, tabs of a sheet
     XLSX_MAX_UNPACKED_BYTES: int = 20_000_000
     XLSX_MAX_PARTS: int = 200
     OPENING_SECONDS: float = 4  # a refusal is answered in under 5 seconds
