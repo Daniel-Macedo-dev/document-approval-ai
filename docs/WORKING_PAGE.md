@@ -137,7 +137,7 @@ The author of a change is:
 
 - the person who is logged in, for a change made by their request;
 - `platform`, for what the application writes with no person: the first data, a job, a public route;
-- nobody, for a write outside the application (or around its ORM). No author is guessed.
+- nobody, for a write outside the application or around its ORM that stands alone. After an ORM write in the same transaction, such a write takes the author of that transaction: the person of the request or `platform`.
 
 The limits of the record:
 
