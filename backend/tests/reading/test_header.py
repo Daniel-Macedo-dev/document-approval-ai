@@ -224,18 +224,127 @@ def test_an_empty_column_under_a_merged_title_is_never_proposed() -> None:
     assert reading.status == RunStatus.done
 
 
-def test_a_second_row_that_is_not_read_still_changes_the_fingerprint() -> None:
-    def fingerprint(first: str, second: str) -> str:
-        made = book(
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("Pedida", "Enviada"),
+        ("Enviada", "Pedida"),
+        ("Pedida", "1ª carga"),
+        ("1ª carga", "Pedida"),
+    ],
+)
+def test_a_second_row_that_is_not_read_leaves_no_fingerprint(
+    first: str, second: str
+) -> None:
+    header = merged_header(
+        [
             ["Código", "Descrição", "Quantidade", None],
             [None, None, first, second],
             ["P-1", "Tubo", 100, 60],
-        )
-        for merged in ("A1:A2", "B1:B2", "C1:D1"):
-            made.worksheets[0].merge_cells(merged)
-        return read_header(saved(made)).header_fingerprint
+        ],
+        "A1:A2",
+        "B1:B2",
+        "C1:D1",
+    )
 
-    assert fingerprint("Pedida", "Enviada") != fingerprint("Enviada", "Pedida")
+    assert header.header_fingerprint == ""
+
+
+def test_every_labelled_sheet_has_a_fingerprint_to_reuse() -> None:
+    found = [read_header(documents.path(name).read_bytes()) for name in NAMES]
+
+    assert sum(header.header_fingerprint != "" for header in found) == 15
+
+
+# A wide name column with no second title, beside a second row that is read
+WIDE_NAME: list[list[Any]] = [
+    ["Quantidade", None, "Material", "Descrição", None],
+    ["Pedida", "Entregue", None, None, None],
+    [100, 80, "Aço", "Tubo", None],
+]
+
+
+def test_a_wide_description_column_competes_and_is_never_proposed() -> None:
+    found = merged_header(WIDE_NAME, "A1:B1", "C1:C2", "D1:E2").columns
+
+    assert found and (found.description, found.quantity) == (None, "B")
+
+
+def test_a_wide_code_column_competes_and_is_never_proposed() -> None:
+    found = merged_header(
+        [
+            ["Quantidade", None, "Item", "Código", None],
+            ["Pedida", "Entregue", None, None, None],
+            [100, 80, "A-1", "B-2", None],
+        ],
+        "A1:B1",
+        "C1:C2",
+        "D1:E2",
+    ).columns
+
+    assert found and (found.item, found.quantity) == (None, "B")
+
+
+@pytest.mark.parametrize("value", ["un", None])
+@pytest.mark.parametrize("title", ["Enviado", "Chegou"])
+def test_a_wide_title_with_nothing_below_is_judged_by_all_its_columns(
+    title: str, value: str | None
+) -> None:
+    found = merged_header(
+        [
+            ["Material", None, "Quantidade", title, None],
+            ["Código", "Descrição", None, None, None],
+            ["P-1", "Tubo", 100, value, 80],
+        ],
+        "A1:B1",
+        "C1:C2",
+        "D1:E2",
+    ).columns
+
+    assert found and found.quantity is None
+
+
+@pytest.mark.parametrize("value", ["un", None])
+def test_a_wide_title_over_one_header_row_is_judged_by_all_its_columns(
+    value: str | None,
+) -> None:
+    found = merged_header(
+        [
+            ["Código", "Descrição", "Quantidade", "Chegou", None],
+            ["P-1", "Tubo", 100, value, 80],
+        ],
+        "D1:E1",
+    ).columns
+
+    assert found and found.quantity is None
+
+
+@pytest.mark.parametrize("title", ["Entregue", "Pedido", "Chegou"])
+def test_a_column_with_a_blank_second_title_may_rival_the_quantity(
+    title: str,
+) -> None:
+    found = merged_header(
+        [
+            ["Material", None, "Quantidade", title, None],
+            ["Código", "Descrição", None, "Data", None],
+            ["P-1", "Tubo", 100, None, 80],
+        ],
+        "A1:B1",
+        "C1:C2",
+        "D1:E1",
+    ).columns
+
+    assert found and found.quantity is None
+
+
+def test_the_same_bytes_give_the_same_header_and_reading() -> None:
+    made = book(*WIDE_NAME)
+    for cells in ("A1:B1", "C1:C2", "D1:E2"):
+        made.worksheets[0].merge_cells(cells)
+    content = saved(made)
+
+    assert read_header(content) == read_header(content)
+    assert asyncio.run(read_sheet(content)) == asyncio.run(read_sheet(content))
 
 
 def test_no_quantity_from_an_order_and_delivery_pair_under_a_value_title() -> None:
