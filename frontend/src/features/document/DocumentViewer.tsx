@@ -234,28 +234,32 @@ function around(rects: Rect[]): Rect {
   }
 }
 
-// The tint goes this far around the value, in px: at the sides, and above and
-// below. Little, least up and down, and no halo around the outline: on a phone
-// the line above is only a few px away
-const AIR = { x: 2, y: 1 }
+// The mark goes this far around the value, in px. Little, and no halo around the
+// outline: on a phone the line above and the word before are only a few px away
+const AIR = 1
 
 // Inline styles: the application's CSS does not reach inside the viewer. The
-// 2 px outline is half inside the air. At the sides it ends 3 px from the value
-// and leaves 1 px clear; above and below it starts at the edge of the value and
-// ends 2 px from it. The tint only darkens, so the text stays.
+// 2 px outline is half inside the air: it starts at the edge of the value and
+// ends 2 px from it. It has its own colour, 3:1 or more on white paper and on a
+// dark head, in grey too. Only the tint is mixed with the page: it only darkens,
+// so the text stays.
 function createMark(rect: Rect) {
   const mark = document.createElement("div")
   mark.dataset.testid = "place-mark"
   Object.assign(mark.style, {
     position: "absolute",
-    left: `${rect.x - AIR.x}px`,
-    top: `${rect.y - AIR.y}px`,
-    width: `${rect.width + 2 * AIR.x}px`,
-    height: `${rect.height + 2 * AIR.y}px`,
+    left: `${rect.x - AIR}px`,
+    top: `${rect.y - AIR}px`,
+    width: `${rect.width + 2 * AIR}px`,
+    height: `${rect.height + 2 * AIR}px`,
     pointerEvents: "none",
-    outline: "2px solid #c2410c",
+    outline: "2px solid #f26411",
     outlineOffset: "-1px",
     borderRadius: "2px",
+  })
+  const tint = mark.appendChild(document.createElement("div"))
+  Object.assign(tint.style, {
+    height: "100%",
     background: "rgb(250 204 21 / 0.35)",
     mixBlendMode: "multiply",
   })
