@@ -1,5 +1,17 @@
 {
-  "greeting": "Hello, {{name}}",
-  "pageTitle": "Start",
-  "welcome": "Good to have you back."
+  "column": {
+    "document": "Document",
+    "received": "Received",
+    "sender": "Sender",
+    "status": "Status",
+    "supplier": "Supplier",
+    "total": "Total"
+  },
+  "empty": "No documents in the queue",
+  "loading": "Loading the queue",
+  "more": "and {{number}} more",
+  "pageTitle": "Queue",
+  "problem": "The queue could not be loaded",
+  "retry": "Try again",
+  "stale": "The queue may be out of date"
 }

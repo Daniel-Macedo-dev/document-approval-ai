@@ -103,7 +103,7 @@ A check result holds one finding also on `pass`, so that the screen can show the
 | K8 | `due_too_early`, `end_before_start`, `price_not_above_zero`, `negative_term` |
 | any, on `cannot_check` | `data_missing`, `data_unclear`, `erp_unavailable`, `model_error`, `order_not_valid` (K2 is not `pass`), `no_supplier`, `no_delivery_record`, `no_contract_price`, `contracts_disagree`, `more_than_one_due_date`, `pages_not_read`, `too_many_items`, `no_approved_contract` |
 
-The names inside `expected`, `found` and `difference` in K1, K2, K3, K4, K5, K6 and K7. On `cannot_check`, `found` is `missing` (what is not known) and `difference` is empty. The reason code carries words such as "inactive" or "same file".
+The names inside `expected`, `found` and `difference` in K1, K2, K3, K4, K5, K6, K7 and K8. On `cannot_check`, `found` holds `missing` (what is not known) and may hold other names of the table, as K8 does with `pages_read` and `items`; `difference` is empty. The reason code carries words such as "inactive" or "same file".
 
 | Check | `expected` | `found` | `difference` |
 |---|---|---|---|
@@ -114,6 +114,7 @@ The names inside `expected`, `found` and `difference` in K1, K2, K3, K4, K5, K6 
 | K5 | `unit_price`, `contract`, `clause`, `page` (also on a pass); when no contract is valid on the date and only one prices the item: `contract`, `valid_from`, `valid_until` | `unit_price`; `issue_date` when no contract is valid | `amount` (BRL per unit, found less expected), `percent` |
 | K6 | `order_total`, `maximum` | `charged` | `amount`; `percent` (not when the order total is zero) |
 | K7 | `earlier_documents` | the earlier case: `case_id`, `number`, `received_at`, `status`; or the payable: `payable_id`, `number`, `amount`, `payment_date`; on a pass `earlier_documents`, `number` | |
+| K8 | `pages`; `max_items`; `due_date` (invoice); `contract` (amendment); `valid_from` when the end is before it | `pages_read`; `items`; `due_date` (invoice); `valid_from`, `valid_until`, `payment_term_days` (contract, amendment); `unit_price` of zero or less | `days` |
 
 Two notes on these tables:
 

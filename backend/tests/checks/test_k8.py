@@ -154,6 +154,26 @@ def test_contracts_with_different_prices_and_one_term_give_a_date() -> None:
 
 
 @pytest.mark.parametrize(
+    ("due", "expected"), [("2026-12-17", PASS), ("2026-12-16", EARLY)]
+)
+def test_an_amendment_after_the_issue_date_keeps_the_term(
+    due: str, expected: object
+) -> None:
+    later = change(1, "2026-11-18", days=60)
+
+    assert outcome(invoice(due, terms=[CT031, later])) == expected
+
+
+@pytest.mark.parametrize(
+    ("due", "expected"), [("2026-11-27", PASS), ("2026-11-26", EARLY)]
+)
+def test_an_amendment_may_shorten_the_term(due: str, expected: object) -> None:
+    shorter = change(1, "2026-06-01", days=10)
+
+    assert outcome(invoice(due, terms=[CT031, shorter])) == expected
+
+
+@pytest.mark.parametrize(
     "terms",
     [
         [],
@@ -320,6 +340,19 @@ def test_up_to_40_lines_are_read(
     assert outcome(document(type, fields)) == expected
 
 
+@pytest.mark.parametrize(("limit", "count"), [(2, 3), (41, 42)])
+def test_the_limit_of_items_comes_from_the_limits(limit: int, count: int) -> None:
+    limits = {**LIMIT_VALUES, "MAX_ITEMS_PER_DOCUMENT": limit}
+
+    def sheet(items: int) -> Facts:
+        fields = invoice_fields(*["P-204"] * items)
+        return document(DocumentType.delivery_sheet, fields, limits=limits)
+
+    assert outcome(sheet(limit)) == PASS
+    assert outcome(sheet(count)) == cannot(Reason.too_many_items)
+    assert k8(sheet(count)).findings[0].expected == {"max_items": limit}
+
+
 @pytest.mark.parametrize(
     ("status", "reason"),
     [
@@ -433,6 +466,13 @@ def test_an_impossible_contract_value(field: str, value: str, reason: Reason) ->
 )
 def test_the_limits_of_a_possible_contract(field: str, value: str) -> None:
     assert outcome(contract({field: value})) == PASS
+
+
+def test_the_price_of_a_second_line_is_checked() -> None:
+    given_facts = contract({"lines.2.item": "X-1", "lines.2.unit_price": "0.00"})
+
+    assert outcome(given_facts) == fails(Reason.price_not_above_zero)
+    assert k8(given_facts).findings[0].fields == ["lines.2.unit_price"]
 
 
 def test_a_bad_value_wins_over_a_missing_field() -> None:

@@ -1,5 +1,7 @@
 """Text checks over the files whose NUL separated paths arrive on standard input."""
 
+import ast
+import json
 import sys
 import tomllib
 from pathlib import Path
@@ -14,6 +16,42 @@ SKIP_PREFIXES = (
 SKIP_NAMES = {"bun.lock", "uv.lock"}
 MAX_BYTES = 500 * 1024
 CONFLICT_STARTS = (b"<<<<<<< ", b"||||||| ", b">>>>>>> ")
+LANGUAGES = ("pt-BR", "en")
+# The codes of the API the screens put in words: key, file and enum of the server
+CODES = (
+    ("reason", "backend/app/statuses.py", "Reason"),
+    ("refusal", "backend/app/schemas/errors.py", "RefusalCode"),
+)
+
+
+def members(path: str, enum: str) -> list[str]:
+    """The names in an enum, read without importing the server."""
+    return [
+        target.id
+        for node in ast.parse(Path(path).read_bytes()).body
+        if isinstance(node, ast.ClassDef) and node.name == enum
+        for line in node.body
+        if isinstance(line, ast.Assign)
+        for target in line.targets
+        if isinstance(target, ast.Name)
+    ]
+
+
+def check_codes() -> list[str]:
+    problems = []
+    for key, source, enum in CODES:
+        codes = members(source, enum)
+        if not codes:  # an enum that moved must not pass as one with no codes
+            problems.append(f"{source}: no codes found in {enum}")
+        for language in LANGUAGES:
+            path = f"frontend/src/i18n/locales/{language}/codes.json"
+            words = json.loads(Path(path).read_bytes()).get(key, {})
+            problems += [
+                f"{path}: {language} has no text for {key}.{code}"
+                for code in codes
+                if not words.get(code)
+            ]
+    return problems
 
 
 def check(path: str) -> list[str]:
@@ -59,6 +97,7 @@ def main() -> int:
         sys.stdout.write("no files to check\n")
         return 1
     problems = [f"{path}: {problem}" for path in paths for problem in check(path)]
+    problems += check_codes()
     sys.stdout.write("".join(f"{line}\n" for line in problems))
     sys.stdout.write(f"text checks: {len(paths)} files, {len(problems)} problems\n")
     return 1 if problems else 0

@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test"
 
-import { type Case, UsersService } from "../src/client"
+import { type Case, type CaseList, UsersService } from "../src/client"
 import { answers, missingId, serve, serveMissing } from "./answers/cases"
+import { edges, empty, full, queueUrl, serveQueue } from "./answers/queue"
 import { superuserToken } from "./utils/adminApi"
 
 const see = (page: Page, text: string) =>
@@ -136,6 +137,21 @@ const documentMissing = async (page: Page) => {
   await open(page, `/cases/${missingId}`, "Este caso não existe")
 }
 
+const queue = (answer: CaseList, text: string) => async (page: Page) => {
+  await serveQueue(page, answer)
+  await open(page, "/", text)
+}
+
+const queueError = async (page: Page) => {
+  await page.route(queueUrl, (route) => route.fulfill({ status: 500 }))
+  await open(page, "/", "Não foi possível carregar a fila")
+}
+
+const queueGrey = async (page: Page) => {
+  await queue(full, "Nota fiscal 000810")(page)
+  await page.addStyleTag({ content: "html { filter: grayscale(1) }" })
+}
+
 type Go = (page: Page) => Promise<unknown>
 
 // The one list of captures (page, state, role, how to reach it): a new screen
@@ -161,4 +177,9 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["document", "hidden-text", "admin", casePage(answers.hiddenText)],
   ["document", "model-error", "admin", casePage(answers.modelError)],
   ["document", "not-found", "admin", documentMissing],
+  ["queue", "full", "admin", queue(full, "Nota fiscal 000810")],
+  ["queue", "edges", "admin", queue(edges, "Nota fiscal 000827")],
+  ["queue", "empty", "admin", queue(empty, "Nenhum documento na fila")],
+  ["queue", "server-error", "admin", queueError],
+  ["queue", "full-grey", "admin", queueGrey],
 ]

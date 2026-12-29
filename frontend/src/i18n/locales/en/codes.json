@@ -38,5 +38,17 @@
     "total_above_tolerance": "The total billed is above the order beyond the tolerance",
     "total_differs": "The invoice total does not match the sum of lines, charges and discount",
     "total_not_above_zero": "The invoice total is not above zero"
+  },
+  "refusal": {
+    "above_limit": "The total is over your approval limit",
+    "data_changed": "The data changed. Check the new values",
+    "erp_unavailable": "The ERP did not answer. Try again",
+    "has_history": "This user has a history and cannot be deleted",
+    "not_allowed": "You are not allowed to do this",
+    "not_found": "Document not found",
+    "not_implemented": "This function is not ready yet",
+    "own_document": "You sent this document and cannot decide on it",
+    "unsafe_file": "This file is not safe and was refused",
+    "wrong_status": "The document is no longer at this stage"
   }
 }
