@@ -673,11 +673,13 @@ def test_the_passage_does_not_tell_the_status_of_a_hidden_case(
 
 
 @pytest.mark.parametrize(
-    ("same_file", "statuses"),
+    ("same_file", "beside", "statuses"),
     [
-        (True, list(CaseStatus)),
+        (True, False, list(CaseStatus)),
+        # With another hidden case of the same number, of another file
+        (True, True, list(CaseStatus)),
         # A case that was sent back does not count by its number
-        (False, [s for s in CaseStatus if s != CaseStatus.sent_back]),
+        (False, False, [s for s in CaseStatus if s != CaseStatus.sent_back]),
     ],
 )
 def test_a_hidden_case_looks_the_same_to_the_sender_in_every_status(
@@ -686,10 +688,12 @@ def test_a_hidden_case_looks_the_same_to_the_sender_in_every_status(
     sender: uuid.UUID,
     people: dict[str, Person],
     same_file: bool,
+    beside: bool,
     statuses: list[CaseStatus],
 ) -> None:
     ana = Person(client, Role.sender)
     theirs = a_case(session, sender, checks=())
+    newer = a_case(session, sender, checks=())
     own = a_case(session, ana.id, checks=())
     # No supplier: the view then has nothing to ask the ERP
     case = a_case(session, ana.id, checks=(), supplier=None)
@@ -721,8 +725,11 @@ def test_a_hidden_case_looks_the_same_to_the_sender_in_every_status(
         seen = other(
             id=earlier.id, status=status, number="000819", fingerprint=fingerprint
         )
+        others = [seen]
+        if beside:  # posted, and received after the one above
+            others.append(other(minutes=-30, id=newer.id, number="000819"))
         output = check_k7(
-            facts(case_id=case.id, other_cases=[seen], payables=[payable], passages=ids)
+            facts(case_id=case.id, other_cases=others, payables=[payable], passages=ids)
         )
         assert case.current_run_id
         save_checks(session, case.current_run_id, {Rule.K7: output})
@@ -746,13 +753,15 @@ def test_a_hidden_case_looks_the_same_to_the_sender_in_every_status(
     ]
     for status in statuses:
         written = checked(theirs, status)
-        both = same_file and status != CaseStatus.sent_back
+        # Sent back, the number finding names the newer case, when there is one
+        both = same_file and (beside or status != CaseStatus.sent_back)
         assert len(written) == 2 + both, status
         assert shown(ana) == hidden, status
         for name in ("reviewer", "level_1", "level_2", "administrator"):
             assert shown(people[name]) == written, (name, status)
-        written = checked(own, status)
-        assert shown(ana) == written, status
+        if not beside:
+            written = checked(own, status)
+            assert shown(ana) == written, status
 
 
 def test_the_erp_gives_the_supplier_name_and_the_payable(

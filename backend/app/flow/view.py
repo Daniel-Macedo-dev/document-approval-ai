@@ -79,21 +79,17 @@ def _hide_cases_of_others(session: Session, view: Case, user: User) -> None:
     sees that case the same way whatever its status is.
     """
     for check in (c for c in view.checks if c.rule == Rule.K7):
-        # Read before anything is hidden, which takes the case_id away
-        same_file = {
-            f.found.get("case_id")
-            for f in check.findings
-            if f.reason == Reason.same_file
-        }
-        for finding in list(check.findings):
-            case_id = finding.found.get("case_id")
-            if case_id is None:  # a payable
-                continue
-            earlier = session.get_one(WorkCase, uuid.UUID(str(case_id)))
-            if visible(user, session.get_one(Document, earlier.document_id)):
-                continue
-            # K7 adds this one to the same file only if the case was not sent back
-            if finding.reason == Reason.same_number and case_id in same_file:
+        hidden = []
+        for finding in check.findings:
+            if case_id := finding.found.get("case_id"):  # a payable has none
+                earlier = session.get_one(WorkCase, uuid.UUID(str(case_id)))
+                if not visible(user, session.get_one(Document, earlier.document_id)):
+                    hidden.append(finding)
+        # Which case K7 names by number depends on whether the one of the same file
+        # was sent back, so beside it no hidden case of the number is listed
+        same_file = any(f.reason == Reason.same_file for f in hidden)
+        for finding in hidden:
+            if same_file and finding.reason == Reason.same_number:
                 check.findings.remove(finding)
                 continue
             finding.found = {"number": finding.found["number"]}
