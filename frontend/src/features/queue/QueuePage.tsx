@@ -68,16 +68,17 @@ export function QueuePage() {
     else setPage(to)
   }
 
-  // The new document is the newest one, so it is on the first page
-  const showSent = () => {
-    setPage(1)
+  const reload = () => {
     queryClient.invalidateQueries({ queryKey: ["cases", "queue"] })
   }
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("pageTitle")}</h1>
-      {user?.role === "sender" && <SendDocument onSent={showSent} />}
+      {user?.role === "sender" && (
+        // The new document is the newest one, so it is on the first page
+        <SendDocument onSent={reload} onSentInView={() => setPage(1)} />
+      )}
       {list ? (
         <>
           <div role="status">{stale && <Problem text={t("stale")} />}</div>
