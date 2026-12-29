@@ -24,6 +24,10 @@ test("The language changes, stays after a reload, and no key is missing", async 
   ]) {
     await page.goto(path)
     await expect(heading(name)).toBeVisible()
+    // The table arrives after the heading: wait for a user in it
+    if (path === "/admin") {
+      await expect(page.getByRole("cell", { name: /@/ }).first()).toBeVisible()
+    }
     expect(await page.content()).not.toContain("⟦")
   }
 })
