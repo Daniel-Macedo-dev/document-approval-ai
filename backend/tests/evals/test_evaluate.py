@@ -11,7 +11,7 @@ import pytest
 
 from app.core.config import settings
 from app.reading import Reading, recordings
-from app.statuses import DocumentType, RunStatus
+from app.statuses import DocumentType, FieldState, RunStatus
 
 ROOT = Path(__file__).parents[3]
 FAULTY = "planted_faults_sent_as_consistent"
@@ -252,21 +252,27 @@ def test_five_invoices_scored_by_hand(
     assert code == 0
     assert scored(result, FAULTY) == ("met", 3, 3, {})
     assert scored(result, GOOD) == ("met", 2, 2, {})
-    # The expected_checks of the truth files that are not a pass
+    # What the checks do with the saved reading, where it is not a pass
     failing = {
         "inv-01": {"K5": "fail", "K6": "fail"},
         "inv-02": {},
-        "inv-04": {"K8": "fail"},
+        "inv-04": {"K3": "cannot_check", "K4": "cannot_check", "K8": "fail"},
         "inv-05": {},
         "inv-06": {"K2": "fail", "K4": "cannot_check", "K6": "cannot_check"},
     }
+    # The expected_checks of a truth file hold for a correct reading. The saved one
+    # of inv-04 does not give a quantity as found, so what needs it cannot check
+    misread = {"inv-04": {"K3": "cannot_check", "K4": "cannot_check"}}
     for name in FIVE:
         reading, _, _ = evaluate.measure_reading.read(name)
         outputs = evaluate.route.run(name, reading)
         found = {str(rule): str(output.result) for rule, output in outputs.items()}
         truth = json.loads((folder / "truth" / f"{name}.json").read_bytes())
-        assert found == truth["expected_checks"]
+        assert found == truth["expected_checks"] | misread.get(name, {})
         assert {k: v for k, v in found.items() if v != "pass"} == failing[name]
+        if name == "inv-04":
+            sure = {f.name for f in reading.fields if f.state == FieldState.found}
+            assert "lines.1.quantity" not in sure
 
 
 def test_the_checks_get_nothing_from_the_truth_file_of_the_document(
