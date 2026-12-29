@@ -242,7 +242,7 @@ def test_a_place_is_said_only_in_the_allowed_phrase() -> None:
 
 
 def test_a_text_that_is_too_long_is_not_read() -> None:
-    assert judge("O preço mudou.".ljust(2000)) == []
+    assert judge("O preço vence.".ljust(2000)) == []
     assert judge("R$ 1,00 foi pago. ".ljust(2001)) == [Refusal.too_long]
 
 

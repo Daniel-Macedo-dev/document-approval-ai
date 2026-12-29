@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import Engine, func
 from sqlmodel import Session, SQLModel, create_engine, select, text
 
+from app.initial_data import load_policies
 from app.models import Policy, PolicyLimit, PolicyPassage
 from tests.utils.scratch import alembic, run_python, scratch_database
 
@@ -132,7 +133,10 @@ def test_a_missing_limit_takes_the_passage_in_force(
         session.add(policy)
         session.flush()
         new = {
-            section: PolicyPassage(policy_id=policy.id, section=section, text=section)
+            # A missing limit is only added beside a sentence that holds its value
+            section: PolicyPassage(
+                policy_id=policy.id, section=section, text="até R$ 10.000,00"
+            )
             for section in ("2.1", "2.2")
         }
         session.add_all(new.values())
@@ -153,6 +157,38 @@ def test_a_missing_limit_takes_the_passage_in_force(
         other = session.get_one(PolicyLimit, "APPROVAL_LIMIT_LEVEL_2")
         assert added.passage_id == in_force
         assert other.passage_id == kept
+
+
+@pytest.mark.parametrize(
+    "sentences",
+    [
+        {"2.1": "até R$ 5.000,00", "2.2": "até R$ 50.000,00"},  # another amount
+        {"2.2": "até R$ 50.000,00"},  # no such section
+    ],
+)
+def test_a_missing_limit_without_its_sentence_stops_the_start(
+    database: Engine, scratch_url: str, sentences: dict[str, str]
+) -> None:
+    load_first_data(scratch_url)
+    with Session(database) as session:
+        policy = Policy(code="POL-08", version="1.1", title="Alçadas")
+        session.add(policy)
+        session.flush()
+        for section, sentence in sentences.items():
+            session.add(
+                PolicyPassage(policy_id=policy.id, section=section, text=sentence)
+            )
+        # The first one could be added: it stays missing with the other
+        for code in ("UNIT_PRICE_TOLERANCE", "APPROVAL_LIMIT_LEVEL_1"):
+            session.delete(session.get_one(PolicyLimit, code))
+        session.commit()
+    before = counts(database)
+
+    message = "APPROVAL_LIMIT_LEVEL_1 .* section 2.1 of policy POL-08"
+    with Session(database) as session, pytest.raises(RuntimeError, match=message):
+        load_policies(session)
+
+    assert counts(database) == before
 
 
 def test_there_is_one_file_for_each_policy() -> None:
