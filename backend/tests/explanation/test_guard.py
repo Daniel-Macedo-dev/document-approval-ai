@@ -283,7 +283,8 @@ def test_a_currency_glued_to_its_value_is_refused() -> None:
     ids=["dots", "dots and percent", "dashes", "digits"],
 )
 def test_a_very_long_chunk_is_read(text: str, expected: list[Refusal]) -> None:
-    assert judge(text) == expected
+    # Each is also over the length limit of a text
+    assert judge(text) == [*expected, Refusal.too_many_sentences]
 
 
 def test_a_partial_date_is_refused() -> None:
@@ -298,7 +299,6 @@ def test_a_partial_date_is_refused() -> None:
         "O item é o P-205.",
         "O contrato é o CT-032.",
         "Conforme a regra K7.",
-        "Ver a POL-09.",
         "O CNPJ é 22.333.444/0001-00.",
         "O CNPJ é 22333444000100.",
         "A nota 000812A repete.",
@@ -309,7 +309,11 @@ def test_a_foreign_code_is_refused(text: str) -> None:
 
 
 def test_a_section_that_no_finding_cites_is_refused() -> None:
-    assert judge("Ver a seção 4.3.") == NUMBER
+    assert judge("Ver a seção 4.3.") == [*NUMBER, Refusal.false_citation]
+
+
+def test_a_policy_that_no_finding_cites_is_a_foreign_code() -> None:
+    assert judge("Ver a POL-09.") == [*CODE, Refusal.false_citation]
 
 
 @pytest.mark.parametrize("text", ["", "   ", "\n\t", "\u200b"])

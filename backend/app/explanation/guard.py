@@ -7,6 +7,7 @@ from enum import StrEnum, auto
 
 from app.checks.common import as_cnpj, as_date
 from app.explanation.claims import CNPJ, Claim, Kind, as_code, claims
+from app.explanation.statements import statements, unlisted
 from app.explanation.words import normalise
 from app.schemas.cases import CaseCheck, CaseFinding, Passage
 
@@ -20,27 +21,44 @@ class Refusal(StrEnum):
     foreign_number = auto()
     foreign_date = auto()
     foreign_code = auto()
+    false_citation = auto()
+    false_quote = auto()
+    approval_statement = auto()
+    payment_statement = auto()
+    link_or_code = auto()
+    not_portuguese = auto()
+    too_many_sentences = auto()
 
 
 _FOREIGN = {Kind.date: Refusal.foreign_date, Kind.code: Refusal.foreign_code}
 
 
-def refusals(
-    text: str,
-    checks: list[CaseCheck],
-    passages: list[Passage],  # noqa: ARG001 (not a source of values)
-) -> list[str]:
+def refusals(text: str, checks: list[CaseCheck], passages: list[Passage]) -> list[str]:
     """The rules that the text breaks. An empty list means it is proved."""
-    broken = set(_foreign_values(text, checks))
+    broken = set(_foreign_values(text, checks, passages))
+    findings = [finding for check in checks for finding in check.findings]
+    cited = [*passages, *(finding.passage for finding in findings)]
+    clauses = {
+        (as_code(f.contract.number), f.contract.clause)
+        for f in findings
+        if f.contract and f.contract.clause is not None
+    }
+    broken |= {Refusal(code) for code in statements(text, cited, clauses)}
     if not normalise(text):
         broken.add(Refusal.empty_text)
+    if not broken and unlisted(text, cited):
+        broken.add(Refusal.approval_statement)
     return [refusal for refusal in Refusal if refusal in broken]
 
 
-def _foreign_values(text: str, checks: list[CaseCheck]) -> Iterator[Refusal]:
+def _foreign_values(
+    text: str, checks: list[CaseCheck], passages: list[Passage]
+) -> Iterator[Refusal]:
     known = {(kind, value) for kind, value, _ in _held(checks) if value is not None}
     # Money and percent numbers are numbers too
     known |= {(Kind.number, v) for k, v in known if k in (Kind.money, Kind.percent)}
+    # A passage given apart may be named by its policy code. It gives no other value
+    known |= {(Kind.code, as_code(p.policy_code)) for p in passages}
     for kind, value, written in claims(text):
         if (kind, value) not in known and (Kind.reference, written) not in known:
             yield _FOREIGN.get(kind, Refusal.foreign_number)
