@@ -301,15 +301,15 @@ export type CaseSheetColumns = {
     /**
      * Item
      */
-    item: string;
+    item: string | null;
     /**
      * Description
      */
-    description: string;
+    description: string | null;
     /**
      * Quantity
      */
-    quantity: string;
+    quantity: string | null;
     /**
      * Header Rows
      */
@@ -763,15 +763,15 @@ export type SheetColumns = {
     /**
      * Item
      */
-    item: string;
+    item: string | null;
     /**
      * Description
      */
-    description: string;
+    description: string | null;
     /**
      * Quantity
      */
-    quantity: string;
+    quantity: string | null;
     /**
      * Header Rows
      */

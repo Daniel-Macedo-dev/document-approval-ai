@@ -20,19 +20,40 @@
       "description": "Where the lines of a sheet are.",
       "properties": {
         "item": {
-          "pattern": "^[A-Z]+$",
-          "title": "Item",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Item"
         },
         "description": {
-          "pattern": "^[A-Z]+$",
-          "title": "Description",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Description"
         },
         "quantity": {
-          "pattern": "^[A-Z]+$",
-          "title": "Quantity",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quantity"
         },
         "header_rows": {
           "items": {
