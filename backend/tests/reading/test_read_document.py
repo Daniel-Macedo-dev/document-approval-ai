@@ -1508,3 +1508,36 @@ def test_a_quantity_taken_as_the_unit_price_is_unclear(
     reading = read(make_pdf([Write(x, y, words, size) for x, y, words in cells]))
 
     assert line_states(reading, *NUMBERS) == [FieldState.unclear] * 3
+
+
+# Two lines of a description one letter height apart or a little less, the
+# numbers centred on them, and two values in one of the cells
+@pytest.mark.parametrize("apart", [10, 9])
+@pytest.mark.parametrize(
+    ("column", "given", "states"),
+    [
+        (390, "18,9000", ["found", "unclear", "found"]),
+        (390, "122,47", ["found", "unclear", "found"]),
+        (480, "680,40", ["found", "found", "unclear"]),
+        (480, "122,47", ["found", "found", "unclear"]),
+    ],
+)
+def test_a_second_value_in_a_cell_of_a_row_with_close_lines_is_unclear(
+    model: FakeModel, apart: float, column: int, given: str, states: list[str]
+) -> None:
+    centre = 656 - apart / 2
+    cells = {300: "36 cx", 390: "18,9000", 480: "680,40"}
+    page: list[Write | Box] = [
+        Write(40, centre, "P-204"),
+        Write(110, 656, "Flange usinada"),
+        Write(110, 656 - apart, "modelo pesado"),
+        *(Write(x, centre, words) for x, words in cells.items() if x != column),
+        Write(column, 656, cells[column]),
+        Write(column, 656 - apart, "122,47"),
+    ]
+    name = "unit_price" if column == 390 else "line_total"
+    model.reply = answer(lines=line(1, **RIGHT | {name: given})[:1])
+
+    reading = read(make_pdf(page))
+
+    assert line_states(reading, *NUMBERS) == states

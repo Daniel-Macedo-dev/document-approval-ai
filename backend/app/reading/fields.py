@@ -334,17 +334,27 @@ def _header_place(
     return next(iter(outside or places), None)
 
 
-def _number_between(left: Place, right: Place, row: Row, text: Text) -> bool:
-    """Whether another number stands between two places of a row, at any height
-    of the start of that row."""
-    half = 0.5 * left.size
+def _start_numbers(row: Row, text: Text) -> list[Word]:
+    """The numbers of the page at any height of the start of a row."""
+    half = 0.5 * row.anchor.size
     low = text.lowest_baseline(row.anchor) - half
-    return any(
-        word.page == left.page
-        and low <= word.chars[0].y <= row.anchor.y + half
-        and left.boxes[0][2] < word.chars[0].box[0] < right.x
-        and convert("unit_price", word.text) is not None
+    return [
+        word
         for word in text.words
+        if word.page == row.anchor.page
+        and low <= word.chars[0].y <= row.anchor.y + half
+        and convert("unit_price", word.text) is not None
+    ]
+
+
+def _stacked(place: Place, numbers: list[Word]) -> bool:
+    """Whether a second number stands above or under a place, in its column."""
+    left, _, right, _ = place.boxes[0]
+    return any(
+        abs(word.chars[0].y - place.y) > 0.5 * place.size
+        and word.chars[0].box[0] < right
+        and word.chars[-1].box[2] > left
+        for word in numbers
     )
 
 
@@ -405,17 +415,25 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     misread = quantities and not places["quantity"]
     chosen = _columns(places)
     chosen |= {n: places[n][0] for n in ("item", "description") if places[n]}
+    numbers = _start_numbers(row, text) if row else []
     # With the quantity taken from the description, the model may be one column
     # off: then a number is left over between its unit price and its line total
-    if misread and row and (price := chosen.get("unit_price")):
+    if misread and (price := chosen.get("unit_price")):
         total = chosen.get("line_total")
-        if total is None or _number_between(price, total, row, text):
+        if total is None or any(
+            price.boxes[0][2] < word.chars[0].box[0] < total.x for word in numbers
+        ):
             del chosen["unit_price"]
     # A description that runs over a wide gap took the next cell with it, and
     # then quantity and unit price may be read one column off
     if any("\t" in text.text[slice(*d.span)] for d in descriptions):
         for n in ("description", "quantity", "unit_price"):
             chosen.pop(n, None)
+    # A second value in a cell, also when the lines of the start stand so close
+    # that both are at the height of the row
+    for n in _COLUMNS:
+        if n in chosen and _stacked(chosen[n], numbers):
+            del chosen[n]
     # Two of the three numbers of a line in doubt leave the third unproven
     doubted = [
         n
