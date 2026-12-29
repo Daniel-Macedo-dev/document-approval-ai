@@ -5,6 +5,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from sqlmodel import Session, col, delete, func, select
 
@@ -49,10 +50,12 @@ ACCESS: dict[tuple[str, str], set[Role] | None] = {
     ("GET", "/policy-limits"): ADMIN,
     ("PUT", "/policy-limits"): ADMIN,
 }
+# From the app, not the OpenAPI document, which a route can stay out of
 ROUTES = {
-    (method.upper(), path.removeprefix(API))
-    for path, methods in app.openapi()["paths"].items()
-    for method in methods
+    (method, context.path.removeprefix(API))
+    for context in iter_route_contexts(app.routes)
+    if isinstance(context.original_route, APIRoute)
+    for method in context.methods
 }
 
 
