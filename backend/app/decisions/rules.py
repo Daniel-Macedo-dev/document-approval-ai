@@ -128,13 +128,16 @@ def _approvable(session: Session, case: WorkCase, document: Document) -> bool:
 
 
 def refusal(
-    session: Session, user: User, case: WorkCase, document: Document
+    session: Session, user: User, case: WorkCase, document: Document, action: Action
 ) -> RefusalCode | None:
-    """Why this person may not approve this case now, or None."""
-    if user.role != Role.approver:
+    """Why this person may not take this decision on this case now, or None."""
+    status, actions = DECIDES.get(user.role, (None, frozenset[Action]()))
+    if action not in actions:
         return RefusalCode.not_allowed
-    if case.status != CaseStatus.waiting_approval:
+    if case.status != status:
         return RefusalCode.wrong_status
+    if action != Action.approve:
+        return None  # what follows limits only what may be accepted
     if document.uploaded_by == user.id:
         return RefusalCode.own_document
     if document.type == DocumentType.invoice:
@@ -163,8 +166,9 @@ def allowed_actions(
     if case.status != status:
         return []
     closed = set()
-    if Action.approve in actions and refusal(session, user, case, document):
-        closed.add(Action.approve)
+    if Action.approve in actions:
+        if refusal(session, user, case, document, Action.approve):
+            closed.add(Action.approve)
     if Action.pass_to_approver in actions:
         if not _may_be_passed_on(session, case, document):
             closed.add(Action.pass_to_approver)

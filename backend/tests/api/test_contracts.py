@@ -33,11 +33,16 @@ BUILT_ROUTES = {
     ("get", f"{API}/documents/{{id}}/file"),
     ("get", f"{API}/cases"),
     ("get", f"{API}/cases/{{id}}"),
+    ("post", f"{API}/cases/{{id}}/decisions"),  # but for one action, sampled below
 }
-# A valid request for every route that is not built yet
+# A valid request for every route or action that is not built yet
 SAMPLES: dict[tuple[str, str], dict[str, Any]] = {
     ("post", f"{API}/cases/{{id}}/decisions"): {
-        "json": {"action": "reject", "reason": "Wrong", "seen_fingerprint": "abc"}
+        "json": {
+            "action": "pass_to_approver",
+            "reason": "Wrong",
+            "seen_fingerprint": "abc",
+        }
     },
     ("get", f"{API}/cases/{{id}}/history"): {},
     ("put", f"{API}/cases/{{id}}/sheet-columns"): {
