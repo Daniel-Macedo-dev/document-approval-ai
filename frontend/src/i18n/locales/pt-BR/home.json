@@ -1,5 +1,17 @@
 {
-  "greeting": "Olá, {{name}}",
-  "pageTitle": "Início",
-  "welcome": "Que bom ter você de volta."
+  "column": {
+    "document": "Documento",
+    "received": "Recebido em",
+    "sender": "Remetente",
+    "status": "Status",
+    "supplier": "Fornecedor",
+    "total": "Total"
+  },
+  "empty": "Nenhum documento na fila",
+  "loading": "Carregando a fila",
+  "more": "e mais {{number}}",
+  "pageTitle": "Fila",
+  "problem": "Não foi possível carregar a fila",
+  "retry": "Tentar novamente",
+  "stale": "A fila pode estar desatualizada"
 }

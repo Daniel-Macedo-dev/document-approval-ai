@@ -27,15 +27,15 @@ const icons = {
   posted: BookCheck,
 }
 
-// No colour of its own; only a case that was turned back stands out
+// No colour of its own; only a case that waits for a person stands out
 export function StatusMark({ status }: { status: Status }) {
   const words = useWords()
   const Icon = icons[status]
-  const turnedBack = status === "rejected" || status === "sent_back"
+  const waits = status === "waiting_review" || status === "waiting_approval"
   return (
     <Badge
       variant="outline"
-      className={turnedBack ? "bg-foreground text-background" : ""}
+      className={waits ? "bg-foreground text-background" : ""}
     >
       <Icon aria-hidden />
       {words.status[status]}

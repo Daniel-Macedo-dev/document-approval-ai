@@ -46,7 +46,7 @@ test("Log in with valid email and password ", async ({ page }) => {
 
   await page.waitForURL("/")
 
-  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Fila" })).toBeVisible()
 })
 
 test("Log in with invalid email", async ({ page }) => {
@@ -76,7 +76,7 @@ test("Successful log out", async ({ page }) => {
 
   await page.waitForURL("/")
 
-  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Fila" })).toBeVisible()
 
   await page.getByTestId("user-menu").click()
   await page.getByRole("menuitem", { name: "Sair" }).click()
@@ -91,7 +91,7 @@ test("Logged-out user cannot access protected routes", async ({ page }) => {
 
   await page.waitForURL("/")
 
-  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Fila" })).toBeVisible()
 
   await page.getByTestId("user-menu").click()
   await page.getByRole("menuitem", { name: "Sair" }).click()
@@ -215,7 +215,7 @@ const logInAsNewUser = async (page: Page) => {
   await page.goto("/login")
   await fillForm(page, email, password)
   await page.getByRole("button", { name: "Entrar" }).click()
-  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Fila" })).toBeVisible()
 
   return { id: user.id, email, password }
 }
@@ -256,7 +256,7 @@ test("A refused login in one tab keeps the login of another tab", async ({
   await expect(otherTab.getByText("Usuário inativo")).toBeVisible()
 
   await page.reload()
-  await expect(page.getByText("Que bom ter você de volta.")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Fila" })).toBeVisible()
 })
 
 test("A late refusal of an old login keeps the newer one", async ({ page }) => {

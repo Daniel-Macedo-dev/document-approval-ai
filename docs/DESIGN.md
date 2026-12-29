@@ -40,7 +40,15 @@ Each has a colour, a shape and a word, so it reads in greyscale too.
 | Fail | red | cross in an octagon | solid |
 | Cannot check | amber | dashed circle | dashed |
 
-A case status is not a result: it has an icon and a word in neutral colours. Only Rejected and Sent back are filled, so that they stand out.
+A case status is not a result: it has an icon and a word in neutral colours. Only Waiting for review and Waiting for approval are filled, so that what waits for a person stands out; every other status has the outline. The two that wait are told apart by icon and word.
+
+## Queue screen
+
+`/` is the first page after the login, for every role: one plain table, newest first, with no title block, cards or numbers above it. Its heading is for screen readers.
+
+- Under the status of a case that waits, its reason in words, in secondary text; with more reasons, the first and how many more.
+- "—" is what has not been read yet, or a total the type does not have; "Não informado" is what is missing.
+- It asks the server again every 5 seconds. A request that fails keeps the rows and says that they may be old.
 
 ## Document screen
 
