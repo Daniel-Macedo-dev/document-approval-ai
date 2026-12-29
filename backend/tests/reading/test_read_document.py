@@ -1706,3 +1706,69 @@ def test_the_cnpj_under_the_name_of_another_is_not_the_suppliers(
     found = fields(read(make_pdf(page)))["supplier_cnpj"]
 
     assert (found.state, found.original_text) == (FieldState.unclear, None)
+
+
+# A carrier's label at the height of the supplier's name, its CNPJ under it
+CARRIER_BESIDE: list[tuple[float, float, str]] = [
+    (40, 800, SUPPLIER),
+    (40, 786, "Rua do Molde, 45"),
+    (300, 800, "TRANSPORTADORA"),
+    (300, 786, OTHER_CNPJ),
+]
+
+
+@pytest.mark.parametrize(
+    ("printed", "given"),
+    [
+        (CARRIER_BESIDE, None),
+        (CARRIER_BESIDE, "11.111.111/0001-11"),
+        # The carrier's name between its label and its CNPJ
+        (
+            [
+                (40, 800, SUPPLIER),
+                (300, 800, "TRANSPORTADORA"),
+                (300, 786, "Expresso Rapido Ltda."),
+                (300, 772, OTHER_CNPJ),
+            ],
+            None,
+        ),
+        # A heading whose word for the owner starts to the right of the CNPJ
+        *(
+            ([(40, 800, SUPPLIER), (40, 750, heading), (40, 736, cnpj)], None)
+            for heading, cnpj in (
+                ("DADOS DA EMPRESA TRANSPORTADORA", "22.222.222/0001-22"),
+                ("NOME / RAZAO SOCIAL DO TRANSPORTADOR", OTHER_CNPJ),
+                ("Endereco completo do local de entrega", OTHER_CNPJ),
+            )
+        ),
+    ],
+)
+def test_the_cnpj_under_the_label_of_another_is_not_the_suppliers(
+    model: FakeModel, printed: list[tuple[float, float, str]], given: str | None
+) -> None:
+    page: list[Write | Box] = [Write(x, y, words) for x, y, words in printed]
+    page.append(Write(40, 700, "Cliente CNPJ 11.111.111/0001-11"))
+    model.reply = answer(supplier_cnpj=given)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, given)
+
+
+def test_a_stub_in_two_lines_does_not_name_the_owner(model: FakeModel) -> None:
+    name = "Fornecedor Industrial Exemplo Ltda."
+    stub = "EMISSAO: 05/10/2026 VALOR: 3.270,00 DESTINATARIO: Industria Modelo Ltda."
+    page: list[Write | Box] = [
+        Write(40, 825, f"RECEBEMOS DE {name} OS PRODUTOS DA NF-e", 8),
+        Write(40, 815, stub, 8),
+        Write(40, 765, name),
+        Write(390, 665, "CNPJ / CPF", 7),
+        Write(390, 655, "77.888.999/0001-00", 8),
+        Write(40, 635, "DESTINATARIO / REMETENTE", 8),
+        Write(390, 620, "11.111.111/0001-11", 8),
+    ]
+    model.reply = answer(supplier_name=name, supplier_cnpj=None)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.value) == (FieldState.found, "77888999000100")

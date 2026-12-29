@@ -268,22 +268,28 @@ def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
     known |= set(re.findall(r"\w+", (header["supplier_name"] or "").lower()))
     before = text.text[place.cell[0] : place.span[0]].lower() if place else ""
     tops = [p.y for p in text.find(header["supplier_name"]) if p.page == 1]
-    top = max((y for y in tops if place and y > place.y + place.size / 2), default=inf)
+    top = min((y for y in tops if place and y > place.y + place.size / 2), default=inf)
+    # Whole cells, with the line of the name but not the name itself
+    block = " ".join(
+        word.text
+        for cell in text.cells
+        for word in cell
+        if place
+        and word.page == 1
+        and cell[0].chars[0].box[0] < place.boxes[0][2]
+        and -0.5 * place.size
+        <= word.chars[0].y - place.y
+        <= max(top - place.y, 1.5 * place.size) + 0.5 * place.size
+    ).replace(header["supplier_name"] or " ", " ")
     if (
         len(others) == 1
         and place
-        and "/" in written
+        and {".", "/", "-"} <= set(written)
         and any(b.page == 1 and b.y <= place.y + 0.5 * place.size for b in buyers)
         and set(re.findall(r"[^\W\d]{3,}", before)) <= known
         and not re.search(
             "transport|destinat|cliente|comprador|cobra|cedente|benefici|entrega|banco",
-            " ".join(
-                word.text
-                for word in text.words
-                if word.page == 1
-                and word.chars[0].box[0] < place.boxes[0][2]
-                and place.y - 0.5 * place.size <= word.chars[0].y < top
-            ),
+            block,
             re.IGNORECASE,
         )
     ):
