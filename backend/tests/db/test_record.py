@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import Engine, delete, insert, update
 from sqlmodel import Session, create_engine, text
 
-from app import crud
+from app import crud, history
 from app.models import ContractTerm, Policy, UserCreate, UserUpdate, WorkCase
 from tests.utils.scratch import add_run, alembic
 
@@ -107,10 +107,24 @@ def test_a_write_in_bulk_by_the_application_names_its_author_too(
             session.execute(statement)
             session.commit()
 
+    person = str(uuid.uuid4())
+    token = history.actor.set(person)
+    try:
+        with Session(database) as session:
+            session.execute(
+                insert(Policy).values(
+                    id=uuid.uuid4(), code="T-2", version="1", title="Theirs"
+                )
+            )
+            session.commit()
+    finally:
+        history.actor.reset(token)
+
     assert authors(database, "policy") == [
         ("insert", "platform"),
         ("update", "platform"),
         ("delete", "platform"),
+        ("insert", person),
     ]
 
 
