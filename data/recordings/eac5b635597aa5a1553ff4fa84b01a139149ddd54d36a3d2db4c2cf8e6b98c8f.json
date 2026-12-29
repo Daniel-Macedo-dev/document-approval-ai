@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Ninguém aprova um documento que enviou.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:08:28.0289854Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 563845200,
+        "load_duration": 5500800,
+        "prompt_eval_count": 346,
+        "prompt_eval_duration": 179039000,
+        "eval_count": 20,
+        "eval_duration": 343514000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Ninguém aprova um documento que enviou.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:08:28.0289854Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 563845200,
+            "load_duration": 5500800,
+            "prompt_eval_count": 346,
+            "prompt_eval_duration": 179039000,
+            "eval_count": 20,
+            "eval_duration": 343514000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-54c3-7005-a608-842b2f78d6c0-0",
+          "usage_metadata": {
+            "input_tokens": 346,
+            "output_tokens": 20,
+            "total_tokens": 366
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

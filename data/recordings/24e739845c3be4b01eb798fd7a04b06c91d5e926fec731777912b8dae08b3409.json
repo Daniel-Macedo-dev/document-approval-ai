@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Vencimento posterior ao contratual é aceito, e a empresa paga na data que a nota informa.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:29.3082295Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 697316000,
+        "load_duration": 4501000,
+        "prompt_eval_count": 352,
+        "prompt_eval_duration": 175941000,
+        "eval_count": 32,
+        "eval_duration": 474823000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Vencimento posterior ao contratual é aceito, e a empresa paga na data que a nota informa.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:29.3082295Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 697316000,
+            "load_duration": 4501000,
+            "prompt_eval_count": 352,
+            "prompt_eval_duration": 175941000,
+            "eval_count": 32,
+            "eval_duration": 474823000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c7-439b-7051-9d44-2c766b73606e-0",
+          "usage_metadata": {
+            "input_tokens": 352,
+            "output_tokens": 32,
+            "total_tokens": 384
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

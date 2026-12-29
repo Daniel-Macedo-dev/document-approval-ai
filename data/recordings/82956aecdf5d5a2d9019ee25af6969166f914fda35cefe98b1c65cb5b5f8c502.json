@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Vencimento que cai em sábado ou domingo é pago na segunda-feira seguinte.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:10.6076926Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 588521500,
+        "load_duration": 4000900,
+        "prompt_eval_count": 309,
+        "prompt_eval_duration": 160241000,
+        "eval_count": 26,
+        "eval_duration": 384898000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Vencimento que cai em sábado ou domingo é pago na segunda-feira seguinte.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:10.6076926Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 588521500,
+            "load_duration": 4000900,
+            "prompt_eval_count": 309,
+            "prompt_eval_duration": 160241000,
+            "eval_count": 26,
+            "eval_duration": 384898000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-fafe-770d-b5c9-6abdbbd3f69d-0",
+          "usage_metadata": {
+            "input_tokens": 309,
+            "output_tokens": 26,
+            "total_tokens": 335
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

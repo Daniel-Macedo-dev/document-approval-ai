@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Total menor que o do pedido é aceito, pois o pedido pode ser faturado em partes.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:32.4527994Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 720400100,
+        "load_duration": 5000800,
+        "prompt_eval_count": 362,
+        "prompt_eval_duration": 185691000,
+        "eval_count": 31,
+        "eval_duration": 468448000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Total menor que o do pedido é aceito, pois o pedido pode ser faturado em partes.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:32.4527994Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 720400100,
+            "load_duration": 5000800,
+            "prompt_eval_count": 362,
+            "prompt_eval_duration": 185691000,
+            "eval_count": 31,
+            "eval_duration": 468448000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c7-4fcd-7075-861f-0181efd1b3c0-0",
+          "usage_metadata": {
+            "input_tokens": 362,
+            "output_tokens": 31,
+            "total_tokens": 393
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
