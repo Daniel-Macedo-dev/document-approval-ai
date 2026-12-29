@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"000.000.077\",\n  \"supplier_name\": \"Comércio Exemplo Vila Nova Ltda.\",\n  \"supplier_cnpj\": null,\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"13/11/2026\",\n  \"due_dates\": [\n    \"13/12/2026\"\n  ],\n  \"order_numbers\": [\n    \"PO-4524\"\n  ],\n  \"freight\": \"0,00\",\n  \"other_charges\": \"0,00\",\n  \"taxes\": \"0,00\",\n  \"discount\": \"0,00\",\n  \"total\": \"476,00\",\n  \"lines\": [\n    {\n      \"item\": \"LV-40\",\n      \"description\": \"Luva de borracha cano longo\",\n      \"quantity\": \"40,0000\",\n      \"unit_price\": \"11,9000\",\n      \"line_total\": \"476,00\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T18:16:59.3701382Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 3187814800,
+        "load_duration": 3496600,
+        "prompt_eval_count": 1712,
+        "prompt_eval_duration": 456808000,
+        "eval_count": 280,
+        "eval_duration": 2684733000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"000.000.077\",\n  \"supplier_name\": \"Comércio Exemplo Vila Nova Ltda.\",\n  \"supplier_cnpj\": null,\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"13/11/2026\",\n  \"due_dates\": [\n    \"13/12/2026\"\n  ],\n  \"order_numbers\": [\n    \"PO-4524\"\n  ],\n  \"freight\": \"0,00\",\n  \"other_charges\": \"0,00\",\n  \"taxes\": \"0,00\",\n  \"discount\": \"0,00\",\n  \"total\": \"476,00\",\n  \"lines\": [\n    {\n      \"item\": \"LV-40\",\n      \"description\": \"Luva de borracha cano longo\",\n      \"quantity\": \"40,0000\",\n      \"unit_price\": \"11,9000\",\n      \"line_total\": \"476,00\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T18:16:59.3701382Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 3187814800,
+            "load_duration": 3496600,
+            "prompt_eval_count": 1712,
+            "prompt_eval_duration": 456808000,
+            "eval_count": 280,
+            "eval_duration": 2684733000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c305-066c-71e0-9b1a-676fd07a0516-0",
+          "usage_metadata": {
+            "input_tokens": 1712,
+            "output_tokens": 280,
+            "total_tokens": 1992
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

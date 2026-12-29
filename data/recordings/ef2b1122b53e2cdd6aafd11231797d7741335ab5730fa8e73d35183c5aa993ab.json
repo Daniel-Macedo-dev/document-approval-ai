@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"7752\",\n  \"supplier_name\": \"Embalagens Modelo Horizonte Ltda.\",\n  \"supplier_cnpj\": \"44.555.666/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"12/11/2026\",\n  \"due_dates\": [\"12/12/2026\"],\n  \"order_numbers\": [\"PO-4523\"],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"4.320,00\",\n  \"lines\": [\n    {\n      \"item\": \"CX-50\",\n      \"description\": \"Caixa de papelão 50x40x30\",\n      \"quantity\": \"400\",\n      \"unit_price\": \"5,10\",\n      \"line_total\": \"2.040,00\"\n    },\n    {\n      \"item\": \"CX-30\",\n      \"description\": \"Caixa de papelão 30x20x15\",\n      \"quantity\": \"600\",\n      \"unit_price\": \"3,65\",\n      \"line_total\": \"2.190,00\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T18:16:56.0860331Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 3543125600,
+        "load_duration": 3500500,
+        "prompt_eval_count": 790,
+        "prompt_eval_duration": 265380999,
+        "eval_count": 341,
+        "eval_duration": 3217535000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"7752\",\n  \"supplier_name\": \"Embalagens Modelo Horizonte Ltda.\",\n  \"supplier_cnpj\": \"44.555.666/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"12/11/2026\",\n  \"due_dates\": [\"12/12/2026\"],\n  \"order_numbers\": [\"PO-4523\"],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"4.320,00\",\n  \"lines\": [\n    {\n      \"item\": \"CX-50\",\n      \"description\": \"Caixa de papelão 50x40x30\",\n      \"quantity\": \"400\",\n      \"unit_price\": \"5,10\",\n      \"line_total\": \"2.040,00\"\n    },\n    {\n      \"item\": \"CX-30\",\n      \"description\": \"Caixa de papelão 30x20x15\",\n      \"quantity\": \"600\",\n      \"unit_price\": \"3,65\",\n      \"line_total\": \"2.190,00\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T18:16:56.0860331Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 3543125600,
+            "load_duration": 3500500,
+            "prompt_eval_count": 790,
+            "prompt_eval_duration": 265380999,
+            "eval_count": 341,
+            "eval_duration": 3217535000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c304-f838-75a7-9363-03b2296b2063-0",
+          "usage_metadata": {
+            "input_tokens": 790,
+            "output_tokens": 341,
+            "total_tokens": 1131
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
