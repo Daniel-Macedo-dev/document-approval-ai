@@ -1,0 +1,87 @@
+"""A real database with the policies, the ERP server and the calls made to it."""
+
+import uuid
+from collections.abc import Generator
+from typing import Any
+
+import pytest
+from sqlmodel import Session, col, delete, text
+
+from app import crud
+from app.core.config import settings
+from app.core.db import engine
+from app.flow import erp as erp_client
+from app.initial_data import load_policies
+from app.models import User, UserCreate
+from tests.utils.erp import URL, ErpServer, empty_erp
+from tests.utils.utils import random_email, random_lower_string
+
+
+class ErpCalls:
+    """The calls made to the ERP, and which of them does not answer."""
+
+    def __init__(self) -> None:
+        self.made: list[tuple[str, dict[str, Any]]] = []
+        self.fails_at: int | None = None  # 1 is the first call
+
+    @property
+    def tools(self) -> list[str]:
+        return [tool for tool, _ in self.made]
+
+
+@pytest.fixture(scope="module", autouse=True)
+def policies() -> None:
+    with Session(engine) as session:
+        load_policies(session)
+
+
+@pytest.fixture(autouse=True)
+def erp_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "ERP_URL", URL)
+
+
+@pytest.fixture
+def erp() -> Generator[ErpServer]:
+    server = ErpServer()
+    server.start()
+    yield server
+    server.stop()
+    empty_erp()
+
+
+@pytest.fixture
+def calls(monkeypatch: pytest.MonkeyPatch) -> ErpCalls:
+    seen = ErpCalls()
+    real = erp_client.call
+
+    async def call(tool: str, /, **arguments: Any) -> Any:
+        seen.made.append((tool, arguments))
+        if len(seen.made) == seen.fails_at:
+            raise erp_client.ErpUnavailable(tool)
+        return await real(tool, **arguments)
+
+    monkeypatch.setattr(erp_client, "call", call)
+    return seen
+
+
+@pytest.fixture
+def sender() -> Generator[uuid.UUID]:
+    """Who sent the stored cases. All that a test stores goes away with them."""
+    with Session(engine) as session:
+        user = UserCreate(email=random_email(), password=random_lower_string())
+        user_id = crud.create_user(session=session, user_create=user).id
+    yield user_id
+    with Session(engine) as session:
+        session.connection().execute(text("SET LOCAL lock_timeout = '10s'"))
+        session.connection().execute(
+            text("TRUNCATE document, work_case, sheet_layout CASCADE")
+        )
+        session.exec(delete(User).where(col(User.id) == user_id))
+        session.commit()
+
+
+@pytest.fixture
+def session(sender: uuid.UUID) -> Generator[Session]:  # noqa: ARG001
+    # Asking for the sender closes this session before the clean-up
+    with Session(engine) as session:
+        yield session
