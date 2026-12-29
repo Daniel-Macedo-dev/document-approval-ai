@@ -2,8 +2,14 @@
 # to the repository root.
 services:
 
+  # Neither database waits for the disk. A crash could corrupt the data, which is
+  # safe here: only the check run uses this file, and it throws the data away
   db:
     ports: !reset []
+    command: ["postgres", "-c", "fsync=off", "-c", "full_page_writes=off"]
+
+  erp-db:
+    command: ["postgres", "-c", "fsync=off", "-c", "full_page_writes=off"]
 
   backend:
     ports: !reset []
