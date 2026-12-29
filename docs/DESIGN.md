@@ -51,6 +51,8 @@ A case status is not a result: it has an icon and a word in neutral colours. Onl
 - The sentence is the largest text of the column (24px). Everything else stays quiet.
 - Selection: one check or one field at a time, shown by a bar at its left and a fill, not by colour alone. The screen opens on the first check that did not pass. A selection scrolls into view only after the person makes it.
 - A value that was not read well is shown as printed, or as "Não informado", never formatted as a good one.
+- Money in a field or a check shows 2 to 4 decimals, as a unit price has. Only an invoice has a total in the title.
+- What could not be checked shows "—" as its difference. No code of the server reaches the screen: each has its words.
 
 ## Words
 
