@@ -233,6 +233,36 @@ def test_an_amendment_changes_only_what_it_says(
     assert rows() == [(contract, *CT_031), (amendment, VALE, "CT-031", 1, *row)]
 
 
+@pytest.mark.usefixtures("erp")
+def test_an_approved_amendment_sets_the_term_of_the_next_invoice(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    approved_contract(ana, carla, readings)
+    longer = amendment_of(payment_term_days="45")
+    approve(carla, waiting_document(ana, readings, longer, AMENDMENT))
+
+    invoice = sent(ana, readings, reading_of("inv-12"), DocumentType.invoice)
+
+    k8 = finding(carla.case(invoice), "K8")
+    assert k8["reason"] == "due_too_early"
+    assert k8["expected"]["due_date"] == "2027-01-04"  # 20/11/2026 and 45 days
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_rejected_contract_gives_no_price(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    contract = waiting_for(CONTRACT, ana, readings)
+
+    answer = carla.approve(contract, action="reject")
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["status"] == "rejected"
+    run_jobs()
+    assert decisions() == [(contract, "reject")]
+    assert rows() == []
+
+
 @pytest.mark.parametrize("type", [CONTRACT, SHEET])
 @pytest.mark.usefixtures("erp")
 def test_an_approval_sent_again_is_one_decision(
@@ -305,16 +335,26 @@ def test_of_two_contracts_of_one_number_approved_at_once_one_gives_prices(
     assert [row[0] for row in rows()] == [winner]
 
 
-@pytest.mark.parametrize("type", [CONTRACT, SHEET])
+@pytest.mark.parametrize("type", [CONTRACT, AMENDMENT, SHEET])
 @pytest.mark.usefixtures("erp")
 def test_an_approval_whose_job_was_lost_is_taken_to_the_end_once(
     type: DocumentType, readings: Readings, ana: Person, carla: Person
 ) -> None:
     """The server can die between the decision and its job."""
-    case_id = waiting_for(type, ana, readings)
+    written: list[tuple[Any, ...]] = []
+    if type == AMENDMENT:
+        written = [(approved_contract(ana, carla, readings), *CT_031)]
+        lower = amendment_of(**NEW_PRICE)
+        case_id = waiting_document(ana, readings, lower, AMENDMENT)
+    else:
+        case_id = waiting_for(type, ana, readings)
     assert graph_of(case_id) == PAUSED
     assert carla.approve(case_id).status_code == 200
-    written = [(case_id, *CT_031)] if type == CONTRACT else []
+    if type == CONTRACT:
+        written = [(case_id, *CT_031)]
+    elif type == AMENDMENT:
+        price = ("P-204", "110.0000", "2026-06-01", None, None, None, 1)
+        written.append((case_id, VALE, "CT-031", 1, *price))
     assert rows() == written  # with the decision, before any job
     sql("DELETE FROM procrastinate_jobs")
 
