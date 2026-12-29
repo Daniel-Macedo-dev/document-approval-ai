@@ -23,9 +23,11 @@ for (const [name, state, role, go] of wanted) {
           await page.screenshot({
             path: `../shots/${name}-${state}-${width}-${theme}.png`,
             // A dialog covers the window, not the page behind it. A full page
-            // capture resizes the window, which mounts a failed paper again
+            // capture resizes the window, which mounts a failed paper again. A
+            // state named "-window" shows what stands in view while it scrolls
             fullPage:
               state !== "paper-failed" &&
+              !state.endsWith("-window") &&
               (await page.getByRole("dialog").count()) === 0,
             animations: "disabled",
           })
