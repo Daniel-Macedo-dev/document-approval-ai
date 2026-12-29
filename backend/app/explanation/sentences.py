@@ -50,7 +50,7 @@ def sentences(text: str) -> list[Sentence]:
         )
         for block in _blocks(masked)
         for piece in _split(block)
-        if any(c.isalnum() or c == _HERE for c in piece)
+        if any(c.isalnum() or c in QUOTE_MARKS + _HERE for c in piece)
     ]
 
 
@@ -59,17 +59,13 @@ def _blocks(text: str) -> list[str]:
     blocks, in_item = [""], False
     for line in text.splitlines():
         item = _ITEM.match(line)
+        # "2." may also be a number that a wrapped line starts with
         if item and item["numbered"] and not in_item:
-            # "2." may also be a number that a wrapped line starts with
-            before = blocks[-1].rstrip()
-            if before and before[-1] not in ".:;!?":
+            if blocks[-1].rstrip()[-1:] not in ".:;!?":
                 item = None
-        if item:
-            blocks.append(line[item.end() :])
-            in_item = True
-        elif in_item or not line.strip():
-            blocks.append(line)
-            in_item = False
+        if item or in_item or not line.strip():
+            blocks.append(line[item.end() :] if item else line)
+            in_item = bool(item)
         else:
             blocks[-1] += f" {line}"
     return blocks

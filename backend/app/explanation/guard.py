@@ -7,7 +7,7 @@ from enum import StrEnum, auto
 
 from app.checks.common import as_cnpj, as_date
 from app.explanation.claims import CNPJ, Claim, Kind, as_code, claims
-from app.explanation.statements import statements
+from app.explanation.statements import statements, unlisted
 from app.explanation.words import normalise
 from app.schemas.cases import CaseCheck, CaseFinding, Passage
 
@@ -39,13 +39,15 @@ def refusals(text: str, checks: list[CaseCheck], passages: list[Passage]) -> lis
     findings = [finding for check in checks for finding in check.findings]
     cited = [*passages, *(finding.passage for finding in findings)]
     clauses = {
-        f.contract.clause
+        (as_code(f.contract.number), f.contract.clause)
         for f in findings
         if f.contract and f.contract.clause is not None
     }
     broken |= {Refusal(code) for code in statements(text, cited, clauses)}
     if not normalise(text):
         broken.add(Refusal.empty_text)
+    if not broken and unlisted(text, cited):
+        broken.add(Refusal.approval_statement)
     return [refusal for refusal in Refusal if refusal in broken]
 
 
