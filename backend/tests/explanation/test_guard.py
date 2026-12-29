@@ -283,7 +283,8 @@ def test_a_currency_glued_to_its_value_is_refused() -> None:
     ids=["dots", "dots and percent", "dashes", "digits"],
 )
 def test_a_very_long_chunk_is_read(text: str, expected: list[Refusal]) -> None:
-    assert judge(text) == expected
+    # Each is also over the length limit of a text
+    assert judge(text) == [*expected, Refusal.too_many_sentences]
 
 
 def test_a_partial_date_is_refused() -> None:

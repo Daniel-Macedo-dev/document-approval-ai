@@ -344,6 +344,8 @@ def test_an_approval_statement_is_refused(text: str) -> None:
         "O preço não muda.",
         "A nota não muda os preços.",
         "O valor não muda.",
+        "O total do pedido não muda.",
+        "O total da nota não muda.",
     ],
 )
 def test_an_outcome_in_ordinary_words_is_refused(text: str) -> None:
@@ -521,10 +523,19 @@ def test_more_than_four_sentences_are_refused(text: str) -> None:
         "precisa decidir.",
         # The number of a list item is not a sentence
         "1. O preço mudou\n2. O total mudou\n1. O prazo mudou\n2. A regra vale",
+        # Long sentences, within the length limit
+        ("O preço mudou e " * 20 + "o total mudou. ") * 4,
     ],
 )
 def test_four_sentences_pass(text: str) -> None:
     assert judge(text) == []
+
+
+@pytest.mark.parametrize(("length", "expected"), [(2000, []), (2001, LONG)])
+def test_a_text_has_at_most_2000_characters(
+    length: int, expected: list[Refusal]
+) -> None:
+    assert judge("O preço mudou.".ljust(length)) == expected
 
 
 def test_the_end_of_a_sentence_inside_a_quote_does_not_split_it() -> None:

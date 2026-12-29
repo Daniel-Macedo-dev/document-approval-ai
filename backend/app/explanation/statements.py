@@ -45,7 +45,7 @@ _NEVER_CITED = re.compile(
     rf"(?<![\w-]){_ORDINAL} (?:secao|clausula)"
 )
 _NEGATION = re.compile(r"\b(?:nao|nem|nenhuma?)\b[^,;:]*$")
-_ALL_CLEAR = r"\b(?:nao|nem|nenhuma?|sem)\b.*\b(?:diferenca|acima|maior|cobra\b|somam?\b|mud\w+ (?:os? )?(?:precos?|total|valor))|\b(?:nenhum (?:preco|total|valor)|(?:precos?|total|valor) (?:nao|nem|sem)(?: se)?) mud|^(?=.*\bdiferenca).*(?<![\w.,])(?:zero|0(?:,0+)?)(?![.,]?\w)|diferenca\b.*\bnenhuma?\b|\besta(?:o)? (?:com|n[oa]|em)\b|r\$ ?-?0(?:,0+)?(?![.,]?[0-9])|\bnao(?: ha)?\W*$"
+_ALL_CLEAR = r"\b(?:nao|nem|nenhuma?|sem)\b.*\b(?:diferenca|acima|maior|cobra\b|somam?\b|mud\w+ (?:os? )?(?:precos?|total|valor))|\b(?:nenhum (?:preco|total|valor)|(?:precos?|total|valor)(?: d[oa]s? \w+)? (?:nao|nem|sem)(?: se)?) mud|^(?=.*\bdiferenca).*(?<![\w.,])(?:zero|0(?:,0+)?)(?![.,]?\w)|diferenca\b.*\bnenhuma?\b|\besta(?:o)? (?:com|n[oa]|em)\b|r\$ ?-?0(?:,0+)?(?![.,]?[0-9])|\bnao(?: ha)?\W*$"
 _WORD = re.compile(r"[^\W\d_]++(?:-[^\W\d_]++)*+")
 # English and Spanish. "for" is left out: it is Portuguese too ("se for")
 _FOREIGN = frozenset(
@@ -68,7 +68,7 @@ def statements(
     if _LINK_OR_CODE.search(plain):
         yield "link_or_code"
     found = sentences(text)
-    if len(found) > 4:
+    if len(found) > 4 or len(text) > 2000:
         yield "too_many_sentences"
     for sentence in found:
         yield from _sentence(sentence, passages, clauses)
