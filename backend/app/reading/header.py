@@ -192,7 +192,7 @@ def _signature(texts: dict[int, str]) -> tuple[tuple[int, str], ...]:
 
 
 def _header_row(
-    rows: dict[int, dict[int, str]], merged: Any
+    rows: dict[int, dict[int, str]], cells: Mapping[At, Cell], merged: Any
 ) -> tuple[int | None, bool]:
     """The first row of the header, and whether code can tell which row it is.
 
@@ -238,7 +238,13 @@ def _header_row(
     # which would be lost with no sign
     for row, _ in found[:-1]:
         after = next(r for r, _ in found if r > row)
-        both = {role(text) for text in rows[row].values()} >= {"item", "description"}
+        titled = {column: role(text) for column, text in rows[row].items()}
+        coded = "item" in titled.values()
+        for column in (c for c, name in titled.items() if name == "plain_item"):
+            span = range(row + 1, after)
+            values = [cells[n, column].value for n in span if (n, column) in cells]
+            coded = coded or (bool(values) and not _counts_lines(values))
+        both = coded and "description" in titled.values()
         if both or sum(len(rows.get(n, {})) > 1 for n in range(row + 1, after)) > 1:
             return top, False
     return top, len(found) == 1 or [row for row, counted in found if counted] == [top]
@@ -253,7 +259,7 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     rows: dict[int, dict[int, str]] = {}
     for (row, column), cell in cells.items():
         rows.setdefault(row, {})[column] = cell.text
-    top, sure = _header_row(rows, merged)
+    top, sure = _header_row(rows, cells, merged)
     if top is None:
         return Layout([], None, "")
     if not sure:  # still a header: a tab with no quantity does not stand in for it

@@ -635,13 +635,19 @@ def test_two_tables_on_one_tab_give_no_column_and_no_line(
     [
         ("Expedido", [["Produto", "Volumes"], ["Pallet", 3]]),
         ("Saldo", [["Código", "Descrição", "Quantidade"], ["P-9", "Luva", 2]]),
+        ("Caixas", [["Produto", "Volumes"], ["Pallet", 3]]),
     ],
-    ids=["a shorter second table", "a second table of the same names"],
+    ids=[
+        "a shorter second table",
+        "a second table of the same names",
+        "an unknown word",
+    ],
 )
+@pytest.mark.parametrize("code_title", ["Código", "Item"])
 def test_a_first_table_of_one_line_is_not_a_block_of_titles(
-    third_title: str, second: list[list[Any]]
+    code_title: str, third_title: str, second: list[list[Any]]
 ) -> None:
-    first = [["Código", "Descrição", third_title], ["P-1", "Tubo", 5]]
+    first = [[code_title, "Descrição", third_title], ["P-1", "Tubo", 5]]
     made = book(*first, [], *second)
 
     header = read_header(saved(made))
