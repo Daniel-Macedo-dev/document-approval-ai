@@ -57,7 +57,7 @@ The models define these tables, except `activity`, which is still planned. Only 
 
 | Table | Fields |
 |---|---|
-| `user` | the fields from the template, plus `role` and `approval_level` (1, 2 or empty) |
+| `user` | `email`, `full_name`, `hashed_password`, `is_active`, `created_at`, `role` (who is an administrator, and nothing else says it) and `approval_level` (1 or 2 for an approver, empty for the others) |
 | `document` | `fingerprint`, `type`, `file_name`, `uploaded_by`, `received_at`, `number`, `pages_received`, `pages_read` |
 | `work_case` | `document_id`, `status`, `current_run_id`, and `supplier_cnpj`, `order_number` (normalised) and `total`, copied from the current run when its checks end |
 | `run` | `case_id`, `model`, `prompt_version`, `started_at`, `finished_at`, `status` (`running`, `done`, `model_error`, `reading_error`), `hidden_text` (page and words), `explanation` (`text`, `source`: `model` or `code`, `passages`: the cited ones) |
@@ -142,7 +142,7 @@ A row of the case list has `id`, `status`, `type`, `number`, `supplier_name`, `t
 
 The case has `id`, `status`, `sender`, `received_at`, `supplier_cnpj`, `supplier_name`, `order_number`, `total`, `document`, `fields`, `checks` (K1 to K8 with their findings, each with its passage and contract written out), `hidden_text`, `explanation`, `run`, `payable`, `sheet_columns` (delivery sheets only, with `confirmed`), `seen_fingerprint` (calculated by the server from what the person sees) and `allowed_actions` (what this person may do now, decided by the server).
 
-A user is answered with `role` and `approval_level` (1, 2 or null).
+A user is answered with `role` and `approval_level` (1, 2 or null). Only an administrator sets them, on `POST /users/` and `PATCH /users/{user_id}`; a level is required for an approver and refused for the other roles (422).
 
 ### Login problems and refusals
 
