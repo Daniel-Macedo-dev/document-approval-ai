@@ -19,6 +19,7 @@ from app.statuses import DocumentType, RunStatus
 from app.truth import TruthFile
 
 DATA = Path(__file__).parents[1] / "data"
+INVOICES = DATA / "invoices"
 CRITICAL = (
     "supplier_name",
     "supplier_cnpj",
@@ -64,6 +65,7 @@ class Score:
     used: tuple[int, int]  # the same for every field a check uses
     unclear: list[str]  # names that should have been found
     silent: list[str]  # wrong or left out, with no sign of doubt
+    lines: dict[str, tuple[int, list[str]]]  # by pass line: how many, the wrong ones
 
 
 def same(name: str, got: str, expected: str) -> bool:
@@ -120,22 +122,37 @@ def score(
             _, value, page = got[name]
             silent.append(f"{name}: got {value} (page {page}), expected {expected}")
     unclear = sorted(name for name in truth if state(name) == "unclear")
-    return Score(count(critical), count(used), unclear, silent)
+    # All fields are also the supplier name and the descriptions
+    groups = {"critical_fields": critical, "check_fields": used, "all_fields": names}
+    lines = {
+        line: (len(group), sorted(n for n in group if not (done and right(n))))
+        for line, group in groups.items()
+    }
+    return Score(count(critical), count(used), unclear, silent, lines)
 
 
-def truth_of(kind: DocumentType, name: str) -> TruthFile:
-    path = DATA / f"{kind}s" / "truth" / f"{name}.json"
-    return TruthFile.model_validate_json(path.read_bytes())
+def folder_of(kind: DocumentType) -> Path:
+    return INVOICES if kind == DocumentType.invoice else DATA / f"{kind}s"
 
 
-def read(kind: DocumentType, name: str) -> tuple[Reading, Score, float]:
-    content = (DATA / f"{kind}s" / "pdf" / f"{name}.pdf").read_bytes()
-    truth = truth_of(kind, name)
+def truth_of(
+    name: str, kind: DocumentType = DocumentType.invoice
+) -> tuple[DocumentType, Expected]:
+    truth = TruthFile.model_validate_json(
+        (folder_of(kind) / "truth" / f"{name}.json").read_bytes()
+    )
+    return truth.type, {key: (f.value, f.page) for key, f in truth.fields.items()}
+
+
+def read(
+    name: str, kind: DocumentType = DocumentType.invoice
+) -> tuple[Reading, Score, float]:
+    content = (folder_of(kind) / "pdf" / f"{name}.pdf").read_bytes()
+    found_type, expected = truth_of(name, kind)
     started = time.perf_counter()
-    reading = asyncio.run(read_document(content, truth.type))
+    reading = asyncio.run(read_document(content, found_type))
     seconds = time.perf_counter() - started
     got = {f.name: (str(f.state), f.value, f.page) for f in reading.fields}
-    expected = {key: (f.value, f.page) for key, f in truth.fields.items()}
     critical = CRITICAL
     if kind == DocumentType.contract:
         critical = CONTRACT_FIELDS
@@ -152,7 +169,7 @@ def one_pass(kind: DocumentType, names: list[str], folder: Path) -> str:
     totals = [0.0, 0.0]
     counts = [0] * 6
     for name in names:
-        reading, found, seconds = read(kind, name)
+        reading, found, seconds = read(name, kind)
         (folder / f"{name}.json").write_bytes(
             f"{reading.model_dump_json(indent=2)}\n".encode()
         )
@@ -210,8 +227,8 @@ def main(arguments: list[str] | None = None) -> None:
     if options.docs:
         names = options.docs.split(",")
     else:  # the folder of the contracts holds the amendments too
-        every = (DATA / f"{kind}s" / "truth").glob("*.json")
-        names = sorted(p.stem for p in every if truth_of(kind, p.stem).type == kind)
+        every = (folder_of(kind) / "truth").glob("*.json")
+        names = sorted(p.stem for p in every if truth_of(p.stem, kind)[0] == kind)
 
     report = [
         f"# Reading of the {kind}s",

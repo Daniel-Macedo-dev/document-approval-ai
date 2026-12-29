@@ -127,6 +127,8 @@ The production app image copies `data/recordings`. The answers of the 30 invoice
 
 ## How far the reading of the invoices can be trusted
 
+The pass lines and the command that checks them on the saved answers are in [EVALUATION.md](EVALUATION.md).
+
 ### The command
 
 `evals/measure_reading.py` reads the invoices, compares each field with its truth file and writes `report.md` and one file per reading. From the repository root, this replays the recorded answers and calls no model:
