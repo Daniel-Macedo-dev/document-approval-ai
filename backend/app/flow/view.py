@@ -8,7 +8,7 @@ import uuid
 
 from sqlmodel import Session, col, select
 
-from app.decisions.rules import allowed_actions
+from app.decisions.rules import allowed_actions, only_sent_by, visible
 from app.flow import erp
 from app.flow.store import stored_reading
 from app.models import (
@@ -34,7 +34,7 @@ from app.schemas.cases import (
     Passage,
     Person,
 )
-from app.statuses import CaseStatus, Finding
+from app.statuses import CaseStatus, Finding, Rule
 
 logger = logging.getLogger(__name__)
 # Not part of what was seen: they depend on the person or on the ERP answering
@@ -70,6 +70,17 @@ def _finding(session: Session, stored: dict[str, object]) -> CaseFinding:
         ),
         contract=contract,
     )
+
+
+def _hide_cases_of_others(session: Session, view: Case, user: User) -> None:
+    """A sender learns that the number is taken, not by which case of another."""
+    findings = (f for c in view.checks if c.rule == Rule.K7 for f in c.findings)
+    for finding in findings:
+        if "case_id" not in finding.found:  # a payable
+            continue
+        earlier = session.get_one(WorkCase, uuid.UUID(str(finding.found["case_id"])))
+        if not visible(user, session.get_one(Document, earlier.document_id)):
+            finding.found = {"number": finding.found["number"]}
 
 
 def case_view(session: Session, case: WorkCase, user: User) -> Case:
@@ -109,6 +120,9 @@ def case_view(session: Session, case: WorkCase, user: User) -> Case:
     text = json.dumps(seen, sort_keys=True)
     view.seen_fingerprint = hashlib.sha256(text.encode()).hexdigest()
     view.allowed_actions = allowed_actions(session, user, case, document)
+    # After the fingerprint, which is the same for everybody who looks
+    if only_sent_by(user):
+        _hide_cases_of_others(session, view, user)
     return view
 
 

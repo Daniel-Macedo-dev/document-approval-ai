@@ -549,6 +549,70 @@ def test_the_view_writes_out_the_passage_and_the_contract(
     assert finding["passage"]["policy_code"].startswith("POL-")
 
 
+def test_a_sender_is_not_told_about_the_earlier_case_of_another(
+    session: Session,
+    client: TestClient,
+    sender: uuid.UUID,
+    people: dict[str, Person],
+) -> None:
+    ana = Person(client, Role.sender)
+    type, status = DocumentType.contract, CaseStatus.approved
+    theirs = a_case(session, sender, CONTRACT, (), type, status)
+    own = a_case(session, ana.id, checks=())
+    term = ContractTerm(
+        case_id=theirs.id,
+        supplier_cnpj=VALE,
+        contract_number="CT-031",
+        amendment_number=0,
+        valid_from=date(2026, 1, 1),
+    )
+    session.add(term)
+    session.commit()
+
+    def earlier(case: WorkCase) -> dict[str, str | int]:
+        return {
+            "case_id": str(case.id),
+            "number": "000819",
+            "received_at": "2026-12-01T10:00:00+00:00",
+            "status": "approved",
+        }
+
+    paid: dict[str, str | int] = {
+        "payable_id": 7,
+        "number": "000819",
+        "amount": "5900.00",
+        "payment_date": "2026-12-17",
+    }
+    above: Stored = (Rule.K5, CheckOutcome.fail, "price_above_contract", {})
+    twice: Stored = (Rule.K7, CheckOutcome.fail, "same_number", earlier(theirs))
+    case = a_case(session, ana.id, checks=(above, twice))
+    query = select(CheckResult).where(CheckResult.run_id == case.current_run_id)
+    rows = {row.rule: row for row in session.exec(query)}
+    k5, k7 = rows[Rule.K5], rows[Rule.K7]
+    k5.findings = [k5.findings[0] | {"contract_term_id": str(term.id)}]
+    first = k7.findings[0]
+    k7.findings = [first, first | {"found": earlier(own)}, first | {"found": paid}]
+    session.add_all([k5, k7])
+    session.commit()
+
+    view = ana.case(case.id)
+    contract, duplicate = view["checks"]
+
+    assert [f["found"] for f in duplicate["findings"]] == [
+        {"number": "000819"},
+        earlier(own),
+        paid,
+    ]
+    assert duplicate["findings"][0]["reason"] == "same_number"
+    assert contract["findings"][0]["contract"]["case_id"] == str(theirs.id)
+    for name in ("reviewer", "level_1", "level_2", "administrator"):
+        seen = people[name].case(case.id)
+        assert seen["checks"][1]["findings"][0]["found"] == earlier(theirs), name
+        assert seen["seen_fingerprint"] == view["seen_fingerprint"], name
+    session.refresh(k7)
+    assert k7.findings[0]["found"] == earlier(theirs)
+
+
 def test_the_erp_gives_the_supplier_name_and_the_payable(
     session: Session,
     sender: uuid.UUID,
