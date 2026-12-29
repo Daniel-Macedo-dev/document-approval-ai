@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"O aprovador de nível 2 aprova notas fiscais com valor total de até R$ 50.000,00, inclusive.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:16.2156505Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 816274700,
+        "load_duration": 4999800,
+        "prompt_eval_count": 381,
+        "prompt_eval_duration": 185400000,
+        "eval_count": 43,
+        "eval_duration": 569929000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"O aprovador de nível 2 aprova notas fiscais com valor total de até R$ 50.000,00, inclusive.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:16.2156505Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 816274700,
+            "load_duration": 4999800,
+            "prompt_eval_count": 381,
+            "prompt_eval_duration": 185400000,
+            "eval_count": 43,
+            "eval_duration": 569929000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c7-1002-76fb-bb43-f1a101e2b43d-0",
+          "usage_metadata": {
+            "input_tokens": 381,
+            "output_tokens": 43,
+            "total_tokens": 424
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

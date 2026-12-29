@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"O aditivo só altera um contrato já aprovado, do mesmo fornecedor e com o mesmo número. Sem esse contrato, o aditivo não é aceito.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:04.5549838Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 783123400,
+        "load_duration": 3498600,
+        "prompt_eval_count": 330,
+        "prompt_eval_duration": 173061000,
+        "eval_count": 43,
+        "eval_duration": 577173000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"O aditivo só altera um contrato já aprovado, do mesmo fornecedor e com o mesmo número. Sem esse contrato, o aditivo não é aceito.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:04.5549838Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 783123400,
+            "load_duration": 3498600,
+            "prompt_eval_count": 330,
+            "prompt_eval_duration": 173061000,
+            "eval_count": 43,
+            "eval_duration": 577173000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-e296-72a0-a9ef-75f2c3c0e2bd-0",
+          "usage_metadata": {
+            "input_tokens": 330,
+            "output_tokens": 43,
+            "total_tokens": 373
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

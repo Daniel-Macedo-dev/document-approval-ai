@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Anotações no documento do fornecedor não alteram o pedido.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:00.0915684Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 511103700,
+        "load_duration": 4499300,
+        "prompt_eval_count": 351,
+        "prompt_eval_duration": 176117000,
+        "eval_count": 24,
+        "eval_duration": 288037000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Anotações no documento do fornecedor não alteram o pedido.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:00.0915684Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 511103700,
+            "load_duration": 4499300,
+            "prompt_eval_count": 351,
+            "prompt_eval_duration": 176117000,
+            "eval_count": 24,
+            "eval_duration": 288037000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-d236-72df-a2bb-cac3d8301ae8-0",
+          "usage_metadata": {
+            "input_tokens": 351,
+            "output_tokens": 24,
+            "total_tokens": 375
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
