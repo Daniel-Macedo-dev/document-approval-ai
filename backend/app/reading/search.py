@@ -1,15 +1,25 @@
 """Finds a value in the visible text, as a whole word or number."""
 
 import re
-import unicodedata
 from dataclasses import dataclass
 from itertools import pairwise
 
-from app.reading.pdf import Char, Word, same_line
+from app.reading.pdf import Char, Word, normalize, same_line
 
 # A dot, comma, dash or slash holds the parts of one number or code together
 _BEFORE = r"(?<![^\W_])(?<![^\W_][.,/-])"
 _AFTER = r"(?![^\W_])(?![.,/-][^\W_])"
+_DASH = "[-‐‑‒–—−]"  # each of them can be a minus sign
+_BREAK = re.compile("[\t\n\f]")  # where a cell of the page ends, see _gap
+# Where two pieces of the text are one number: a space as the thousands mark, or
+# a point or comma that ends a line
+_SEAM = re.compile(
+    r"(?<![\w.,/])(?<![^\W_]-)(?:"
+    r"\d{1,3}( )(?=\d{3}(?!\d))"
+    r"|\d{1,3}(?:\.\d{3})*(\.\n)(?=\d{3}(?!\d))"
+    r"|(?:\d{1,3}(?:\.\d{3})+|\d+)(,\n)(?=\d)"
+    r")"
+)
 
 
 @dataclass(frozen=True)
@@ -19,6 +29,8 @@ class Place:
     x: float  # left edge of its first letter
     y: float  # baseline of its first line
     size: float
+    span: tuple[int, int]  # in the text
+    cell: tuple[int, int]  # the span with all that is close before and after it
 
 
 def _lines(chars: list[Char]) -> list[list[Char]]:
@@ -31,39 +43,65 @@ def _lines(chars: list[Char]) -> list[list[Char]]:
     return lines
 
 
+def _gap(last: Char, char: Char) -> str:
+    """What stands between two words of a page: a space when they are close on one
+    line, a tab when far apart on it, and a newline when on two lines."""
+    if not same_line(last, char):
+        return "\n"
+    close = last.box[0] <= char.box[0] and char.box[0] - last.box[2] <= last.size
+    return " " if close else "\t"
+
+
 class Text:
     def __init__(self, words: list[Word]) -> None:
+        self.words = words
         letters: list[str] = []
         self._chars: list[tuple[int, Char] | None] = []
-        page = 0
+        last: Word | None = None
         for word in words:
-            if letters:  # a value never runs from one page to the next
-                letters.append(" " if word.page == page else "\n")
+            if last:  # "\f": a value never runs from one page to the next
+                same = word.page == last.page
+                letters.append(_gap(last.chars[-1], word.chars[0]) if same else "\f")
                 self._chars.append(None)
-            page = word.page
+            last = word
             for char in word.chars:
                 letters.extend(char.text)
-                self._chars.extend([(page, char)] * len(char.text))
+                self._chars.extend([(word.page, char)] * len(char.text))
         self.text = "".join(letters)
+        seams = list(_SEAM.finditer(self.text))
+        self._cut_end = {seam.start(seam.lastindex or 0) for seam in seams}
+        self._cut_start = {seam.end(seam.lastindex or 0) for seam in seams}
 
     def find(self, value: str | None) -> list[Place]:
         """Every place of the value, in the order of the file."""
-        wanted = " ".join(unicodedata.normalize("NFKC", value or "").split())
+        wanted = " ".join(normalize(value or "").split())
         if not wanted:
             return []
-        pattern = re.escape(wanted)
-        if wanted[0].isdigit():
-            pattern = f"(?<!-){pattern}"  # a minus sign makes it another number
-        if wanted[-1].isdigit():
-            pattern = f"{pattern}(?!-)"
+        pattern = re.escape(wanted).replace(r"\ ", "[ \t\n]")
+        if wanted[-1].isdecimal():
+            pattern = f"{pattern}(?!{_DASH})"
+        signed = None  # a minus sign, also ahead of "R$", makes it another number
+        if wanted[0].isdecimal() or wanted.startswith("R$"):
+            # Money stays negative with a space after its sign
+            space = " ?" if "," in wanted or wanted.startswith("R$") else ""
+            signed = re.compile(rf"{_DASH}{space}(?:R\$[ \t]?)?$")
         places: list[Place] = []
         for match in re.finditer(_BEFORE + pattern + _AFTER, self.text):
-            found = [item for item in self._chars[slice(*match.span())] if item]
+            start, end = match.span()
+            if start in self._cut_start or end in self._cut_end:
+                continue  # only a part of a number
+            if signed and signed.search(self.text, max(0, start - 8), start):
+                continue
+            found = [item for item in self._chars[start:end] if item]
             page, first = found[0]
             boxes: list[list[float]] = []
             for line in _lines([char for _, char in found]):
                 left, bottom, right, top = zip(*(c.box for c in line), strict=True)
                 edges = min(left), min(bottom), max(right), max(top)
                 boxes.append([round(edge, 2) for edge in edges])
-            places.append(Place(page, boxes, first.box[0], first.y, first.size))
+            opens = max(self.text.rfind(gap, 0, start) for gap in "\t\n\f") + 1
+            after = _BREAK.search(self.text, end)
+            cell = opens, after.start() if after else len(self.text)
+            x, y, size = first.box[0], first.y, first.size
+            places.append(Place(page, boxes, x, y, size, (start, end), cell))
         return places
