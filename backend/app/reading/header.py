@@ -327,7 +327,10 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
 
     ordered = [column for column in of("ordered") if column not in orders]
     codes = of("item") or [
-        c for c in of("plain_item") if not _counts_lines(values_of(c))
+        c
+        for c in of("plain_item")
+        # under a merged title, the column to propose may alone number the lines
+        if not (_counts_lines(values_of(c)) or _counts_lines(under.get(c, [])))
     ]
     # under a merged title that has second titles, but none for this column
     blank = [

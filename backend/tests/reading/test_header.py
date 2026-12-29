@@ -657,6 +657,51 @@ def test_a_first_table_of_one_line_is_not_a_block_of_titles(
     assert (reading.status, reading.fields) == (RunStatus.reading_error, [])
 
 
+def test_a_line_number_under_item_is_no_code_of_a_first_table() -> None:
+    first = [["Item", "Descrição", "Expedido"], [1, "Tubo", 5]]
+
+    found = header_of(*first, [], ["Produto", "Volumes"], ["Pallet", 3]).columns
+
+    assert found == SheetColumns(
+        item=None, description="A", quantity="B", header_rows=[4]
+    )
+
+
+@pytest.mark.parametrize(
+    "titles",
+    [
+        ["Cliente", "Transportadora", "Volumes"],
+        ["Produto", "Pedido", "Transportadora"],
+    ],
+    ids=["no name", "a product"],
+)
+def test_a_block_of_titles_with_no_item_title_gives_no_doubt(
+    titles: list[str],
+) -> None:
+    block = [titles, ["Pessoa Teste", "PO-4471", 3]]
+
+    found = header_of(*block, [], TITLES, ["P-1", "Tubo", 5]).columns
+
+    assert found == SheetColumns(
+        item="A", description="B", quantity="C", header_rows=[4]
+    )
+
+
+def test_line_numbers_under_a_wide_item_title_are_never_the_code() -> None:
+    found = merged_header(
+        [
+            ["Item", None, "Descrição", "Qtde entregue"],
+            [1, 7001, "Tubo", 5],
+            [2, 7002, "Luva", 7],
+        ],
+        "A1:B1",
+    ).columns
+
+    assert found == SheetColumns(
+        item=None, description="C", quantity="D", header_rows=[1]
+    )
+
+
 def test_a_header_printed_again_is_no_doubt() -> None:
     block = ["Ref.", "Pedido", "Nota fiscal"]
     line = ["P-1", "Tubo", 5]
