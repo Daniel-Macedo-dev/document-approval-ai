@@ -34,11 +34,13 @@ def stored_case(
     )
     session.add(document)
     session.flush()
-    case = WorkCase(document_id=document.id, status=status, supplier_cnpj=supplier_cnpj)
+    case = WorkCase(document_id=document.id, status=status)
     session.add(case)
     session.flush()
     if reading:
         save_reading(session, case, document, reading, datetime.now(UTC))
+    # The copied column is written after the reading, when the checks end
+    case.supplier_cnpj = supplier_cnpj
     session.commit()
     return case
 

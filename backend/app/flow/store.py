@@ -55,6 +55,8 @@ def save_reading(
     for made in reading.model_calls:
         session.add(ModelCall(run_id=run.id, cost=Decimal(0), **made.model_dump()))
     case.current_run_id = run.id
+    # Copied from the run that was current: they are written when checks end
+    case.supplier_cnpj, case.order_number, case.total = None, None, None
     document.number = read(reading, "number", str)[0]
     document.pages_received = reading.pages_received
     document.pages_read = reading.pages_read

@@ -1,6 +1,7 @@
 """What is stored of a reading and of its checks."""
 
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -8,9 +9,15 @@ from sqlmodel import Session, select
 
 from app.checks import CheckOutput
 from app.core.db import engine
-from app.flow.store import record_checks, run_checks, save_checks, stored_reading
+from app.flow.store import (
+    record_checks,
+    run_checks,
+    save_checks,
+    save_reading,
+    stored_reading,
+)
 from app.models import CheckResult, Document, ModelCall, Run, WorkCase
-from app.reading import ReadingCall
+from app.reading import Reading, ReadingCall
 from app.schemas.cases import HiddenText
 from app.statuses import (
     CHECKS,
@@ -94,6 +101,94 @@ def test_a_reading_is_saved_and_read_again(session: Session, sender: uuid.UUID) 
         assert call.cost == Decimal(0)
         assert document.number == "000819"
         assert (document.pages_received, document.pages_read) == (2, 1)
+
+
+def read_again(session: Session, case: WorkCase, read: Reading) -> None:
+    document = session.get_one(Document, case.document_id)
+    save_reading(session, case, document, read, datetime.now(UTC))
+    session.commit()
+
+
+def test_a_second_reading_takes_the_place_of_the_first(
+    session: Session, sender: uuid.UUID
+) -> None:
+    case = stored_case(session, sender, reading())
+    first = case.current_run_id
+
+    read_again(session, case, reading({"number": UNCLEAR}))
+
+    runs = session.exec(select(Run.id).where(Run.case_id == case.id)).all()
+    (second,) = set(runs) - {first}
+    document = session.get_one(Document, case.document_id)
+    assert (case.current_run_id, document.number) == (second, None)
+
+
+def test_a_new_reading_empties_the_copied_values(
+    session: Session, sender: uuid.UUID
+) -> None:
+    case = stored_case(session, sender, reading(), status=CaseStatus.checking)
+    record_checks(session, case, facts(), every_check())
+    session.commit()
+    copied = (case.supplier_cnpj, case.order_number, case.total)
+    assert copied == (VALE, "PO4471", Decimal("5900.00"))
+    failed = reading(status=RunStatus.reading_error)
+    failed.fields = []
+
+    read_again(session, case, failed)
+
+    session.refresh(case)
+    assert (case.supplier_cnpj, case.order_number, case.total) == (None, None, None)
+
+
+def test_one_finding_without_a_reason_refuses_every_result(
+    session: Session, sender: uuid.UUID
+) -> None:
+    case = stored_case(session, sender, reading())
+    assert case.current_run_id is not None
+    findings = [
+        output(CheckOutcome.fail, reason).findings[0]
+        for reason in (Reason.data_missing, None, Reason.data_unclear)
+    ]
+    outputs = {
+        Rule.K1: output(),
+        Rule.K2: CheckOutput(result=CheckOutcome.fail, findings=findings),
+    }
+
+    with pytest.raises(ValueError, match="reason"):
+        save_checks(session, case.current_run_id, outputs)
+
+    session.commit()  # what was added before the refusal would be stored now
+    stored = select(CheckResult).where(CheckResult.run_id == case.current_run_id)
+    assert session.exec(stored).all() == []
+
+
+def test_a_supplier_that_a_new_check_does_not_find_leaves_the_case(
+    session: Session, sender: uuid.UUID
+) -> None:
+    case = stored_case(session, sender, reading(), status=CaseStatus.checking)
+    record_checks(session, case, facts(), every_check())
+    session.commit()
+    assert case.supplier_cnpj == VALE
+    unknown = output(CheckOutcome.cannot_check, Reason.no_supplier)
+
+    record_checks(session, case, facts(supplier=None), {Rule.K1: unknown})
+    session.commit()
+
+    session.refresh(case)
+    assert case.supplier_cnpj is None
+
+
+def test_a_check_that_keeps_the_route_keeps_the_status(
+    session: Session, sender: uuid.UUID
+) -> None:
+    case = stored_case(session, sender, reading(), status=CaseStatus.waiting_approval)
+
+    record_checks(session, case, facts(), every_check())
+    session.commit()
+
+    session.refresh(case)
+    assert case.status == CaseStatus.waiting_approval
+    assert case.total == Decimal("5900.00")
 
 
 def test_the_results_join_the_run_of_the_reading(
