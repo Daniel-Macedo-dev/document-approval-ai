@@ -42,6 +42,16 @@ Each has a colour, a shape and a word, so it reads in greyscale too.
 
 A case status is not a result: it has an icon and a word in neutral colours. Only Rejected and Sent back are filled, so that they stand out.
 
+## Document screen
+
+`/cases/{id}` shows why one document waits. The title has the document type and number, the supplier, the total and the status.
+
+- Columns: from 1024px, the paper on the left (about 60%, A4, stays in view) and the evidence on the right (at least 400px). Below that, the evidence comes first and the paper after it.
+- Order of the evidence: one sentence that says why it waits, with the amount and percent when the check has them, then its rule and policy; the warning about hidden text, in neutral colours; the checks, the ones that did not pass open and the passed ones closed in one line; the fields read, item by item. The decision goes at the end.
+- The sentence is the largest text of the column (24px). Everything else stays quiet.
+- Selection: one check or one field at a time, shown by a bar at its left and a fill, not by colour alone. The screen opens on the first check that did not pass. A selection scrolls into view only after the person makes it.
+- A value that was not read well is shown as printed, or as "Não informado", never formatted as a good one.
+
 ## Words
 
 Portuguese (Brazil) first, English second, the choice remembered. Every text lives in `frontend/src/i18n/locales`: one file per screen and one shared. The lint check fails on a text written in the code or missing in a language.
