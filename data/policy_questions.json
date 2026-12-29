@@ -64,5 +64,19 @@
     {"id": "C08", "right": [], "question": "Com que frequência o desempenho do fornecedor é avaliado?"},
     {"id": "C09", "right": [], "question": "Qual a penalidade se o fornecedor entregar atrasado?"},
     {"id": "C10", "right": [], "question": "Em quantos dias o aprovador precisa decidir um documento?"}
+  ],
+  "new": [
+    {"id": "V01", "right": ["POL-05 2.5"], "question": "A nota pode trazer duas datas de vencimento, uma para cada parcela?"},
+    {"id": "V02", "right": ["POL-05 2.3"], "question": "Se a nota vencer uma semana depois do que o contrato manda, isso é problema?"},
+    {"id": "V03", "right": ["POL-08 3.2"], "question": "O revisor tem poder para dar a aprovação final de um documento?"},
+    {"id": "V04", "right": ["POL-06 3.2", "POL-06 2.2"], "question": "Dá para usar outra vez o número de um documento que foi rejeitado?"},
+    {"id": "V05", "right": ["POL-02 3.2"], "question": "A área de compras mexeu no pedido; o que acontece com as notas que ainda esperam decisão?"},
+    {"id": "V06", "right": ["POL-07 3.3"], "question": "Posso aceitar uma nota que cobra só metade do valor do pedido?"},
+    {"id": "V07", "right": [], "question": "A empresa ganha desconto se pagar o fornecedor antes do vencimento?"},
+    {"id": "V08", "right": [], "question": "Quantos dias o fornecedor tem para reenviar um documento que foi devolvido?"},
+    {"id": "V09", "right": [], "question": "Que certidões o fornecedor precisa apresentar para ser cadastrado no ERP?"},
+    {"id": "V10", "right": [], "question": "Qual é a duração máxima que um contrato com fornecedor pode ter?"},
+    {"id": "V11", "right": [], "question": "Quem tem permissão para cancelar um pedido de compra já aberto?"},
+    {"id": "V12", "right": [], "question": "Em quanto tempo depois da entrega o recebimento precisa ser registrado no ERP?"}
   ]
 }

@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Nota fiscal cujo número já tem título no ERP é tratada como duplicada.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:08:32.8706578Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 688458400,
+        "load_duration": 5999000,
+        "prompt_eval_count": 335,
+        "prompt_eval_duration": 189247000,
+        "eval_count": 26,
+        "eval_duration": 454778000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Nota fiscal cujo número já tem título no ERP é tratada como duplicada.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:08:32.8706578Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 688458400,
+            "load_duration": 5999000,
+            "prompt_eval_count": 335,
+            "prompt_eval_duration": 189247000,
+            "eval_count": 26,
+            "eval_duration": 454778000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-672c-703e-a0a3-06735778a9f7-0",
+          "usage_metadata": {
+            "input_tokens": 335,
+            "output_tokens": 26,
+            "total_tokens": 361
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

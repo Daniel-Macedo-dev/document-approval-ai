@@ -68,19 +68,18 @@ def test_the_question_is_cut_and_gets_the_prompt_of_the_model(
     assert found.passages
 
 
-def test_closeness_under_the_limit_gives_an_empty_result(
+def test_no_closeness_is_too_low_to_be_returned(session: Session) -> None:
+    set_vectors(session, vector(-1))  # as far as a vector can be
+
+    found = search(session)
+
+    assert [p.closeness for p in found.passages] == pytest.approx([-1.0] * 5)
+
+
+def test_a_passage_of_an_old_version_is_never_returned(
     session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    set_vectors(session, vector(1, 1))  # closeness 0.7071
-
-    monkeypatch.setattr(settings, "POLICY_MIN_CLOSENESS", 0.71)
-    assert search(session) == policies.PolicySearch(passages=[], without_vector=[])
-
-    monkeypatch.setattr(settings, "POLICY_MIN_CLOSENESS", 0.70)
-    assert len(search(session).passages) == 5
-
-
-def test_a_passage_of_an_old_version_is_never_returned(session: Session) -> None:
+    monkeypatch.setattr(settings, "MODEL_MODE", "live")
     set_vectors(session, QUESTION)  # every old passage is a perfect match
     add_version(session, "POL-01", "1.2", {"9.1": QUESTION})
     # As numbers 1.10 comes after 1.2, and one of its passages has no vector yet
@@ -95,8 +94,9 @@ def test_a_passage_of_an_old_version_is_never_returned(session: Session) -> None
 
 
 def test_policies_with_a_passage_without_a_vector_are_reported(
-    session: Session,
+    session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(settings, "MODEL_MODE", "live")
     set_vectors(session, QUESTION)
     set_vectors(session, None, "POL-05 2.1", "POL-05 2.2", "POL-02 2.2")
 
@@ -116,6 +116,7 @@ def test_a_model_that_is_off_is_unavailable(
     session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     set_vectors(session, QUESTION)
+    monkeypatch.setattr(settings, "MODEL_MODE", "live")
     monkeypatch.setattr(settings, "OLLAMA_URL", "http://127.0.0.1:9")
 
     with pytest.raises(policies.SearchUnavailable) as raised:

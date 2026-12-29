@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"A soma considera a nota atual e as notas anteriores do mesmo pedido, e do fornecedor desse pedido, que estão aprovadas ou aguardando decisão. Notas rejeitadas ou devolvidas não entram na soma.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:06.440061Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 993736500,
+        "load_duration": 4504700,
+        "prompt_eval_count": 381,
+        "prompt_eval_duration": 179536000,
+        "eval_count": 55,
+        "eval_duration": 763805000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"A soma considera a nota atual e as notas anteriores do mesmo pedido, e do fornecedor desse pedido, que estão aprovadas ou aguardando decisão. Notas rejeitadas ou devolvidas não entram na soma.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:06.440061Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 993736500,
+            "load_duration": 4504700,
+            "prompt_eval_count": 381,
+            "prompt_eval_duration": 179536000,
+            "eval_count": 55,
+            "eval_duration": 763805000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-e91f-7691-bcc6-d4eea1d9dd3d-0",
+          "usage_metadata": {
+            "input_tokens": 381,
+            "output_tokens": 55,
+            "total_tokens": 436
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"O primeiro e o último dia da vigência contam como vigentes.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:03.1242132Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 609229100,
+        "load_duration": 3006800,
+        "prompt_eval_count": 335,
+        "prompt_eval_duration": 169087000,
+        "eval_count": 24,
+        "eval_duration": 403797000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"O primeiro e o último dia da vigência contam como vigentes.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:03.1242132Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 609229100,
+            "load_duration": 3006800,
+            "prompt_eval_count": 335,
+            "prompt_eval_duration": 169087000,
+            "eval_count": 24,
+            "eval_duration": 403797000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-ddae-7756-ae16-d6bc58671ac3-0",
+          "usage_metadata": {
+            "input_tokens": 335,
+            "output_tokens": 24,
+            "total_tokens": 359
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

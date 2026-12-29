@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"Preço unitário abaixo do contratado é aceito.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:08:32.1176906Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 507264500,
+        "load_duration": 5000300,
+        "prompt_eval_count": 338,
+        "prompt_eval_duration": 187180000,
+        "eval_count": 21,
+        "eval_duration": 276497000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"Preço unitário abaixo do contratado é aceito.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:08:32.1176906Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 507264500,
+            "load_duration": 5000300,
+            "prompt_eval_count": 338,
+            "prompt_eval_duration": 187180000,
+            "eval_count": 21,
+            "eval_duration": 276497000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-64f4-7076-a94e-c56c7875b936-0",
+          "usage_metadata": {
+            "input_tokens": 338,
+            "output_tokens": 21,
+            "total_tokens": 359
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

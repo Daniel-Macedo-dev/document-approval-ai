@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"A diferença a maior em relação ao total do pedido é aceita até 2%, inclusive; acima disso, a nota precisa de revisão por uma pessoa.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:15.3538418Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 821162500,
+        "load_duration": 4499500,
+        "prompt_eval_count": 344,
+        "prompt_eval_duration": 184109000,
+        "eval_count": 40,
+        "eval_duration": 574750000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"A diferença a maior em relação ao total do pedido é aceita até 2%, inclusive; acima disso, a nota precisa de revisão por uma pessoa.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:15.3538418Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 821162500,
+            "load_duration": 4499500,
+            "prompt_eval_count": 344,
+            "prompt_eval_duration": 184109000,
+            "eval_count": 40,
+            "eval_duration": 574750000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c7-0c9e-7224-85d5-0aabcb1b7d3e-0",
+          "usage_metadata": {
+            "input_tokens": 344,
+            "output_tokens": 40,
+            "total_tokens": 384
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

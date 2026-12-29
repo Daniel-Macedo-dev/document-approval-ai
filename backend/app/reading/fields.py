@@ -3,10 +3,11 @@
 import re
 from dataclasses import dataclass
 from itertools import combinations, pairwise, product
+from math import inf
 
 from app.core.config import settings
 from app.reading.answer import InvoiceAnswer
-from app.reading.pdf import Word
+from app.reading.pdf import Word, normalize
 from app.reading.search import Place, Text
 from app.reading.values import convert
 from app.schemas.cases import ReadField
@@ -14,16 +15,34 @@ from app.statuses import DocumentType, FieldState
 from app.truth import FIELD_NAMES
 
 _COLUMNS = ("quantity", "unit_price", "line_total")  # from left to right
-_CNPJ = re.compile(r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}")
+_QUANTITY_HEADS = {"qtd", "qtde", "qde", "quant", "quantidade"}
+# With its marks or without them
+# Or with a slash and a dash of any kind, spaces or a cut between, or letters
+_CNPJ = re.compile(
+    r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)"
+    r"|(?<!\d)[^\W_]{2}[ .\t\n]{1,3}[^\W_]{3}[ .\t\n]{1,3}[^\W_]{3}[ \t\n]?/[ \t\n]?"
+    r"[^\W_]{4}[ \t\n]?[-\u00ad\u2010-\u2015\u2212][ \t\n]?\d{2}(?!\d)"
+)
+# A label, with the words up to its number
+_CNPJ_LABEL = re.compile(r"(?i)c\.?\s?n\.?\s?p\.?\s?j[^\d]{0,40}(?=\d)")
 # The label words of each charge in a totals block, the preferred one first
 _CHARGES = {
-    "freight": ("frete",),
-    "discount": ("desconto",),
+    "freight": ("frete", "fretes"),
+    "discount": ("desconto", "descontos"),
     "taxes": ("ipi",),
     "other_charges": ("outras", "seguro"),
 }
 _LABELS = {label for labels in _CHARGES.values() for label in labels} | {"icms"}
 _AMOUNTS = {*_COLUMNS, *_CHARGES, "total"}  # money and quantities
+# What names a due date or an order number on a page, with all that may stand
+# between it and the value. On a DANFE the number of an instalment names its date
+_NAMED_BY = {
+    "due_date": r"(?:\bven[cç]\w*|\bvcto\b)\W{0,12}(?:em\b\W{0,3})?|(?:^|,\d\d )00\d ",
+    "order_number": (
+        r"(?:\bpedidos?\b(?: de compra| do cliente)?|\bordem de compra\b)"
+        r"\W{0,12}(?:n[ºo.]*\W{1,3})?"
+    ),
+}
 
 Line = dict[str, str | None]
 
@@ -44,7 +63,9 @@ def _clean(printed: str | None) -> str | None:
     return " ".join((printed or "").split()) or None
 
 
-def _field(name: str, printed: str | None, place: Place | None) -> ReadField:
+def _field(
+    name: str, printed: str | None, place: Place | None, doubted: bool = False
+) -> ReadField:
     value = None if printed is None else convert(name, printed)
     if value is None:
         place = None
@@ -53,7 +74,7 @@ def _field(name: str, printed: str | None, place: Place | None) -> ReadField:
         name=name,
         value=printed if value is None else value,
         original_text=printed,
-        state=FieldState.missing if printed is None else state,
+        state=FieldState.missing if printed is None and not doubted else state,
         page=place.page if place else None,
         boxes=place.boxes if place else None,
         cell=None,
@@ -137,51 +158,208 @@ def _columns(places: dict[str, list[Place]]) -> dict[str, Place]:
     return _in_order(places, [name for name in names if name not in doubted])
 
 
+def _key(name: str, value: str) -> str:
+    """The same for two ways of writing one value."""
+    return re.sub(r"\W", "", convert(name, value) or value).upper().lstrip("0")
+
+
 def _one_or_two(name: str, printed: list[str]) -> Line:
     """The first value and, when the answer has a different one, the second."""
-
-    def key(value: str) -> str:
-        return re.sub(r"\W", "", convert(name, value) or value).upper().lstrip("0")
-
     values = [value for value in map(_clean, printed) if value]
     found: Line = {name: values[0] if values else None}
-    if other := next((v for v in values if key(v) != key(values[0])), None):
+    first = _key(name, values[0]) if values else ""
+    if other := next((v for v in values if _key(name, v) != first), None):
         found[f"{name}.2"] = other
     return found
 
 
-def _label(place: Place, words: list[Word]) -> str | None:
-    """The label word of a totals block that a place belongs to: the closest one
-    left of it on its baseline, or else just above it."""
-    right = place.boxes[0][2]
-    beside: list[tuple[float, str]] = []
-    above: list[tuple[float, str]] = []
-    for word in words:
-        name = re.sub(r"[^a-z]", "", word.text.lower())
-        if word.page != place.page or name not in _LABELS:
-            continue
-        first = word.chars[0]
-        left, rise = first.box[0], first.y - place.y
-        if abs(rise) <= 0.5 * place.size:
-            if left < place.x:
-                beside.append((left, name))
-        elif 0 < rise <= 2 * place.size and left < right:
-            above.append((left, name))
-    return max(beside or above, default=(0.0, None))[1]
+def _near(place: Place, words: list[Word]) -> list[Word]:
+    """The words of the page that may label a place: a watermark is none."""
+    return [
+        word
+        for word in words
+        if word.page == place.page and word.chars[0].size <= 1.5 * place.size
+    ]
+
+
+def _on_line(place: Place, words: list[Word]) -> list[Word]:
+    """Those left of a place on its line, from left to right."""
+    left = [
+        word
+        for word in _near(place, words)
+        if abs(word.chars[0].y - place.y) <= 0.5 * place.size
+        and word.chars[0].box[0] < place.x
+    ]
+    return sorted(left, key=lambda word: word.chars[0].box[0])
+
+
+def _above(place: Place, cells: list[list[Word]], height: float) -> list[Word]:
+    """The cell that heads the column of a place: of those above it by `height`
+    at most, the one furthest right that starts before the place ends."""
+    over = [
+        cell
+        for cell in cells
+        if _near(place, cell[:1])
+        and 0.5 * place.size < cell[0].chars[0].y - place.y <= height
+        and cell[0].chars[0].box[0] < place.boxes[0][2]
+    ]
+    return max(over, key=lambda cell: cell[0].chars[0].box[0], default=[])
+
+
+def _shape(name: str, value: str) -> str:
+    """A pattern for the values written the way this one is."""
+    if name == "due_date":
+        return r"\d{2}/\d{2}/\d{4}"
+    # With letters in front, a number of any length; alone, one as long as this
+    return re.sub(
+        r"\d+",
+        lambda run: r"\d+" if value[0].isalpha() else rf"\d{{{len(run[0])}}}",
+        re.escape(normalize(value)),
+    )
+
+
+def _named(name: str, value: str, text: Text) -> dict[str, tuple[str, Place]]:
+    """By key, each value written like this one that the page names as its kind."""
+    shape = _shape(name, value)
+    # the label, and then nothing but the values listed before
+    label = rf"(?:{_NAMED_BY[name]})(?:(?:{shape})(?: e | ?[,/;&+] ?))*$"
+    found: dict[str, tuple[str, Place]] = {}
+    for written in text.written(shape):
+        for place in text.find(written):
+            captions = [_on_line(place, text.words)]
+            if place.cell[0] == place.span[0]:  # it opens its cell: a label above
+                captions.append(_above(place, text.cells, 2 * place.size))
+            said = ["".join(f"{w.text} " for w in words) for words in captions]
+            # And its cell alone: text of a margin may stand on the same line
+            said.append(text.text[place.cell[0] : place.span[0]])
+            if any(re.search(label, words, re.IGNORECASE) for words in said):
+                found.setdefault(_key(name, written), (written, place))
+    return found
+
+
+def _left_out(name: str, header: Line, text: Text) -> dict[str, Place | None]:
+    """When the answer has one value and the page names another: adds the second
+    to `header` and gives its place, or, when it is not clear which the values
+    are, takes the place of the first away. A due date that the page names and
+    the answer leaves out has no place either."""
+    value = header[name]
+    if value is None:
+        return {name: None} if name == "due_date" and _named(name, "", text) else {}
+    if f"{name}.2" in header:
+        return {}
+    others = _named(name, value, text)
+    own = others.pop(_key(name, value), None)
+    if not others:
+        return {}
+    if own is None or len(others) > 1:
+        return {name: None}
+    ((header[f"{name}.2"], place),) = others.values()
+    return {f"{name}.2": place}
+
+
+def _long_number(header: Line, text: Text) -> dict[str, Place | None]:
+    """A DANFE writes its number short on the stub and in full in its box: takes
+    into `header` a longer writing of the number that stands right after "Nº"."""
+    if (printed := header["number"]) is None:
+        return {}
+    key = _key("number", printed)
+    for written in text.written(r"\d+(?:\.\d+)*"):
+        if len(written) > len(printed) and _key("number", written) == key:
+            for place in text.find(written):
+                before = text.text[place.cell[0] : place.span[0]]
+                if re.search(r"\bN[º°]\.? ?$", before):
+                    header["number"] = written
+                    return {"number": place}
+    return {}
+
+
+def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
+    """When the answer gives no CNPJ for the supplier, or the buyer's: takes the one
+    that the block of the issuer prints into `header` and gives its place. Gives no
+    place when the owner of another is not shown, or when the answer has the buyer's
+    and the page prints no other that is read."""
+    buyer, printed = settings.BUYER_CNPJ, header["supplier_cnpj"]
+    if printed and convert("supplier_cnpj", printed) != buyer:
+        return {}
+    others = {re.sub(r"\D", "", found): found for found in _CNPJ.findall(text.text)}
+    buyers = text.find(others.pop(buyer, None))
+    if not others:  # the buyer's own is never the supplier's
+        return {"supplier_cnpj": None} if printed else {}
+    # The block of the issuer comes first: only one other CNPJ, with its marks, on
+    # page 1, no lower than the buyer's, no other owner up to the supplier's name
+    written = next(iter(others.values()))
+    places = [place for place in text.find(written) if place.page == 1]
+    place = max(places, key=lambda p: p.y, default=None)
+    # In its cell, only the label or the name of the supplier may stand before it
+    known = {"cnpj", "cpf", "inscrita", "inscrito", "sob"}
+    known |= set(re.findall(r"\w+", (header["supplier_name"] or "").lower()))
+    before = text.text[place.cell[0] : place.span[0]].lower() if place else ""
+    tops = [p.y for p in text.find(header["supplier_name"]) if p.page == 1]
+    top = min((y for y in tops if place and y > place.y + place.size / 2), default=inf)
+    # Whole cells, with the line of the name but not the name itself
+    block = " ".join(
+        word.text
+        for cell in text.cells
+        for word in cell
+        if place
+        and word.page == 1
+        and cell[0].chars[0].box[0] < place.boxes[0][2]
+        and -0.5 * place.size
+        <= word.chars[0].y - place.y
+        <= max(top - place.y, 1.5 * place.size) + 0.5 * place.size
+    ).replace(header["supplier_name"] or " ", " ")
+    if (
+        len(others) == 1
+        and place
+        and {".", "/", "-"} <= set(written)
+        # A label with a number that is not read as a CNPJ may be the supplier's own
+        and all(
+            _CNPJ.match(text.text, m.end()) for m in _CNPJ_LABEL.finditer(text.text)
+        )
+        and not re.search(r"[\t\n]", written)
+        and any(b.page == 1 and b.y <= place.y + 0.5 * place.size for b in buyers)
+        and set(re.findall(r"[^\W\d]{3,}", before)) <= known
+        and not re.search(
+            "transport|destinat|cliente|comprador|cobra|cedente|benefici|entrega|banco",
+            block,
+            re.IGNORECASE,
+        )
+    ):
+        header["supplier_cnpj"] = written
+        return {"supplier_cnpj": place}
+    return {"supplier_cnpj": None}
+
+
+def _charge_names(place: Place, text: Text) -> set[str]:
+    """The words that name the amount at a place: the last charge label left of it
+    with no number and no other cell of words between, or else the words that head
+    its column."""
+
+    def bare(word: str) -> str:
+        return re.sub(r"[^a-z]", "", word.lower())
+
+    left = _on_line(place, text.words)
+    line = " ".join(word.text for word in left)
+    since = re.split(r"\d", re.sub(r"[\d.,]+ ?%", "", line))[-1]  # a rate is kept
+    if beside := [name for name in map(bare, since.split()) if name in _LABELS]:
+        name = beside[-1]
+        at = max((i for i, w in enumerate(left) if bare(w.text) == name), default=0)
+        own = next(cell for cell in text.cells if left[at] in cell)
+        after = [word.text for word in left[at:] if word not in own]
+        if not re.search(r"[^\W\d_]{3}", " ".join(after)):
+            return {name}
+    return {bare(word.text) for word in _above(place, text.cells, 2 * place.size)}
 
 
 def _charge_place(
-    name: str, places: list[Place], words: list[Word], total: Place | None
+    name: str, places: list[Place], text: Text, total: Place | None
 ) -> Place | None:
-    """Which of the places outside the product lines is that of a charge."""
-    if name == "taxes":  # ICMS is inside the prices, never a tax added to them
-        places = [place for place in places if _label(place, words) != "icms"]
-    if len(places) <= 1:
-        return next(iter(places), None)
-    labelled = [(place, _label(place, words)) for place in places]
+    """Which of the places outside the product lines is that of a charge: only one
+    that its own label names."""
+    named = [(place, _charge_names(place, text)) for place in places]
     kept: list[Place] = []
     for wanted in _CHARGES[name]:
-        if kept := [place for place, label in labelled if label == wanted]:
+        if kept := [place for place, names in named if wanted in names]:
             break
     if len(kept) == 1:
         return kept[0]
@@ -206,29 +384,69 @@ def _header_place(
     rows: list[Row | None],
     total: Place | None = None,
 ) -> Place | None:
-    if name == "supplier_cnpj" and printed:
-        # The buyer's own CNPJ, on a page that shows another one, is in doubt
-        buyer = settings.BUYER_CNPJ
-        others = {re.sub(r"\D", "", found) for found in _CNPJ.findall(text.text)}
-        if convert(name, printed) == buyer and others - {buyer}:
-            return None
     places = text.find(printed, amount=name in _AMOUNTS)
     outside = [p for p in places if not any(row and row.holds(p) for row in rows)]
     if name == "total":  # the last one outside the lines, never that of a line
         return max(outside, key=lambda p: (p.page, -p.y), default=None)
     if name in _CHARGES:  # never a place inside a line
-        return _charge_place(name, outside, text.words, total)
+        return _charge_place(name, outside, text, total)
     return next(iter(outside or places), None)
 
 
-def _number_between(left: Place, right: Place, words: list[Word]) -> bool:
-    """Whether another number stands between two places of a row."""
-    return any(
-        word.page == left.page
-        and abs(word.chars[0].y - left.y) <= 0.5 * left.size
-        and left.boxes[0][2] < word.chars[0].box[0] < right.x
+def _start_numbers(row: Row, text: Text) -> list[Word]:
+    """The numbers of the page at any height of the start of a row."""
+    half = 0.5 * row.anchor.size
+    low = text.lowest_baseline(row.anchor) - half
+    return [
+        word
+        for word in text.words
+        if word.page == row.anchor.page
+        and low <= word.chars[0].y <= row.anchor.y + half
         and convert("unit_price", word.text) is not None
-        for word in words
+    ]
+
+
+def _stacked(place: Place, numbers: list[Word]) -> bool:
+    """Whether a second number stands above or under a place, in its column."""
+    left, _, right, _ = place.boxes[0]
+    return any(
+        abs(word.chars[0].y - place.y) > 0.5 * place.size
+        and word.chars[0].box[0] < right
+        and word.chars[-1].box[2] > left
+        for word in numbers
+    )
+
+
+def _heads_quantity(word: Word) -> bool:
+    return re.sub(r"[^a-z]", "", word.text.lower()) in _QUANTITY_HEADS
+
+
+def _quantity_headers(row: Row, text: Text) -> list[float]:
+    """The baselines of the headers of a quantity column over a line."""
+    return [
+        word.chars[0].y
+        for word in _near(row.anchor, text.words)
+        if _heads_quantity(word)
+        and word.chars[0].y > row.anchor.y + 0.5 * row.anchor.size
+    ]
+
+
+def _under_quantity(place: Place, row: Row, text: Text) -> bool:
+    """Whether the column header over a place is that of the quantity. Also true
+    on a page that shows no such header over the line."""
+    if not (over := _quantity_headers(row, text)):
+        return True
+    level = min(over)  # the header line, each of its words a column of its own
+    line = [
+        [word]
+        for word in text.words
+        if abs(word.chars[0].y - level) <= 0.5 * place.size
+        and not word.text.startswith("(")
+    ]
+    head = _above(place, line, inf)  # one word, in a header of one word or more
+    return any(
+        head and head[0] in cell and any(map(_heads_quantity, cell))
+        for cell in text.cells
     )
 
 
@@ -258,21 +476,74 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     if row:
         for n in _COLUMNS:
             places[n] = [p for p in places[n] if _beside(p, row.anchor, text)]
-    misread = quantities and not places["quantity"]
     chosen = _columns(places)
+    # A row number, a tax code or a size stands under another header. Looked at
+    # after the order of the columns, which every place of the quantity tells on
+    if row and (qty := chosen.get("quantity")) and not _under_quantity(qty, row, text):
+        del chosen["quantity"]
+        places["quantity"] = []
+    misread = quantities and not places["quantity"]
     chosen |= {n: places[n][0] for n in ("item", "description") if places[n]}
+    numbers = _start_numbers(row, text) if row else []
     # With the quantity taken from the description, the model may be one column
     # off: then a number is left over between its unit price and its line total
     if misread and (price := chosen.get("unit_price")):
         total = chosen.get("line_total")
-        if total is None or _number_between(price, total, text.words):
+        if total is None or any(
+            price.boxes[0][2] < word.chars[0].box[0] < total.x for word in numbers
+        ):
             del chosen["unit_price"]
     # A description that runs over a wide gap took the next cell with it, and
     # then quantity and unit price may be read one column off
     if any("\t" in text.text[slice(*d.span)] for d in descriptions):
         for n in ("description", "quantity", "unit_price"):
             chosen.pop(n, None)
+    # A second value in a cell, also when the lines of the start stand so close
+    # that both are at the height of the row
+    for n in _COLUMNS:
+        if n in chosen and _stacked(chosen[n], numbers):
+            del chosen[n]
+    # Two of the three numbers of a line in doubt leave the third unproven
+    doubted = [
+        n
+        for n in _COLUMNS
+        if (given := line[n]) is not None
+        and (n not in chosen or convert(n, given) is None)
+    ]
+    if len(doubted) > 1:
+        for n in _COLUMNS:
+            chosen.pop(n, None)
     return chosen
+
+
+def _covers(place: Place, word: Word) -> bool:
+    left, bottom, right, top = word.chars[0].box
+    x, y = (left + right) / 2, (bottom + top) / 2
+    return place.page == word.page and any(
+        x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in place.boxes
+    )
+
+
+def _left_over(
+    line: Line, row: Row | None, chosen: dict[str, Place], text: Text
+) -> bool:
+    """Whether the row of a table prints a number that no value of its line took,
+    which may be one that the answer leaves out. Not so when a number that the
+    answer does give is not printed there."""
+    if not row or not _quantity_headers(row, text):
+        return False
+    if not all(
+        any(_beside(p, row.anchor, text) for p in text.find(line[n], amount=True))
+        for n in _COLUMNS
+        if line[n] is not None
+    ):
+        return False
+    # The numbers inside a description are of no column
+    taken = [*chosen.values(), *text.find(line["description"])]
+    return any(
+        not any(_covers(place, word) for place in taken)
+        for word in _start_numbers(row, text)
+    )
 
 
 def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
@@ -284,19 +555,34 @@ def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
     rows = _rows(text, lines)
     lists = {"due_date": answer.due_dates, "order_number": answer.order_numbers}
     header: Line = {}
+    settled: dict[str, Place | None] = {}  # places the answer alone does not give
     for name in names.header:
         if name in lists:
             header |= _one_or_two(name, lists[name])
+            settled |= _left_out(name, header, text)
         else:
             header[name] = _clean(getattr(answer, name))
+    settled |= _long_number(header, text)
+    settled |= _supplier_cnpj(header, text)
     total = _header_place("total", header["total"], text, rows)
     fields = [
-        _field(name, printed, _header_place(name, printed, text, rows, total))
+        _field(
+            name,
+            printed,
+            settled[name]
+            if name in settled
+            else _header_place(name, printed, text, rows, total),
+            name in settled,
+        )
         for name, printed in header.items()
     ]
     for number, (line, row) in enumerate(zip(lines, rows, strict=True), start=1):
         chosen = _line_places(line, row, text)
+        more = _left_over(line, row, chosen, text)
         fields += [
-            _field(f"lines.{number}.{n}", line[n], chosen.get(n)) for n in names.lines
+            _field(
+                f"lines.{number}.{n}", line[n], chosen.get(n), more and n in _COLUMNS
+            )
+            for n in names.lines
         ]
     return fields

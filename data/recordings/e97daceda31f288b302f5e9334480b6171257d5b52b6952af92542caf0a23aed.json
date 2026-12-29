@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": null\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:08:37.7055798Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 438278700,
+        "load_duration": 5501400,
+        "prompt_eval_count": 333,
+        "prompt_eval_duration": 173577000,
+        "eval_count": 10,
+        "eval_duration": 225128000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": null\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:08:37.7055798Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 438278700,
+            "load_duration": 5501400,
+            "prompt_eval_count": 333,
+            "prompt_eval_duration": 173577000,
+            "eval_count": 10,
+            "eval_duration": 225128000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-7b0c-73ad-aca7-633d5c1e112f-0",
+          "usage_metadata": {
+            "input_tokens": 333,
+            "output_tokens": 10,
+            "total_tokens": 343
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

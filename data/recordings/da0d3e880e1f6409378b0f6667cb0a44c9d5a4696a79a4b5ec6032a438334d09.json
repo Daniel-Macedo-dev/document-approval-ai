@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"quote\": \"A tolerância de quantidade é de 0 unidade: a soma faturada de cada item não pode passar da quantidade pedida nem da quantidade entregue.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T17:09:05.3942781Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 793295900,
+        "load_duration": 4000500,
+        "prompt_eval_count": 344,
+        "prompt_eval_duration": 180646000,
+        "eval_count": 41,
+        "eval_duration": 565735000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"quote\": \"A tolerância de quantidade é de 0 unidade: a soma faturada de cada item não pode passar da quantidade pedida nem da quantidade entregue.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T17:09:05.3942781Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 793295900,
+            "load_duration": 4000500,
+            "prompt_eval_count": 344,
+            "prompt_eval_duration": 180646000,
+            "eval_count": 41,
+            "eval_duration": 565735000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c2c6-e5d3-7636-8449-31aebc4474ec-0",
+          "usage_metadata": {
+            "input_tokens": 344,
+            "output_tokens": 41,
+            "total_tokens": 385
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
