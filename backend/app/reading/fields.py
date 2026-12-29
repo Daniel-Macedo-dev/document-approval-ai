@@ -272,6 +272,15 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     if any("\t" in text.text[slice(*d.span)] for d in descriptions):
         for n in ("description", "quantity", "unit_price"):
             chosen.pop(n, None)
+    # Two of the three numbers of a line in doubt leave the third unproven
+    doubted = [
+        n
+        for n in _COLUMNS
+        if line[n] is not None and (n not in chosen or convert(n, line[n]) is None)
+    ]
+    if len(doubted) > 1:
+        for n in _COLUMNS:
+            chosen.pop(n, None)
     return chosen
 
 

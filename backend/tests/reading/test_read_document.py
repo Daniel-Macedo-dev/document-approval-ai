@@ -424,7 +424,7 @@ def test_a_description_that_took_the_next_cell_puts_its_columns_in_doubt(
 
     names = ("description", "quantity", "unit_price", "line_total")
     assert state_of(reading, *(f"lines.1.{n}" for n in names)) == (
-        [FieldState.unclear] * 3 + [FieldState.found]
+        [FieldState.unclear] * 4
     )
 
 
@@ -445,7 +445,7 @@ def test_numbers_read_one_column_off_are_unclear(model: FakeModel) -> None:
     for number in (1, 2):
         names = ("description", "quantity", "unit_price", "line_total")
         assert state_of(reading, *(f"lines.{number}.{n}" for n in names)) == (
-            [FieldState.unclear] * 3 + [FieldState.found]
+            [FieldState.unclear] * 4
         )
 
 
@@ -499,36 +499,18 @@ def test_the_zeros_of_a_danfe_are_those_of_the_total_block(model: FakeModel) -> 
 
 
 @pytest.mark.parametrize(
-    ("changes", "doubted", "sure"),
+    "changes",
     [
-        (
-            {"unit_price": "680,40", "line_total": "18,9000"},
-            ["unit_price", "line_total"],
-            ["quantity"],
-        ),
-        (
-            {"quantity": "18,9000", "unit_price": "18,9000"},
-            ["quantity", "unit_price"],
-            ["line_total"],
-        ),
+        {"unit_price": "680,40", "line_total": "18,9000"},
+        {"quantity": "18,9000", "unit_price": "18,9000"},
     ],
 )
 def test_numbers_out_of_column_order_are_unclear(
-    model: FakeModel,
-    changes: dict[str, str],
-    doubted: list[str],
-    sure: list[str],
+    model: FakeModel, changes: dict[str, str]
 ) -> None:
     model.reply = answer(lines=line(1, **changes))
 
-    reading = read()
-
-    assert state_of(reading, *(f"lines.1.{n}" for n in doubted)) == (
-        [FieldState.unclear] * len(doubted)
-    )
-    assert state_of(reading, *(f"lines.1.{n}" for n in sure)) == (
-        [FieldState.found] * len(sure)
-    )
+    assert line_states(read(), *NUMBERS) == [FieldState.unclear] * 3
 
 
 def test_a_wrong_line_total_in_its_place_is_not_in_doubt(model: FakeModel) -> None:
@@ -726,7 +708,7 @@ FIVE_COLUMNS = ((390, "18,90"), (480, "680,40"))
 @pytest.mark.parametrize(
     ("amounts", "numbers", "total"),
     [
-        (SIX_COLUMNS, ("18,9000", "680,40", "680,40"), "found"),
+        (SIX_COLUMNS, ("18,9000", "680,40", "680,40"), "unclear"),
         (FIVE_COLUMNS, ("18,90", "680,40", None), "missing"),
     ],
 )
@@ -886,9 +868,7 @@ def test_a_size_is_no_quantity_when_the_next_row_holds_the_same_number(
 
     reading = read(make_pdf(page))
 
-    assert line_states(reading, "description", *NUMBERS) == (
-        ["unclear"] * 3 + ["found"]
-    )
+    assert line_states(reading, "description", *NUMBERS) == ["unclear"] * 4
 
 
 QUANTITY = ("36 cx", "lines.1.quantity")
@@ -1158,6 +1138,62 @@ def test_a_second_value_in_a_cell_of_a_centred_row_is_unclear(
     reading = read(make_pdf([Write(x, y, words, size) for x, y, words in cells]))
 
     assert line_states(reading, doubted) == [FieldState.unclear]
+
+
+@pytest.mark.parametrize(
+    ("cells", "item", "answered", "third"),
+    [
+        # No "680,40": the price is given as quantity and as unit price
+        (
+            [
+                (40, 650, "P-204"),
+                (110, 656, "Flange usinada"),
+                (110, 644, "modelo pesado"),
+                (300, 650, "36 cx"),
+                (390, 650, "18,9000"),
+                (480, 644, "122,47"),
+            ],
+            "P-204",
+            ("18,9000", "18,9000", "122,47"),
+            "line_total",
+        ),
+        # Quantity and line total exchanged, and a "10" that is in column order
+        (
+            [
+                (40, 650, "P-204"),
+                (110, 656, "Flange usinada"),
+                (110, 644, "modelo pesado"),
+                (250, 650, "10"),
+                (300, 650, "36 cx"),
+                (390, 650, "18,9000"),
+                (480, 650, "680,40"),
+                (540, 656, "10"),
+            ],
+            "P-204",
+            ("680,40", "10", "18,9000"),
+            "unit_price",
+        ),
+    ],
+)
+def test_a_number_beside_two_in_doubt_is_unclear(
+    model: FakeModel,
+    cells: list[tuple[float, float, str]],
+    item: str,
+    answered: tuple[str, str, str],
+    third: str,
+) -> None:
+    row = {"item": item, "description": "Flange usinada modelo pesado"}
+    model.reply = answer(lines=[row | dict(zip(NUMBERS, answered, strict=True))])
+
+    reading = read(make_pdf([Write(x, y, words) for x, y, words in cells]))
+
+    assert line_states(reading, third, *NUMBERS) == [FieldState.unclear] * 4
+
+
+def test_a_number_without_a_value_does_not_count_as_in_doubt(model: FakeModel) -> None:
+    model.reply = answer(lines=line(1, quantity=None, unit_price="0,50"))
+
+    assert line_states(read(), *NUMBERS) == ["missing", "unclear", "found"]
 
 
 @pytest.mark.parametrize("second_row", [False, True])
