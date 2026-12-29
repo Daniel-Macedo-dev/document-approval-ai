@@ -16,4 +16,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 COPY ./erp /app/erp
 
+# Loaded into the ERP's tables at start
+COPY ./data/reference /app/data/reference
+
 CMD ["python", "-m", "erp.server"]

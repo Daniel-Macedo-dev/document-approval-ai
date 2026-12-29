@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Generator
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -16,10 +17,19 @@ from mcp import Client
 from sqlalchemy import make_url
 
 from app.core.config import settings
+from app.flow import erp as erp_client
+from tests.utils.erp import (
+    ERP_PASSWORD,
+    ROOT,
+    URL,
+    ErpServer,
+    bounded,
+    empty_erp,
+    erp_database,
+)
 
-# The default is the development value of .env.example
-ERP_PASSWORD = os.environ.get("ERP_DB_PASSWORD", "local-erp-db-password")
 BACKEND_DIR = Path(__file__).parents[2]
+SUPPLIER = "00000014000100"
 # Every tool, with a value for every parameter it has
 CALLS: dict[str, dict[str, Any]] = {
     "get_supplier": {"cnpj": "00000014000100", "name": "Fornecedor Fictício"},
@@ -37,14 +47,6 @@ CALLS: dict[str, dict[str, Any]] = {
 }
 
 
-def erp_database(
-    user: str | None = "erp", password: str | None = ERP_PASSWORD
-) -> psycopg.Connection:
-    return psycopg.connect(
-        host="erp-db", dbname="erp", user=user, password=password, connect_timeout=5
-    )
-
-
 def test_the_application_database_user_cannot_reach_the_erp_tables() -> None:
     url = make_url(str(settings.DATABASE_URL))
     with psycopg.connect(
@@ -53,12 +55,19 @@ def test_the_application_database_user_cannot_reach_the_erp_tables() -> None:
         dbname=url.database,
         user=url.username,
         password=url.password,
+        connect_timeout=5,
     ) as application:
         row = application.execute("SELECT to_regnamespace('erp')").fetchone()
         assert row == (None,)
 
     with pytest.raises(psycopg.OperationalError):
-        erp_database(url.username, url.password)
+        psycopg.connect(
+            host="erp-db",
+            dbname="erp",
+            user=url.username,
+            password=url.password,
+            connect_timeout=5,
+        )
     # The server is up, so the refusal above was about the user
     with erp_database() as erp:
         erp.execute("SELECT count(*) FROM erp.payable")
@@ -95,49 +104,321 @@ def test_the_api_starts_when_the_erp_server_is_off() -> None:
         cwd=BACKEND_DIR,
         env={**os.environ, "ERP_URL": "http://127.0.0.1:1/mcp"},
         check=True,
+        timeout=60,
     )
 
 
 @pytest.fixture
-def erp_server_url() -> Generator[str]:
-    """The server started as its container starts it, on the port it uses."""
-    process = subprocess.Popen(
-        [sys.executable, "-m", "erp.server"], cwd=BACKEND_DIR.parent
-    )
-    try:
-        for _ in range(150):
-            try:
-                socket.create_connection(("127.0.0.1", 8000), timeout=1).close()
-                break
-            except OSError:
-                time.sleep(0.2)
-        else:
-            pytest.fail("the ERP server did not start")
-        # Not localhost: the backend calls the server by a host name too
-        yield f"http://{socket.gethostname()}:8000/mcp"
-    finally:
-        process.terminate()
-        process.wait(timeout=10)
+def erp_server() -> Generator[ErpServer]:
+    server = ErpServer()
+    server.start()
+    yield server
+    server.stop()
+    empty_erp()
 
 
-def test_the_erp_server_names_five_tools_that_do_nothing_yet(
-    erp_server_url: str,
-) -> None:
-    async def call_every_tool() -> tuple[list[Any], list[Any]]:
-        async with Client(erp_server_url) as client:
-            tools = (await client.list_tools()).tools
-            results = [await client.call_tool(*call) for call in CALLS.items()]
-            # An invoice without an order number: accepted as an argument
-            without_order = {**CALLS["create_payable"], "order_number": None}
-            results.append(await client.call_tool("create_payable", without_order))
-        return tools, results
+def call_tools(*calls: tuple[str, dict[str, Any]]) -> list[Any]:
+    """The results of the tools, called one after the other."""
 
-    tools, results = asyncio.run(call_every_tool())
+    async def call_each() -> list[Any]:
+        async with Client(URL) as client:
+            return [await client.call_tool(*call) for call in calls]
+
+    return bounded(lambda: asyncio.run(call_each()))
+
+
+def ask(*calls: tuple[str, dict[str, Any]]) -> list[Any]:
+    """The answers of the tools. A list or a null arrives under "result"."""
+    results = call_tools(*calls)
+    assert not any(result.is_error for result in results), results
+    contents = [result.structured_content for result in results]
+    return [content.get("result", content) for content in contents]
+
+
+def payables() -> list[tuple[Any, ...]]:
+    with erp_database() as erp:
+        return erp.execute(
+            "SELECT payable_id, write_key, invoice_number, payment_date::text,"
+            " amount::text FROM erp.payable"
+        ).fetchall()
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_the_erp_server_names_five_tools() -> None:
+    async def list_tools() -> list[Any]:
+        async with Client(URL) as client:
+            return (await client.list_tools()).tools
+
+    tools = bounded(lambda: asyncio.run(list_tools()))
 
     assert {tool.name: set(tool.input_schema["properties"]) for tool in tools} == {
         name: set(arguments) for name, arguments in CALLS.items()
     }
     assert all(tool.output_schema for tool in tools)
-    for result in results:
-        assert result.is_error
-        assert "not_implemented" in result.content[0].text
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_the_erp_answers_from_the_reference_data() -> None:
+    supplier = {
+        "cnpj": "00000014000100",
+        "name": "Metalúrgica Fictícia do Vale Ltda.",
+        "active": True,
+    }
+
+    answers = ask(
+        ("get_supplier", {"cnpj": "00000014000100"}),
+        ("get_supplier", {"name": "  metalurgica   FICTICIA do vale ltda. "}),
+        ("get_supplier", {"cnpj": "00000000000000"}),
+        ("get_order", {"order_number": "po 4471"}),
+        ("get_order", {"order_number": "PO-0000"}),
+        ("get_receipts", {"order_number": "PO4471"}),
+    )
+
+    assert answers == [
+        supplier,
+        supplier,
+        None,
+        {
+            "supplier_cnpj": "00000014000100",
+            "status": "open",
+            "total": "5900.00",
+            "lines": [
+                {"item": "P-204", "quantity": "50.000", "unit_price": "118.0000"}
+            ],
+        },
+        None,
+        [{"item": "P-204", "quantity": "50.000"}],
+    ]
+
+
+@pytest.mark.parametrize("order_number", ["PO4471", None])
+@pytest.mark.usefixtures("erp_server")
+def test_a_write_key_that_exists_returns_the_same_payable(
+    order_number: str | None,
+) -> None:
+    arguments = CALLS["create_payable"] | {"order_number": order_number}
+    create = ("create_payable", arguments)
+    listed = (
+        "list_payables",
+        {"supplier_cnpj": "00000014000100", "invoice_number": "000819"},
+    )
+
+    first, second, payables = ask(create, create, listed)
+
+    assert first["created"] is True
+    assert second == {"payable_id": first["payable_id"], "created": False}
+    assert payables == [
+        {
+            "payable_id": first["payable_id"],
+            "supplier_cnpj": "00000014000100",
+            "invoice_number": "819",
+            "order_number": order_number,
+            "amount": "5900.00",
+            "payment_date": "2026-12-21",
+        }
+    ]
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_what_the_erp_does_not_have_is_null_or_empty() -> None:
+    answers = ask(
+        ("get_supplier", {"name": "Fornecedor Que Não Existe"}),
+        ("get_receipts", {"order_number": "PO-0000"}),
+        ("list_payables", {"supplier_cnpj": SUPPLIER, "invoice_number": "0"}),
+    )
+
+    assert answers == [None, [], []]
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_a_name_that_two_suppliers_share_is_null() -> None:
+    with erp_database() as erp:
+        erp.execute(
+            "INSERT INTO erp.supplier (cnpj, name) VALUES"
+            " ('00000000000001', 'Fornecedor Repetido'),"
+            " ('00000000000002', 'FORNECEDOR  repetido')"
+        )
+
+    assert ask(("get_supplier", {"name": "fornecedor repetido"})) == [None]
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_the_supplier_tool_says_when_a_name_answers_null() -> None:
+    async def list_tools() -> list[Any]:
+        async with Client(URL) as client:
+            return (await client.list_tools()).tools
+
+    tools = bounded(lambda: asyncio.run(list_tools()))
+    description = next(t.description for t in tools if t.name == "get_supplier")
+
+    assert "exactly one" in " ".join((description or "").split())
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_a_payable_for_an_unknown_supplier_is_a_tool_error() -> None:
+    unknown = CALLS["create_payable"] | {"supplier_cnpj": "00000000000000"}
+
+    (result,) = call_tools(("create_payable", unknown))
+
+    assert result.is_error
+    assert payables() == []
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_the_write_key_alone_makes_the_payable_one() -> None:
+    first = CALLS["create_payable"]
+    changed = first | {"payment_date": "2027-01-15", "invoice_number": "820"}
+
+    created, repeated = ask(("create_payable", first), ("create_payable", changed))
+
+    assert repeated == {"payable_id": created["payable_id"], "created": False}
+    assert payables() == [
+        (created["payable_id"], first["write_key"], "819", "2026-12-21", "5900.00")
+    ]
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_two_calls_at_once_with_one_key_make_one_payable() -> None:
+    async def create() -> Any:
+        async with Client(URL) as client:
+            return await client.call_tool("create_payable", CALLS["create_payable"])
+
+    async def create_two() -> list[Any]:
+        return await asyncio.gather(create(), create())
+
+    results = bounded(lambda: asyncio.run(create_two()))
+
+    assert not any(result.is_error for result in results), results
+    answers = [result.structured_content for result in results]
+    assert sorted(answer["created"] for answer in answers) == [False, True]
+    assert answers[0]["payable_id"] == answers[1]["payable_id"]
+    assert len(payables()) == 1
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"amount": "NaN"},
+        {"amount": "Infinity"},
+        {"amount": "-Infinity"},
+        {"amount": "0"},
+        {"amount": "0.00"},
+        {"amount": "-5900.00"},
+        {"amount": "1.005"},
+        {"amount": "5900,00"},
+        {"amount": "abc"},
+        {"amount": ""},
+        {"write_key": ""},
+        {"write_key": "  \t "},
+    ],
+    ids=repr,
+)
+@pytest.mark.usefixtures("erp_server")
+def test_a_refused_amount_or_key_writes_nothing(change: dict[str, str]) -> None:
+    (result,) = call_tools(("create_payable", CALLS["create_payable"] | change))
+
+    assert result.is_error
+    assert payables() == []
+
+
+@pytest.mark.parametrize("amount", ["5900", "0.01", "5900.5"])
+@pytest.mark.usefixtures("erp_server")
+def test_an_amount_with_at_most_two_decimals_is_stored(amount: str) -> None:
+    ask(("create_payable", CALLS["create_payable"] | {"amount": amount}))
+
+    ((*_, stored),) = payables()
+    assert Decimal(stored) == Decimal(amount)
+
+
+def test_the_erp_server_gives_up_on_a_database_that_does_not_answer() -> None:
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        # libpq connects here instead of the address of erp-db
+        address = {
+            "PGHOSTADDR": "127.0.0.1",
+            "PGPORT": str(silent.getsockname()[1]),
+            "ERP_DB_PASSWORD": ERP_PASSWORD,
+        }
+        finished = subprocess.run(
+            [sys.executable, "-c", "from erp import server; server._connect()"],
+            cwd=ROOT,
+            env={**os.environ, **address},
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+
+    assert finished.returncode != 0
+    assert "ConnectionTimeout" in finished.stderr
+
+
+def call_erp(tool: str, **arguments: Any) -> Any:
+    return bounded(lambda: asyncio.run(erp_client.call(tool, **arguments)))
+
+
+@pytest.fixture
+def erp_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "ERP_URL", URL)
+
+
+@pytest.mark.usefixtures("erp_server", "erp_url")
+def test_the_client_reads_and_writes() -> None:
+    supplier = call_erp("get_supplier", cnpj=SUPPLIER)
+    nobody = call_erp("get_supplier", cnpj="00000000000000")
+    receipts = call_erp("get_receipts", order_number="PO4471")
+    created = call_erp("create_payable", **CALLS["create_payable"])
+
+    assert supplier["cnpj"] == SUPPLIER
+    assert nobody is None
+    assert receipts == [{"item": "P-204", "quantity": "50.000"}]
+    assert created["created"] is True
+    assert len(payables()) == 1
+
+
+@pytest.mark.usefixtures("erp_url")
+def test_the_client_says_that_a_stopped_erp_is_unavailable(
+    erp_server: ErpServer,
+) -> None:
+    erp_server.stop()
+
+    with pytest.raises(erp_client.ErpUnavailable):
+        call_erp("get_order", order_number="PO4471")
+
+
+def test_the_client_gives_up_on_an_erp_that_never_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(erp_client, "TIMEOUT_SECONDS", 1)
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        port = silent.getsockname()[1]
+        monkeypatch.setattr(settings, "ERP_URL", f"http://127.0.0.1:{port}/mcp")
+        started = time.monotonic()
+
+        with pytest.raises(erp_client.ErpUnavailable):
+            call_erp("get_order", order_number="PO4471")
+
+        assert time.monotonic() - started < 4
+
+
+@pytest.mark.usefixtures("erp_server", "erp_url")
+def test_the_client_says_that_a_tool_error_is_unavailable() -> None:
+    refused = CALLS["create_payable"] | {"supplier_cnpj": "00000000000000"}
+
+    with pytest.raises(erp_client.ErpUnavailable, match="create_payable"):
+        call_erp("create_payable", **refused)
+
+
+def test_the_reference_data_is_loaded_once(erp_server: ErpServer) -> None:
+    def counts() -> list[Any]:
+        tables = ("supplier", "purchase_order", "order_line", "receipt")
+        with erp_database() as erp:
+            return [
+                erp.execute(f"SELECT count(*) FROM erp.{table}").fetchone()
+                for table in tables
+            ]
+
+    first = counts()
+    erp_server.stop()
+    erp_server.start()
+
+    assert counts() == first
+    assert all(count > 0 for (count,) in first)
