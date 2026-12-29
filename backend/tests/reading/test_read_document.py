@@ -691,3 +691,72 @@ def test_a_file_with_nothing_to_read_is_a_reading_error(
     assert reading.status == RunStatus.reading_error
     assert (reading.pages_received, reading.pages_read) == (received, 0)
     assert (reading.fields, reading.model_calls, model.asked) == ([], [], [])
+
+
+NUMBERS = ("quantity", "unit_price", "line_total")
+
+
+def cells_at(y: float, *cells: tuple[float, str]) -> list[Write | Box]:
+    return [Write(x, y, words) for x, words in cells]
+
+
+def line_states(reading: Reading, *names: str) -> list[FieldState]:
+    return state_of(reading, *(f"lines.1.{name}" for name in names))
+
+
+def wrapped_row(quantity_y: float, *amounts: tuple[float, str]) -> bytes:
+    """A description on two lines, and then the quantity cell and the amounts."""
+    return make_pdf(
+        [
+            Write(40, 680, "P-204"),
+            Write(110, 680, "Flange usinada"),
+            Write(110, 668, "modelo pesado"),
+            Write(300, quantity_y, "36 cx"),
+            *cells_at(680, *amounts),
+        ]
+    )
+
+
+SIX_COLUMNS = ((390, "18,9000"), (470, "680,40"), (540, "680,40"))
+FIVE_COLUMNS = ((390, "18,90"), (480, "680,40"))
+
+
+# Beside the first line, centred between the two, and below both
+@pytest.mark.parametrize("quantity_y", [680, 674, 656])
+@pytest.mark.parametrize(
+    ("amounts", "numbers", "total"),
+    [
+        (SIX_COLUMNS, ("18,9000", "680,40", "680,40"), "found"),
+        (FIVE_COLUMNS, ("18,90", "680,40", None), "missing"),
+    ],
+)
+def test_a_wrapped_description_that_took_the_quantity_cell_is_doubted(
+    model: FakeModel,
+    quantity_y: float,
+    amounts: tuple[tuple[float, str], ...],
+    numbers: tuple[str | None, ...],
+    total: str,
+) -> None:
+    row = {
+        "item": "P-204",
+        "description": "Flange usinada modelo pesado 36 cx",
+        **dict(zip(NUMBERS, numbers, strict=True)),
+    }
+    model.reply = answer(lines=[row])
+
+    reading = read(wrapped_row(quantity_y, *amounts))
+
+    assert line_states(reading, "description", *NUMBERS) == ["unclear"] * 3 + [total]
+
+
+@pytest.mark.parametrize("quantity_y", [680, 674, 656])
+def test_a_wrapped_description_alone_is_found(
+    model: FakeModel, quantity_y: float
+) -> None:
+    model.reply = answer(lines=line(1)[:1])
+
+    reading = read(wrapped_row(quantity_y, (390, "18,9000"), (480, "680,40")))
+
+    assert line_states(reading, "description", "unit_price", "line_total") == (
+        [FieldState.found] * 3
+    )

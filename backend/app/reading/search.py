@@ -49,11 +49,11 @@ def _lines(chars: list[Char]) -> list[list[Char]]:
 
 def _gap(last: Char, char: Char) -> str:
     """What stands between two words of a page: a space when they are close on one
-    line, a tab when far apart on it, and a newline when on two lines."""
-    if not same_line(last, char):
-        return "\n"
-    close = last.box[0] <= char.box[0] and char.box[0] - last.box[2] <= last.size
-    return " " if close else "\t"
+    line, a newline when the second is on a next line, and else a tab."""
+    near = char.box[0] - last.box[2] <= last.size  # not far to the right
+    if not same_line(last, char):  # a next line is lower, and not far off
+        return "\n" if char.y < last.y and near else "\t"
+    return " " if near and last.box[0] <= char.box[0] else "\t"
 
 
 class Text:
