@@ -12,7 +12,15 @@ from app.checks import BUILT, CheckOutput, ContractTerm, Facts
 from app.statuses import CheckOutcome, DocumentType, Finding, Reason, Rule, RunStatus
 from tests.checks import make
 from tests.checks.labelled import LIMIT_VALUES, PASSAGES
-from tests.checks.make import MISSING, OTHER, UNCLEAR, change, term
+from tests.checks.make import (
+    MISSING,
+    OTHER,
+    READ_AMENDMENT_NUMBERS,
+    UNCLEAR,
+    UNREAD_AMENDMENT_NUMBERS,
+    change,
+    term,
+)
 
 CT031 = term()
 
@@ -521,6 +529,21 @@ def test_an_amendment_number_that_does_not_parse(value: str) -> None:
     given_facts = amendment({**NEW_PRICE, "amendment_number": value})
 
     assert outcome(given_facts) == cannot(Reason.data_unclear)
+
+
+@pytest.mark.parametrize(("value", "number"), READ_AMENDMENT_NUMBERS)
+def test_an_amendment_number_from_1_to_999999(value: str, number: int) -> None:  # noqa: ARG001
+    given_facts = amendment({**NEW_PRICE, "amendment_number": value})
+
+    assert outcome(given_facts) == PASS
+
+
+@pytest.mark.parametrize(("value", "loose"), UNREAD_AMENDMENT_NUMBERS)
+def test_another_amendment_number_is_unclear(value: str, loose: int) -> None:  # noqa: ARG001
+    given_facts = amendment({**NEW_PRICE, "amendment_number": value})
+
+    assert outcome(given_facts) == cannot(Reason.data_unclear)
+    assert k8(given_facts).findings[0].fields == ["amendment_number"]
 
 
 def test_an_amendment_that_changes_nothing() -> None:

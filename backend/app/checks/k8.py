@@ -7,6 +7,7 @@ from app.checks import CheckOutput, Facts, SupplierFacts
 from app.checks.common import (
     Report,
     Values,
+    as_amendment_number,
     as_date,
     as_decimal,
     as_number,
@@ -157,7 +158,7 @@ def _supplier(
 
 
 def _whole(text: str, sign: str = "") -> int | None:
-    """At most 6 digits: a longer number of days or of an amendment is not real."""
+    """At most 6 digits: a longer number of days is not real."""
     return int(text) if re.fullmatch(sign + r"[0-9]{1,6}", text.strip()) else None
 
 
@@ -175,7 +176,7 @@ def _contract(report: Report) -> Shown:
     term, no_term = read(reading, "payment_term_days", _days)
     header = [("number", no_number), ("valid_from", no_start)]
     if amendment:
-        _, problem = read(reading, "amendment_number", _whole)
+        _, problem = read(reading, "amendment_number", as_amendment_number)
         header.append(("amendment_number", problem))
     for name, problem in [*header, *zip(CHANGES, (no_end, no_term), strict=True)]:
         # An amendment states an end or a term only when it changes it

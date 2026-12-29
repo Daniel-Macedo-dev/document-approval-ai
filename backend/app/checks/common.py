@@ -34,6 +34,12 @@ def as_number(text: str) -> str | None:
     return (kept.lstrip("0") or "0") if kept else None
 
 
+def as_amendment_number(text: str) -> int | None:
+    """From 1 to 999999, in the digits 0 to 9, with spaces around allowed."""
+    digits = re.fullmatch(r" *0*([1-9][0-9]{0,5}) *", text)
+    return int(digits[1]) if digits else None
+
+
 def as_decimal(text: str) -> Decimal | None:
     plain = re.fullmatch(r"-?[0-9]{1,12}(\.[0-9]{1,6})?", text)
     return Decimal(text) if plain else None
