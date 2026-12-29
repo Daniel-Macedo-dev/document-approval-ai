@@ -17,6 +17,17 @@ esac
 
 cd "$(dirname "$0")/.."
 
+# An unknown page matches no capture, so it is refused before any is deleted
+if [[ $1 == shots && ${2-all} != all ]]; then
+  # The first word of each entry of the list, however the lines are wrapped
+  names=$(sed -n '/^export const shots/,/^]/p' frontend/tests/shots.pages.ts |
+    tr -d '[:space:]' | grep -o '\["[a-z-]*"' | tr -d '["' | sort -u)
+  if ! grep -qxF -- "$2" <<<"$names"; then
+    echo "shots: no page is named '$2'. Valid names: all ${names//$'\n'/ }" >&2
+    exit 2
+  fi
+fi
+
 env_files=(--env-file .env.example)
 if [[ -f .env ]]; then env_files+=(--env-file .env); fi
 
