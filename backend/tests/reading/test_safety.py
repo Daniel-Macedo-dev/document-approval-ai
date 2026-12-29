@@ -2,6 +2,8 @@
 
 import hashlib
 import io
+import re
+import struct
 import subprocess
 import sys
 import time
@@ -11,10 +13,13 @@ import zlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import openpyxl
 import pypdfium2
 import pytest
+from openpyxl.chart import BarChart, Reference
+from openpyxl.comments import Comment
 from openpyxl.workbook import Workbook
 
 from app.core.config import settings
@@ -498,6 +503,341 @@ def test_every_document_of_the_data_is_accepted(
 
 def test_the_data_has_its_63_files() -> None:
     assert len(FILES) == 30 + 18 + 15
+
+
+BOOK = "xl/workbook.xml"
+BOOK_RELS = "xl/_rels/workbook.xml.rels"
+ROOT_RELS = "_rels/.rels"
+TEXTS = "xl/sharedStrings.xml"
+EXTRA = "xl/extra.bin"
+SHEETML = "application/vnd.openxmlformats-officedocument.spreadsheetml."
+MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+ID = f"{{{OFFICE}}}id"
+
+
+def changed(data: bytes, old: str, new: str) -> bytes:
+    assert old.encode() in data
+    return data.replace(old.encode(), new.encode())
+
+
+def removed(data: bytes, pattern: str) -> bytes:
+    """The XML without the one element that fits the pattern."""
+    left, count = re.subn(pattern.encode(), b"", data)
+    assert count == 1
+    return left
+
+
+def moved(name: str) -> bytes:
+    """A workbook whose main part has this name, with relations and types in step."""
+    parts = parts_of(workbook(2))
+    folder, _, base = name.rpartition("/")
+    relations = re.sub(rb'Target="(?!/)', b'Target="/xl/', parts.pop(BOOK_RELS))
+    parts[f"{folder}/_rels/{base}.rels"] = relations
+    parts[name] = parts.pop(BOOK)
+    parts[ROOT_RELS] = changed(parts[ROOT_RELS], BOOK, name)
+    parts[TYPES] = changed(parts[TYPES], f'"/{BOOK}"', f'"/{name}"')
+    return package(parts)
+
+
+def typed_by_default() -> bytes:
+    """A workbook whose main type comes from `Default`, not from `Override`."""
+    types = parts_of(workbook())[TYPES]
+    types = removed(types, r'<Override[^>]*"/xl/workbook\.xml"[^>]*/>')
+    types = changed(types, '"application/xml"', f'"{SHEETML}sheet.main+xml"')
+    return with_parts({TYPES: types})
+
+
+def with_tabs(change: Callable[[ElementTree.Element], object]) -> bytes:
+    """A workbook of two tabs, with its list of tabs changed."""
+    parts = parts_of(workbook(2))
+    root = ElementTree.fromstring(parts[BOOK])
+    listed = root.find(f"{{{MAIN}}}sheets")
+    assert listed is not None
+    change(listed)
+    return package(parts | {BOOK: ElementTree.tostring(root)})
+
+
+def without_tab(*, override: bool) -> bytes:
+    """A workbook of two tabs that lacks the part of the first one it names."""
+    parts = parts_of(workbook(2))
+    del parts[FIRST_TAB]
+    if not override:
+        parts[TYPES] = removed(parts[TYPES], r'<Override[^>]*sheet1\.xml"[^>]*/>')
+    return package(parts)
+
+
+def with_texts(
+    *, relation: bool = False, override: bool = False, part: bool = False
+) -> bytes:
+    """A workbook of one number that says it has shared texts, or holds them."""
+    book = openpyxl.Workbook()
+    book.worksheets[0]["A1"] = 1  # no cell needs a shared text
+    parts = parts_of(saved(book))
+    parts.pop(TEXTS, None)
+    types = re.sub(rb'<Override[^>]*sharedStrings\.xml"[^>]*/>', b"", parts[TYPES])
+    rels = re.sub(rb"<Relationship [^>]*sharedStrings[^>]*/>", b"", parts[BOOK_RELS])
+    if override:
+        kind = f'ContentType="{SHEETML}sharedStrings+xml"'
+        added = f'<Override PartName="/{TEXTS}" {kind}/></Types>'
+        types = changed(types, "</Types>", added)
+    if relation:
+        kind = f'Type="{OFFICE}/sharedStrings"'
+        added = f'<Relationship Id="rId99" {kind} Target="/{TEXTS}"/></Relationships>'
+        rels = changed(rels, "</Relationships>", added)
+    if part:
+        parts[TEXTS] = f'<sst xmlns="{MAIN}"/>'.encode()
+    return package(parts | {TYPES: types, BOOK_RELS: rels})
+
+
+class OneWay(io.BytesIO):
+    """A target that cannot go back, as a network stream."""
+
+    def tell(self) -> int:
+        raise OSError("no way back")
+
+
+def rewritten(method: int, *, streamed: bool = False, zip64: bool = False) -> bytes:
+    """A workbook written by Python, with a folder entry and an empty part."""
+    buffer = OneWay() if streamed else io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", method) as made:
+        made.writestr("xl/media/", b"")
+        made.writestr("xl/media/empty.bin", b"")
+        for name, data in parts_of(workbook()).items():
+            info = zipfile.ZipInfo(name)
+            info.compress_type = method
+            with made.open(info, "w", force_zip64=zip64) as target:
+                target.write(data)
+    return buffer.getvalue()
+
+
+def listed_as(
+    method: int, data: bytes, listed: dict[str, int], *, streamed: bool = False
+) -> bytes:
+    """A workbook with one more part, listed with these values in place of its own."""
+    buffer = OneWay() if streamed else io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", method) as made:
+        for name, part in parts_of(workbook()).items():
+            made.writestr(name, part)
+        made.writestr(EXTRA, data)
+        info = made.getinfo(EXTRA)  # the list is written as the file is closed
+        for field, value in listed.items():
+            setattr(info, field, value)
+    return buffer.getvalue()
+
+
+ZEROS = {"compress_size": 0, "file_size": 0, "CRC": 0}
+
+
+def junk_after_stream() -> bytes:
+    """A packed size that counts bytes after the end of the packed data."""
+    squeeze = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+    data = squeeze.compress(b"true") + squeeze.flush() + b"junk"
+    listed = {
+        "compress_type": zipfile.ZIP_DEFLATED,
+        "file_size": 4,
+        "CRC": zlib.crc32(b"true"),
+    }
+    return listed_as(zipfile.ZIP_STORED, data, listed)
+
+
+def extra_named(header: str, other: str, data: bytes) -> bytes:
+    """A workbook with one more part, which its Unicode extra field names too."""
+    field = struct.pack("<BL", 1, zlib.crc32(header.encode())) + other.encode()
+    info = zipfile.ZipInfo(header)
+    info.extra = struct.pack("<2H", 0x7075, len(field)) + field
+    buffer = io.BytesIO()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # of a name used twice
+        with zipfile.ZipFile(buffer, "w") as made:
+            for name, part in parts_of(workbook()).items():
+                made.writestr(name, part)
+            made.writestr(info, data)
+    return buffer.getvalue()
+
+
+def main_type(value: str) -> bytes:
+    """A workbook whose main part is said to be of this content type."""
+    types = parts_of(workbook())[TYPES]
+    return with_parts({TYPES: changed(types, f"{SHEETML}sheet.main+xml", value)})
+
+
+def rich_workbook() -> bytes:
+    """Thirteen tabs: a chart, a comment, a link out, a hidden and a chart tab."""
+    book = openpyxl.Workbook()
+    first = book.worksheets[0]
+    first.append(["Código", 1])
+    first["A1"].comment = Comment("Conferido", "Recebimento")
+    first["B1"].hyperlink = "https://example.com/"
+    for target in (first, book.create_chartsheet()):
+        chart = BarChart()
+        chart.add_data(Reference(first, min_col=2, min_row=1, max_row=1))
+        target.add_chart(chart)
+    book.create_sheet().sheet_state = "hidden"
+    for _ in range(10):
+        book.create_sheet()
+    return saved(book)
+
+
+@pytest.mark.parametrize(
+    ("build", "tabs"),
+    [
+        pytest.param(lambda: moved("xl/workbook2.xml"), 2, id="main-other-name"),
+        pytest.param(lambda: moved("xl/Workbook.xml"), 2, id="main-other-case"),
+        pytest.param(lambda: moved("book/main.xml"), 2, id="main-other-folder"),
+        pytest.param(typed_by_default, 1, id="main-type-by-default"),
+        pytest.param(lambda: with_tabs(lambda listed: None), 2, id="every-tab"),
+        pytest.param(rich_workbook, 13, id="rich"),
+        pytest.param(
+            lambda: with_texts(relation=True, override=True, part=True),
+            1,
+            id="shared-texts",
+        ),
+        pytest.param(lambda: rewritten(zipfile.ZIP_STORED), 1, id="stored"),
+        pytest.param(lambda: rewritten(zipfile.ZIP_DEFLATED), 1, id="deflated"),
+        pytest.param(
+            lambda: rewritten(zipfile.ZIP_STORED, streamed=True),
+            1,
+            id="stored-to-a-stream",
+        ),
+        pytest.param(
+            lambda: rewritten(zipfile.ZIP_DEFLATED, streamed=True),
+            1,
+            id="deflated-to-a-stream",
+        ),
+        pytest.param(
+            lambda: rewritten(zipfile.ZIP_DEFLATED, zip64=True), 1, id="zip64"
+        ),
+        pytest.param(
+            lambda: rewritten(zipfile.ZIP_DEFLATED, streamed=True, zip64=True),
+            1,
+            id="zip64-to-a-stream",
+        ),
+        pytest.param(
+            lambda: extra_named(EXTRA, EXTRA, b"x"), 1, id="same-name-in-extra"
+        ),
+    ],
+)
+def test_an_ordinary_workbook_is_accepted(
+    build: Callable[[], bytes], tabs: int
+) -> None:
+    assert safety.check(build(), SHEET, "a.xlsx") == tabs
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        pytest.param(lambda: without_tab(override=True), id="tab-missing"),
+        pytest.param(lambda: without_tab(override=False), id="tab-missing-by-relation"),
+        pytest.param(
+            lambda: with_tabs(lambda tabs: tabs[0].attrib.pop(ID)), id="tab-with-no-id"
+        ),
+        pytest.param(
+            lambda: with_tabs(lambda tabs: tabs[0].set(ID, "rId99")),
+            id="tab-with-unknown-id",
+        ),
+        pytest.param(
+            lambda: with_tabs(lambda tabs: tabs[1].set(ID, tabs[0].get(ID, ""))),
+            id="two-tabs-on-one-part",
+        ),
+        pytest.param(
+            lambda: with_tabs(lambda tabs: tabs.remove(tabs[1])), id="tab-not-named"
+        ),
+        pytest.param(
+            lambda: with_texts(relation=True), id="shared-texts-missing-by-relation"
+        ),
+        pytest.param(
+            lambda: with_texts(override=True), id="shared-texts-missing-by-type"
+        ),
+        pytest.param(
+            lambda: with_texts(relation=True, part=True), id="shared-texts-not-typed"
+        ),
+        pytest.param(
+            lambda: listed_as(zipfile.ZIP_STORED, b"held", ZEROS), id="zeros-stored"
+        ),
+        pytest.param(
+            lambda: listed_as(zipfile.ZIP_DEFLATED, b"held", ZEROS), id="zeros-deflated"
+        ),
+        pytest.param(
+            lambda: listed_as(zipfile.ZIP_DEFLATED, b"held", ZEROS, streamed=True),
+            id="zeros-to-a-stream",
+        ),
+        pytest.param(
+            lambda: listed_as(
+                zipfile.ZIP_STORED,
+                b"held",
+                {"compress_size": 3, "file_size": 3, "CRC": zlib.crc32(b"hel")},
+            ),
+            id="packed-size-short",
+        ),
+        pytest.param(junk_after_stream, id="packed-size-long"),
+        pytest.param(
+            lambda: extra_named(TYPES, "xl/other.xml", macro_types()),
+            id="one-name-hidden-by-extra",
+        ),
+        pytest.param(
+            lambda: extra_named("xl/other.xml", TYPES, macro_types()),
+            id="one-name-made-by-extra",
+        ),
+    ],
+)
+def test_a_workbook_that_lies_about_its_parts_is_damaged(
+    build: Callable[[], bytes],
+) -> None:
+    assert refusal(build(), SHEET) == "damaged"
+
+
+@pytest.mark.parametrize(
+    ("build", "detail"),
+    [
+        pytest.param(
+            lambda: main_type(f"{SHEETML}template.main+xml"),
+            "wrong_type",
+            id="template",
+        ),
+        pytest.param(
+            lambda: main_type("application/vnd.ms-excel.sheet.macroEnabled.main+xml"),
+            "macros",
+            id="with-macros",
+        ),
+        pytest.param(
+            lambda: main_type(
+                "application/vnd.ms-excel.template.macroEnabled.main+xml"
+            ),
+            "macros",
+            id="template-with-macros",
+        ),
+        pytest.param(
+            lambda: main_type("application/vnd.ms-excel.addin.macroEnabled.main+xml"),
+            "macros",
+            id="add-in",
+        ),
+        pytest.param(
+            lambda: main_type(
+                "application/vnd.ms-excel.sheet.binary.macroEnabled.main"
+            ),
+            "macros",
+            id="binary",
+        ),
+        pytest.param(
+            lambda: main_type("application/xml"), "wrong_type", id="other-type"
+        ),
+        pytest.param(
+            lambda: with_type("xl/other/book.xml", f"{SHEETML}template.main+xml"),
+            "wrong_type",
+            id="template-beside-the-workbook",
+        ),
+        pytest.param(
+            lambda: with_type("xl/other/book.xml", f"{SHEETML}sheet.main+xml"),
+            "wrong_type",
+            id="two-workbooks",
+        ),
+    ],
+)
+def test_only_the_ordinary_workbook_type_is_taken(
+    build: Callable[[], bytes], detail: str
+) -> None:
+    assert refusal(build(), SHEET) == detail
 
 
 @pytest.mark.parametrize(

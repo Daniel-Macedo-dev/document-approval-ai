@@ -9,11 +9,14 @@ import io
 import json
 import logging
 import os
+import posixpath
 import re
+import struct
 import subprocess
 import sys
 import threading
 import zipfile
+import zlib
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -26,6 +29,15 @@ _OLE = bytes.fromhex("d0cf11e0a1b11ae1")  # an Office file locked by a password
 _UNSTORABLE = re.compile(r"[\x00\ud800-\udfff]")  # no database text holds these
 _MACRO_PART = re.compile(r"(^|[/\\])vbaProject\.bin$|^xl/macrosheets/", re.IGNORECASE)
 _MACRO_TYPES = ("macroenabled", "macrosheet", "vbaproject")  # in a content type
+_SPREADSHEET = "application/vnd.openxmlformats-officedocument.spreadsheetml."
+_WORKBOOK = _SPREADSHEET + "sheet.main+xml"  # the only main type that is taken
+_TEMPLATE = _SPREADSHEET + "template.main+xml"
+_TEXTS = _SPREADSHEET + "sharedStrings+xml"
+_TABS = ("worksheet", "chartsheet", "dialogsheet")  # kinds of relation to a tab
+_TAB_TYPES = tuple(f"{_SPREADSHEET}{kind}+xml" for kind in _TABS)
+_MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+_RELATION = "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship"
 
 
 class Unsafe(ValueError):
@@ -73,10 +85,12 @@ def _check_package(content: bytes, max_parts: int, max_unpacked: int) -> None:
             if any(part.compress_type not in methods for part in parts):
                 raise Unsafe("damaged")
             names = {part.filename for part in parts}
-            # Readers disagree on which of two parts of one name they read
-            if len({name.casefold() for name in names}) < len(parts):
+            # Readers disagree on which of two parts of one name they read, and
+            # only some take a name from the Unicode extra field
+            renamed = any(part.filename != part.orig_filename for part in parts)
+            if renamed or len({name.casefold() for name in names}) < len(parts):
                 raise Unsafe("damaged")
-            if not {"[Content_Types].xml", "xl/workbook.xml"} <= names:
+            if "[Content_Types].xml" not in names:
                 raise Unsafe("wrong_type")
             if any(map(_MACRO_PART.search, names)):
                 raise Unsafe("macros")
@@ -86,21 +100,124 @@ def _check_package(content: bytes, max_parts: int, max_unpacked: int) -> None:
         raise Unsafe("damaged")
 
 
-def _check_parts(content: bytes) -> None:
-    """For the child, as this unpacks: each part is sound, and no type runs code."""
+def _check_parts(content: bytes) -> int:
+    """For the child, as this unpacks: each part is sound, and no type runs code.
+
+    Gives the number of tabs that the workbook names.
+    """
     with zipfile.ZipFile(io.BytesIO(content)) as package:
-        for part in package.infolist():
-            # zipfile stops at the declared size: one byte more shows the real one
-            declared, part.file_size = part.file_size, part.file_size + 1
-            with package.open(part) as data:
-                if len(data.read(part.file_size)) != declared:
-                    raise Unsafe("damaged")
+        _check_sizes(content, package)
         types = ElementTree.fromstring(package.read("[Content_Types].xml"))
-    for element in types.iter():
-        # The parsed value: in the bytes, a letter can be written in other ways
-        kind = element.get("ContentType", "").lower()
-        if any(word in kind for word in _MACRO_TYPES):
-            raise Unsafe("macros")
+        for element in types.iter():
+            # The parsed value: in the bytes, a letter can be written in other ways
+            kind = element.get("ContentType", "").lower()
+            if any(word in kind for word in _MACRO_TYPES):
+                raise Unsafe("macros")
+        return _check_workbook(package, types)
+
+
+def _check_sizes(content: bytes, package: zipfile.ZipFile) -> None:
+    """The listed sizes and checksums are those of the bytes that the file holds."""
+    parts = sorted(package.infolist(), key=lambda part: part.header_offset)
+    places = [part.header_offset for part in parts] + [package.start_dir]
+    if places[0]:  # bytes before the first part
+        raise Unsafe("damaged")
+    for part, after in zip(parts, places[1:], strict=True):
+        package.open(part).close()  # the header at that place is of this part
+        name, extra = struct.unpack_from("<2H", content, part.header_offset + 26)
+        start = part.header_offset + 30 + name + extra
+        end = start + part.compress_size
+        data, whole = content[start:end], True
+        if part.compress_type == zipfile.ZIP_DEFLATED and data:  # a folder has none
+            stream = zlib.decompressobj(-zlib.MAX_WBITS)
+            data = stream.decompress(data, part.file_size + 1)
+            whole = stream.eof and not stream.unused_data
+        if (
+            end > after
+            or content[end:after] not in _descriptors(part)  # up to the next part
+            or not whole
+            or (len(data), zlib.crc32(data)) != (part.file_size, part.CRC)
+        ):
+            raise Unsafe("damaged")
+
+
+def _descriptors(part: zipfile.ZipInfo) -> list[bytes]:
+    """What may stand between the bytes of a part and the next part."""
+    if not part.flag_bits & 8:  # written to a stream: the sizes follow the bytes
+        return [b""]
+    values = (part.CRC, part.compress_size, part.file_size)
+    bare = [struct.pack("<3L", *values), struct.pack("<L2Q", *values)]
+    return bare + [b"PK\x07\x08" + each for each in bare]
+
+
+def _relations(package: zipfile.ZipFile, name: str) -> dict[str, tuple[str, str]]:
+    """By id, the kind of each relation of a list and the part that it names."""
+    folder = posixpath.dirname(posixpath.dirname(name))
+    found: dict[str, tuple[str, str]] = {}
+    for element in ElementTree.fromstring(package.read(name)).iter(_RELATION):
+        number, target = element.get("Id", ""), element.get("Target", "")
+        if number in found:
+            raise Unsafe("damaged")
+        if element.get("TargetMode") != "External" and not target.startswith("#"):
+            part = posixpath.normpath(posixpath.join("/", folder, target))[1:]
+            found[number] = (element.get("Type", "").rpartition("/")[2], part)
+    return found
+
+
+def _check_workbook(package: zipfile.ZipFile, types: ElementTree.Element) -> int:
+    """What the package says of itself is what it holds. Gives the tabs it names."""
+    names = set(package.namelist())
+    declared: dict[str, str] = {}  # the content type of each part named
+    defaults: dict[str, str] = {}  # and of each extension
+    for element in types:
+        kind = element.get("ContentType", "")
+        if (named_part := element.get("PartName")) is None:
+            defaults[element.get("Extension", "").lower()] = kind
+        elif (part := named_part.removeprefix("/")) in declared:
+            raise Unsafe("damaged")
+        else:
+            declared[part] = kind
+    relations = {
+        name: _relations(package, name) for name in names if name.endswith(".rels")
+    }
+    targets = {part for each in relations.values() for _, part in each.values()}
+    if not targets | set(declared) <= names:
+        raise Unsafe("damaged")
+
+    # The workbook is found by its relation and its type, never by its name
+    root = relations.get("_rels/.rels", {}).values()
+    mains = [part for kind, part in root if kind == "officeDocument"]
+    if len(mains) != 1:
+        raise Unsafe("wrong_type")
+    main = mains[0]
+    extension = posixpath.splitext(main)[1][1:].lower()
+    others = [kind for part, kind in declared.items() if part != main]
+    # openpyxl takes a part by its type: no other may look like the workbook
+    if (
+        declared.get(main, defaults.get(extension)) != _WORKBOOK
+        or _WORKBOOK in others
+        or _TEMPLATE in others
+    ):
+        raise Unsafe("wrong_type")
+    if main not in declared and main != "xl/workbook.xml":
+        raise Unsafe("damaged")  # typed by default, openpyxl looks only there
+
+    folder, base = posixpath.split(main)
+    book = relations.get(posixpath.join(folder, "_rels", f"{base}.rels"), {})
+    texts = [part for part, kind in declared.items() if kind == _TEXTS]
+    used = {part for kind, part in book.values() if kind == "sharedStrings"}
+    if len(texts) > 1 or not used <= set(texts):
+        raise Unsafe("damaged")
+
+    listed = ElementTree.fromstring(package.read(main))
+    tabs = listed.findall(f"{_MAIN}sheets/{_MAIN}sheet")
+    named = [book.get(tab.get(_ID, ""), ("", ""))[1] for tab in tabs]
+    held = {part for kind, part in book.values() if kind in _TABS}
+    held |= {part for part, kind in declared.items() if kind in _TAB_TYPES}
+    # A tab without its part, two on one part, or a part that no tab names
+    if len(set(named)) < len(named) or set(named) != held:
+        raise Unsafe("damaged")
+    return len(named)
 
 
 def _open_apart(
@@ -146,9 +263,11 @@ def opened(content: bytes, type: DocumentType, max_pages: int) -> int:
 
     try:
         if type == DocumentType.delivery_sheet:
-            _check_parts(content)  # before openpyxl reads any of them
+            named = _check_parts(content)  # before openpyxl reads any of them
             tabs = sheet._tabs(content)
             pages = len(tabs)
+            if pages != named:  # the reader left a tab out, or read another list
+                raise Unsafe("damaged")
             if pages > max_pages:
                 raise Unsafe("too_many_pages")
             # The reader holds the joined text of all tabs at once: it has to fit
