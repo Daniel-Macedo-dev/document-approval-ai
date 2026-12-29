@@ -53,7 +53,7 @@ The parts of the platform agree on these. Code follows them, and a change to the
 
 ### Tables
 
-The models define these tables, except `activity`, which is still planned. Only the upload, the steps up to a person's decision, the decisions and refused calls fill them so far.
+The models define these tables, except `activity` and `transaction`, which come from PostgreSQL-Audit. Only the upload, the steps up to a person's decision, the decisions and refused calls fill the tables of the models so far; database triggers fill `activity` (see "Record of changes").
 
 | Table | Fields |
 |---|---|
@@ -71,7 +71,8 @@ The models define these tables, except `activity`, which is still planned. Only 
 | `model_call` | `run_id`, `step`, `model`, `tokens_in`, `tokens_out`, `cost`, `latency_ms`, `status` |
 | `denied_attempt` | `at`, `person_id`, `action`, `case_id`, `reason` |
 | `sheet_layout` | `supplier_cnpj`, `header_fingerprint`, `columns`, `confirmed_by`, `confirmed_at` |
-| `activity` | created and filled by PostgreSQL-Audit: table, old and new values, person, time |
+| `activity` | filled by database triggers: table, verb, old and changed values, time, `transaction_id` |
+| `transaction` | the author of the changes of one database transaction: `actor_id` |
 
 The ERP is separate, with its own tables: `supplier`, `purchase_order`, `order_line`, `receipt` and `payable`.
 
@@ -116,10 +117,28 @@ The names inside `expected`, `found` and `difference` in K1, K2, K3, K4, K5, K6,
 | K7 | `earlier_documents` | the earlier case: `case_id`, `number`, `received_at`, `status`; or the payable: `payable_id`, `number`, `amount`, `payment_date`; on a pass `earlier_documents`, `number` | |
 | K8 | `pages`; `max_items`; `due_date` (invoice); `contract` (amendment); `valid_from` when the end is before it | `pages_read`; `items`; `due_date` (invoice); `valid_from`, `valid_until`, `payment_term_days` (contract, amendment); `unit_price` of zero or less | `days` |
 
-Two notes on these tables:
+A note on these tables: `cannot_check` never counts as a pass: it always goes to a person. Fictitious tax IDs have invalid check digits so that they cannot belong to a real company. The application will compare them with the ERP and will say that it does not validate the digits.
 
-- The record of changes will come from a library, PostgreSQL-Audit, not from hand-written code. A database permission will let the application add to the record but not change or delete it. The owner of the database still could.
-- `cannot_check` never counts as a pass: it always goes to a person. Fictitious tax IDs have invalid check digits so that they cannot belong to a real company. The application will compare them with the ERP and will say that it does not validate the digits.
+### Record of changes
+
+The database records every change to these tables, also one made outside the application, with PostgreSQL-Audit:
+
+- `work_case`
+- `document`
+- `decision`
+- `policy`
+- `policy_passage`
+- `policy_limit`
+- `contract_term`
+- `sheet_layout`
+- `user`
+
+The limits of the record:
+
+- NOT YET: no change carries an author. That the application names who writes is planned.
+- The password hash is never recorded, so a change of password alone leaves no line.
+- A `TRUNCATE` leaves no line.
+- The application still connects as the owner of the database, so whoever has that access can change or delete the record. A separate database user is planned.
 
 ### API
 

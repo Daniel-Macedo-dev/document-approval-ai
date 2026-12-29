@@ -17,6 +17,7 @@
 | PyJWT | 2.15.1 | MIT | login tokens |
 | pwdlib | 0.4.2 | MIT | password hashing |
 | PostgreSQL | 18, image `pgvector/pgvector:1.0.0-pg18` | not stated | database; its vector extension is used for search by meaning |
+| PostgreSQL-Audit | 0.18.0 | BSD-2 | change record kept by database triggers |
 | React | 19.3.1 | not stated | web application |
 | TypeScript | 6.0.3 | not stated | web application language |
 | Vite | 8.3.8 | not stated | web build |
@@ -53,7 +54,6 @@ None of these is in the repository yet. The versions are those noted when each t
 
 | Tool | Version | Licence | What for |
 |---|---|---|---|
-| PostgreSQL-Audit | 0.18.0 | BSD-2 | change record kept by database triggers |
 | LangGraph | 1.3.6 | MIT | flow of a case |
 | langgraph-checkpoint-postgres | 3.3.0 | MIT | saved state of the flow |
 | Procrastinate | 3.12.0 | MIT | job queue inside PostgreSQL |
