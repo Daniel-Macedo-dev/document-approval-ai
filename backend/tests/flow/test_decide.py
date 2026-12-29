@@ -4,7 +4,7 @@ import asyncio
 from datetime import UTC, datetime
 from functools import partial
 from itertools import product
-from typing import NoReturn
+from typing import Any, NoReturn
 
 import pytest
 from fastapi.testclient import TestClient
@@ -470,25 +470,65 @@ def test_a_case_refused_before_its_graph_paused_still_ends(
 
 
 def break_down(monkeypatch: pytest.MonkeyPatch, broken: str) -> None:
-    """From now on a check, or the gathering of its data, always raises. With
-    "database", a query of the gathering of a decision is refused by the database,
-    which aborts the transaction it is in.
+    """From now on a part of checking again always raises: "check", a check;
+    "gather", the gathering of its data. The others run, in a decision, a query
+    that the database refuses, which aborts the transaction it is in: "database"
+    in the gathering; "comparison" in the comparison with what was seen;
+    "not_run" in what stands for a check that raises; "storing" after the new
+    results are written.
     """
 
     def raising(*_: object) -> NoReturn:
         raise RuntimeError("broken for good")
 
-    async def refused_query(session: Session, _: WorkCase) -> NoReturn:
+    def refused_query(session: Session, *_: object) -> NoReturn:
         session.connection().execute(text("SELECT 1 / 0"))
         raise AssertionError("the database refuses the query")
+
+    async def refused_gathering(session: Session, _: WorkCase) -> NoReturn:
+        refused_query(session)
+
+    record = approving.record_checks
+
+    def recorded_then_refused(session: Session, *results: Any) -> NoReturn:
+        record(session, *results)
+        session.flush()
+        refused_query(session)
 
     if broken == "check":
         monkeypatch.setitem(BUILT, Rule.K3, raising)
     elif broken == "database":
-        monkeypatch.setattr(approving, "gather", refused_query)
+        monkeypatch.setattr(approving, "gather", refused_gathering)
+    elif broken == "comparison":
+        monkeypatch.setattr(approving, "_same_as_seen", refused_query)
+    elif broken == "not_run":
+        monkeypatch.setitem(BUILT, Rule.K3, raising)
+        monkeypatch.setattr(approving, "not_run", refused_query)
+    elif broken == "storing":
+        monkeypatch.setattr(approving, "record_checks", recorded_then_refused)
     else:
         monkeypatch.setattr(flow, "gather", raising)
         monkeypatch.setattr(approving, "gather", raising)
+
+
+def watch_the_lock(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+    """Notes, each time a decision has checked again, with an error or without,
+    whether its transaction still holds the lock of a decision.
+    """
+    real = approving._data_of_now
+    held: list[bool] = []
+    query = text(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 1"
+        " AND pid = pg_backend_pid() AND granted"
+    )
+
+    def then_look(session: Session, case: WorkCase, action: Action) -> Any:
+        code = real(session, case, action)
+        held.append(session.connection().execute(query).scalar_one() == 1)
+        return code
+
+    monkeypatch.setattr(approving, "_data_of_now", then_look)
+    return held
 
 
 @pytest.mark.parametrize("broken", ["check", "gather"])
@@ -549,6 +589,7 @@ def test_what_cannot_be_checked_again_is_not_approved_but_can_be_refused(
     case_id = waiting(ana, readings, reading_of("inv-12"))
     before = stored_results()
     break_down(monkeypatch, broken)
+    held = watch_the_lock(monkeypatch)
 
     assert refused(carla.approve(case_id)) == "not_allowed"
 
@@ -559,6 +600,7 @@ def test_what_cannot_be_checked_again_is_not_approved_but_can_be_refused(
     answer = carla.approve(case_id, action=action)
     assert answer.status_code == 200, answer.text
     assert answer.json()["status"] == AFTER[action]
+    assert held == [True, True]
 
 
 @pytest.mark.parametrize("action", REFUSING)
@@ -795,6 +837,7 @@ def test_what_cannot_be_checked_again_is_not_passed_on(
     bruno = Person(client, Role.reviewer)
     before = stored_results()
     break_down(monkeypatch, broken)
+    held = watch_the_lock(monkeypatch)
 
     answer = bruno.approve(case_id, action=Action.pass_to_approver)
 
@@ -804,3 +847,88 @@ def test_what_cannot_be_checked_again_is_not_passed_on(
     assert status_of(case_id) == CaseStatus.waiting_review
     assert stored_results() == before
     assert bruno.approve(case_id, action=Action.reject).status_code == 200
+    assert held == [True, True]
+
+
+# One decision of each kind that checks again differently
+CHECKED_AGAIN = (Action.approve, Action.pass_to_approver, Action.reject)
+
+
+def at_the_step_of(
+    action: Action,
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+) -> tuple[str, Person, int]:
+    """A case that waits for this decision, who takes it, and the total of the
+    order that from now on gives the case another route.
+    """
+    if action == Action.approve:
+        return waiting(ana, readings, reading_of("inv-12")), carla, 5000
+    order_total(5000)
+    case_id = for_review(ana, readings, reading_of("inv-12"))
+    return case_id, Person(client, Role.reviewer), 5900
+
+
+@pytest.mark.parametrize("broken", ["comparison", "not_run"])
+@pytest.mark.parametrize("action", CHECKED_AGAIN)
+@pytest.mark.usefixtures("erp")
+def test_a_database_error_in_the_comparison_is_answered_and_recorded(
+    action: Action,
+    broken: str,
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    case_id, person, _ = at_the_step_of(action, client, readings, ana, carla)
+    status = status_of(case_id)
+    seen = person.case(case_id)["seen_fingerprint"]
+    before = stored_results()
+    break_down(monkeypatch, broken)
+    held = watch_the_lock(monkeypatch)
+
+    answer = person.approve(case_id, seen, action)
+
+    assert held == [True]
+    assert stored_results() == before
+    if action == Action.reject:  # as when the data cannot be gathered
+        assert answer.status_code == 200, answer.text
+        assert status_of(case_id) == CaseStatus.rejected
+        assert denials(case_id) == []
+        assert decisions() == 1
+    else:
+        assert refused(answer) == "not_allowed"
+        assert status_of(case_id) == status
+        assert denials(case_id) == ["not_allowed"]
+        assert decisions() == 0
+
+
+@pytest.mark.parametrize("action", CHECKED_AGAIN)
+@pytest.mark.usefixtures("erp")
+def test_a_change_that_cannot_be_stored_lets_no_decision_pass(
+    action: Action,
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    case_id, person, total = at_the_step_of(action, client, readings, ana, carla)
+    status = status_of(case_id)
+    seen = person.case(case_id)["seen_fingerprint"]
+    before = stored_results()
+    order_total(total)
+    break_down(monkeypatch, "storing")
+    held = watch_the_lock(monkeypatch)
+
+    answer = person.approve(case_id, seen, action)
+
+    assert refused(answer) == "data_changed"
+    assert held == [True]
+    assert denials(case_id) == ["data_changed"]
+    assert decisions() == 0
+    assert stored_results() == before
+    assert status_of(case_id) == status
