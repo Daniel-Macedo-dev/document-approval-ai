@@ -12,7 +12,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 import react from "@vitejs/plugin-react-swc"
 import { build, type PreviewServer, preview } from "vite"
 
@@ -215,19 +215,45 @@ const expectMarked = (page: Page, place: Place, level: number) =>
     expect(Math.abs(drawn.width - (PAGE_WIDTH * level * 96) / 72)).toBeLessThan(
       2,
     )
-    const scale = drawn.width / PAGE_WIDTH
+    const across = drawn.width / PAGE_WIDTH
+    const down = drawn.height / PAGE_HEIGHT
 
     for (const [i, [left, bottom, right, top]] of place.boxes.entries()) {
       const mark = (await marks(page).nth(i).boundingBox())!
       const off = [
-        mark.x - (drawn.x + left * scale),
-        mark.y - (drawn.y + (PAGE_HEIGHT - top) * scale),
-        mark.x + mark.width - (drawn.x + right * scale),
-        mark.y + mark.height - (drawn.y + (PAGE_HEIGHT - bottom) * scale),
+        mark.x - (drawn.x + left * across),
+        mark.y - (drawn.y + (PAGE_HEIGHT - top) * down),
+        mark.x + mark.width - (drawn.x + right * across),
+        mark.y + mark.height - (drawn.y + (PAGE_HEIGHT - bottom) * down),
       ]
       expect(Math.max(...off.map(Math.abs))).toBeLessThanOrEqual(2)
+      await expectVisibleStyle(marks(page).nth(i))
     }
   }).toPass({ timeout: 10_000 })
+
+/** The mark can be seen: a solid outline, a tint and no transparency. */
+const expectVisibleStyle = async (mark: Locator) => {
+  const style = await mark.evaluate((element) => {
+    const computed = getComputedStyle(element)
+    return {
+      outlineStyle: computed.outlineStyle,
+      outlineWidth: computed.outlineWidth,
+      outlineColor: computed.outlineColor,
+      background: computed.backgroundColor,
+      opacity: computed.opacity,
+      visibility: computed.visibility,
+    }
+  })
+  // A computed colour with no alpha is written rgb(); with alpha, rgba()
+  const alpha = (colour: string) =>
+    colour.startsWith("rgba") ? Number(colour.split(",")[3].slice(0, -1)) : 1
+  expect(style.outlineStyle).toBe("solid")
+  expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThan(0)
+  expect(alpha(style.outlineColor)).toBe(1)
+  expect(alpha(style.background)).toBeGreaterThan(0)
+  expect(style.opacity).toBe("1")
+  expect(style.visibility).toBe("visible")
+}
 
 test("marks each value at its place, at 100% and 175%", async ({ page }) => {
   test.slow() // six captures
@@ -320,5 +346,107 @@ test("the mark follows another place, zoom, scroll and resize", async ({
 
   await show(page, null)
   await expect(marks(page)).toHaveCount(0)
+  check()
+})
+
+// A value broken over two lines: the end of one and the start of the next
+const overTwoLines: Place = {
+  page: 1,
+  boxes: [
+    [300, 410, 560, 420],
+    [40, 398, 120, 408],
+  ],
+}
+
+for (const [width, height, level] of [
+  [720, 720, 1],
+  [1280, 720, 1.75],
+]) {
+  test(`shows all of a value over two lines: ${width}x${height} at ${level * 100}%`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    const { check } = await open(page)
+    await zoomTo(page, level)
+
+    await show(page, overTwoLines)
+    await expectMarked(page, overTwoLines, level)
+    for (const i of [0, 1]) {
+      await expect(marks(page).nth(i)).toBeInViewport({ ratio: 1 })
+    }
+    check()
+  })
+}
+
+test("keeps the first box in view when the whole value does not fit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 720, height: 720 })
+  const { check } = await open(page)
+  await zoomTo(page, 1.75)
+
+  await show(page, overTwoLines)
+  await expectMarked(page, overTwoLines, 1.75) // and the zoom is as it was
+  await expect(marks(page).first()).toBeInViewport({ ratio: 1 })
+  await expect(marks(page).nth(1)).not.toBeInViewport({ ratio: 1 })
+  check()
+})
+
+// Below the page, and to the right of it
+const outsidePage: Box[] = [
+  [100, -60, 160, -50],
+  [610, 510, 640, 520],
+]
+
+for (const box of outsidePage) {
+  test(`draws and scrolls nothing for a box outside the page: ${box}`, async ({
+    page,
+  }) => {
+    const { check } = await open(page)
+    await zoomTo(page, 1)
+    // Away from where a document opens, so that any scroll shows
+    await page.mouse.move(640, 400)
+    await page.mouse.wheel(0, 200)
+    await expect.poll(async () => (await pageBox(page, 1)).y).toBeLessThan(-100)
+    await page.waitForTimeout(500)
+    const before = await pageBox(page, 1)
+
+    await show(page, { page: 1, boxes: [box] })
+    await page.waitForTimeout(500) // time for a scroll, had one been asked
+    await expect(marks(page)).toHaveCount(0)
+    expect(await pageBox(page, 1)).toEqual(before)
+    check()
+  })
+}
+
+test("marks only the box that is on the page", async ({ page }) => {
+  const { check } = await open(page)
+  await zoomTo(page, 1)
+  const onPage: Place = { page: 1, boxes: [places[2].boxes[0]] }
+
+  await show(page, { page: 1, boxes: [outsidePage[1], onPage.boxes[0]] })
+  await expectMarked(page, onPage, 1)
+  await expect(marks(page)).toBeInViewport({ ratio: 1 })
+  check()
+})
+
+test("cuts a box that is partly on the page", async ({ page }) => {
+  const { check } = await open(page)
+  await zoomTo(page, 1)
+
+  // Over the right edge, then over the bottom left corner
+  for (const [box, cut] of [
+    [
+      [560, 500, 640, 520],
+      [560, 500, PAGE_WIDTH, 520],
+    ],
+    [
+      [-30, -20, 60, 30],
+      [0, 0, 60, 30],
+    ],
+  ] satisfies [Box, Box][]) {
+    await show(page, { page: 1, boxes: [box] })
+    await expectMarked(page, { page: 1, boxes: [cut] }, 1)
+  }
   check()
 })

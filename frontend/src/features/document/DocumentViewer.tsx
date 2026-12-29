@@ -80,14 +80,7 @@ function markPlace(
     const surface = element.shadowRoot?.querySelector<HTMLElement>(PAGES)
     if (!page || !surface || !stage.getViewportSize().width) return null
 
-    // The stage counts from the top left of the visible page
-    const crop = page.pdfCropBox
-    const rects = place.boxes.map(([left, bottom, right, top]) => ({
-      x: left - crop.left,
-      y: crop.top - top,
-      width: right - left,
-      height: top - bottom,
-    }))
+    const rects = onVisiblePage(place.boxes, page.pdfCropBox)
     const drawn = rects.map((rect) => stage.pageRectToViewport(index, rect))
     const id = viewer.documents.getActiveId()
     return { stage, surface, id, rects, drawn }
@@ -107,12 +100,21 @@ function markPlace(
       shownIn = now.id
       // In the next frame: the viewer places a new document first
       frame = requestAnimationFrame(() => {
-        now.stage.reveal(index, {
-          rect: now.rects[0],
-          align: { x: "center", y: "center" },
-          zoom: "keep",
-          behavior: "instant",
-        })
+        const reveal = (rect: Rect) =>
+          now.stage.reveal(index, {
+            rect,
+            align: { x: "center", y: "center" },
+            zoom: "keep",
+            behavior: "instant",
+          })
+        const all = around(now.rects)
+        reveal(all)
+        // Measured after that: in every page layout the page is now laid out
+        const size = now.stage.getViewportSize()
+        const shown = now.stage.pageRectToViewport(index, all)
+        if (shown && (shown.width > size.width || shown.height > size.height)) {
+          reveal(now.rects[0])
+        }
       })
     },
     {
@@ -131,14 +133,39 @@ function markPlace(
   }
 }
 
+/** A rectangle as the stage counts: points from the top left of the page. */
+type Rect = { x: number; y: number; width: number; height: number }
+
+/** The parts of the boxes that are on the visible page, the crop box. */
+function onVisiblePage(
+  boxes: Place["boxes"],
+  crop: { left: number; bottom: number; right: number; top: number },
+): Rect[] {
+  return boxes.flatMap(([left, bottom, right, top]) => {
+    const x = Math.max(left, crop.left)
+    const y = Math.min(top, crop.top)
+    const width = Math.min(right, crop.right) - x
+    const height = y - Math.max(bottom, crop.bottom)
+    if (width <= 0 || height <= 0) return []
+    return [{ x: x - crop.left, y: crop.top - y, width, height }]
+  })
+}
+
+/** The smallest rectangle that holds all of them. */
+function around(rects: Rect[]): Rect {
+  const x = Math.min(...rects.map((rect) => rect.x))
+  const y = Math.min(...rects.map((rect) => rect.y))
+  return {
+    x,
+    y,
+    width: Math.max(...rects.map((rect) => rect.x + rect.width)) - x,
+    height: Math.max(...rects.map((rect) => rect.y + rect.height)) - y,
+  }
+}
+
 // Inline styles: the application's CSS does not reach inside the viewer. The
 // outline is outside the box, and the tint only darkens, so the text stays.
-function createMark(rect: {
-  x: number
-  y: number
-  width: number
-  height: number
-}) {
+function createMark(rect: Rect) {
   const mark = document.createElement("div")
   mark.dataset.testid = "place-mark"
   Object.assign(mark.style, {
