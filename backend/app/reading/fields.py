@@ -107,11 +107,15 @@ def _rows(text: Text, lines: list[Line]) -> list[Row | None]:
 
 
 def _in_order(places: dict[str, list[Place]], names: list[str]) -> dict[str, Place]:
-    """One place for each name, from left to right, or nothing."""
+    """One place for each name, from left to right at about one height, or nothing."""
     chains = (
         chain
         for chain in product(*(places[name] for name in names))
-        if chain and all(left.x < right.x for left, right in pairwise(chain))
+        if chain
+        and all(
+            left.x < right.x and abs(left.y - right.y) <= 0.8 * left.size
+            for left, right in pairwise(chain)
+        )
     )
     best = min(chains, key=lambda c: (c[len(c) // 2].x, -c[0].x, c[-1].x), default=())
     return dict(zip(names, best, strict=False))

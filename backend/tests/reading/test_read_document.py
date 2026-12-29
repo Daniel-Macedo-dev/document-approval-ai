@@ -982,3 +982,48 @@ def test_the_last_row_reaches_under_the_lowest_line_of_its_start(
     assert line_states(reading, "item", "description", *NUMBERS) == (
         ["found" if item else "missing"] + ["found"] * 4
     )
+
+
+# A second number under the unit price, beside the second line of the description
+UNDER_THE_PRICE: list[Write | Box] = [
+    Write(40, 656, "P-204"),
+    Write(110, 656, "Flange usinada"),
+    Write(110, 644, "modelo pesado"),
+    *cells_at(656, *ROW),
+    Write(390, 644, "122,47"),
+]
+# Two rows written column by column, so that their descriptions read as one
+BY_COLUMNS: list[Write | Box] = [
+    Write(x, y, words)
+    for x, pair in (
+        (110, ("Flange usinada", "Arruela lisa")),
+        (300, ("36 cx", "1.200")),
+        (390, ("18,90", "0,50")),
+        (480, ("680,40", "600,00")),
+    )
+    for y, words in zip((650, 638), pair, strict=True)
+]
+
+
+@pytest.mark.parametrize(
+    ("page", "item", "description", "price", "doubted"),
+    [
+        (UNDER_THE_PRICE, "P-204", "Flange usinada modelo pesado", "122,47", NUMBERS),
+        (UNDER_THE_PRICE, None, "Flange usinada modelo pesado", "122,47", NUMBERS),
+        (BY_COLUMNS, None, "Flange usinada Arruela lisa", "0,50", ("unit_price",)),
+    ],
+)
+def test_numbers_of_two_heights_are_not_one_row(
+    model: FakeModel,
+    page: list[Write | Box],
+    item: str | None,
+    description: str,
+    price: str,
+    doubted: tuple[str, ...],
+) -> None:
+    row = {"item": item, "description": description, **RIGHT, "unit_price": price}
+    model.reply = answer(lines=[row])
+
+    reading = read(make_pdf(page))
+
+    assert line_states(reading, *doubted) == [FieldState.unclear] * len(doubted)
