@@ -8,7 +8,8 @@ export const Route = createFileRoute("/_layout/")({
   // The page of the queue, in the address. The first one is not written
   validateSearch: (search: Record<string, unknown>): { page?: number } => {
     const page = Number(search.page)
-    return Number.isSafeInteger(page) && page > 1 ? { page } : {}
+    // Not "{}": the raw value of the parent route would come through
+    return { page: Number.isSafeInteger(page) && page > 1 ? page : undefined }
   },
   head: () => ({
     meta: [{ title: `${t("home:pageTitle")} - ${t("app.name")}` }],

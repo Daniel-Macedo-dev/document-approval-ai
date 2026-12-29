@@ -59,6 +59,24 @@ test("Going back from a document returns to the same page of the queue", async (
   await expect(page).toHaveURL(/\?page=3$/)
 })
 
+for (const written of ["0", "abc"]) {
+  test(`An address with page=${written} shows the first page`, async ({
+    page,
+  }) => {
+    const asked: (string | null)[] = []
+    await page.route(queueUrl, (route) => {
+      asked.push(new URL(route.request().url()).searchParams.get("page"))
+      return route.fulfill({ json: sixty(1) })
+    })
+    await page.goto(`/?page=${written}`)
+
+    await expect(
+      page.getByRole("link", { name: "Nota fiscal 000900" }),
+    ).toBeVisible()
+    expect([...new Set(asked)]).toEqual(["1"])
+  })
+}
+
 test("A new login sees nothing that was loaded for the one before", async ({
   page,
 }) => {
