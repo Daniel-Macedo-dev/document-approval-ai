@@ -94,7 +94,8 @@ function Title({ data }: { data: Case }) {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        {!inProgress(data) && (
+        {/* Only an invoice has a total */}
+        {!inProgress(data) && sent.type === "invoice" && (
           <div className="flex items-baseline gap-2">
             <span className="text-sm text-muted-foreground">{t("total")}</span>
             <span className="text-xl font-semibold">
