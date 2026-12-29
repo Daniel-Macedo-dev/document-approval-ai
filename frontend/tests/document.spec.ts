@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
-import type { Case } from "../src/client"
+import type { Case, Reason } from "../src/client"
 import { answers, type Box, paper812, paper819, serve } from "./answers/cases"
 
 const open = async (page: Page, answer: Case) => {
@@ -307,6 +307,46 @@ test("Everything the checks send has words and its own format", async ({
   for (const text of raw) {
     await expect(check.getByText(text, { exact: true }), text).toHaveCount(0)
   }
+})
+
+// Every Reason of backend/app/statuses.py: a new one needs its words
+const sentReasons = `not_registered inactive_supplier buyers_own_cnpj
+  other_recipient order_not_found order_closed order_cancelled other_supplier
+  more_than_one_order line_total_differs total_differs negative_value
+  total_not_above_zero quantity_above_allowed item_not_on_order
+  quantity_not_above_zero price_above_contract contract_not_valid_on_date
+  total_above_tolerance same_file same_number due_too_early end_before_start
+  price_not_above_zero negative_term data_missing data_unclear erp_unavailable
+  model_error order_not_valid no_supplier no_delivery_record no_contract_price
+  contracts_disagree more_than_one_due_date pages_not_read too_many_items
+  no_approved_contract`.split(/\s+/) as Reason[]
+
+test("Every reason a check sends has its own words", async ({ page }) => {
+  const [{ findings }] = answers.blocked.checks
+  await open(page, {
+    ...answers.blocked,
+    checks: [
+      {
+        rule: "K7",
+        result: "fail",
+        findings: sentReasons.map((reason) => ({
+          ...findings[0],
+          reason,
+          expected: {},
+          found: {},
+        })),
+      },
+    ],
+  })
+
+  // With nothing expected or found, the reason is each finding's only paragraph
+  const check = page.getByRole("region", { name: /K7/ })
+  const shown = check.getByRole("paragraph")
+  await expect(shown).toHaveCount(sentReasons.length)
+  await expect(
+    check.getByText(/A conferência K7|Não foi possível fazer a conferência/),
+  ).toHaveCount(0)
+  expect(new Set(await shown.allTextContents()).size).toBe(sentReasons.length)
 })
 
 test("A server error offers to try again, and then the page opens", async ({
