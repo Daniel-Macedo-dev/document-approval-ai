@@ -491,6 +491,7 @@ def stored_payables() -> list[tuple[Any, ...]]:
     ("change", "warning"),
     [
         ({"order_number": "PO-0000"}, "was not found"),
+        ({"order_number": CALLS["create_payable"]["write_key"]}, "was not found"),
         (
             {
                 "write_key": "22333444000100:819",
@@ -521,10 +522,12 @@ def test_an_order_that_does_not_fit_is_written_with_a_warning(
     assert len(payables()) == 1
     assert arguments["write_key"] not in log
     assert arguments["supplier_cnpj"] not in log
-    assert log.count("written, but order") == (1 if warning else 0)
+    order_number = arguments["order_number"]
+    assert order_number is None or order_number not in log
+    assert log.count("written, but") == (1 if warning else 0)
     if warning:
-        assert f"payable {answer['payable_id']} written" in log
-        assert warning in log
+        line = f"payable {answer['payable_id']} written, but its order {warning}"
+        assert line in log
 
 
 @pytest.mark.parametrize(
