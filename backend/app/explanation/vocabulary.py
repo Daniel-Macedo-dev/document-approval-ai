@@ -18,7 +18,9 @@ WORDS = JOINING | frozenset(
     "unidade unidades unitario valor vence vencimento ver vigencia "
     "art cl inc ltda n o p pag sec sr sra".split()  # of a reference or a name
 )
-NOT_APPROVED = re.compile(r"\bnao foi aprovad[oa]\b")
+NOT_APPROVED = re.compile(
+    r"\bnao foi aprovad[oa](?= e (?:espera|aguarda|precisa|exige)\b)"
+)
 # The outcome, and words that could approve elsewhere, only as a whole phrase
 PHRASES = re.compile(
     r"\b(?:(?:precisam? d[ea]|exigem?|aguardam?|esperam?) (?:uma |a )?revisao(?: por uma pessoa)?|"

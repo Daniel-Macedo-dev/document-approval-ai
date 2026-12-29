@@ -18,7 +18,7 @@ _APPROVAL = re.compile(
     r"(?:deve|devem|deveria|deveriam|devera|deverao|precisa|precisam|merece|merecem|vai|vao|tem (?:de|que)) ser aceit\w*)\b"
 )
 _PAYMENT_TERM = re.compile(
-    r"\b(?:prazo (?:de|para)|(?:condicao|condicoes|forma|data) de) pagamento\b"
+    r"\b(?:prazo (?:de|para)|(?:condicao|condicoes|forma) de) pagamento\b"
 )
 # Not "liquida" or "liquido": a net value is no payment
 _PAYMENT = re.compile(
@@ -44,7 +44,7 @@ _NEVER_CITED = re.compile(
     rf"(?<!\w)(?:(?:secao|secoes|{_CLAUSE}) |§ ?)(?:{_ORDINAL}|{_ROMAN})|"
     rf"(?<![\w-]){_ORDINAL} (?:secao|clausula)"
 )
-_NEGATION = re.compile(r"\b(?:nao|nem|nenhuma?)\b[^,;:]*$")
+_NEGATION = re.compile(r"\b(?:nao|nem|nenhuma?)\b|\?")
 _ALL_CLEAR = r"\b(?:nao|nem|nenhuma?|sem)\b.*\b(?:diferenca|acima|maior|cobra\b|somam?\b|mud\w+ (?:os? )?(?:precos?|total|valor))|\b(?:nenhum (?:preco|total|valor)|(?:precos?|total|valor)(?: d[oa]s? \w+)? (?:nao|nem|sem)(?: se)?) mud|^(?=.*\bdiferenca).*(?<![\w.,])(?:zero|0(?:,0+)?)(?![.,]?\w)|diferenca\b.*\bnenhuma?\b|\besta(?:o)? (?:com|n[oa]|em)\b|r\$ ?-?0(?:,0+)?(?![.,]?[0-9])|\bnao(?: ha)?\W*$"
 _WORD = re.compile(r"[^\W\d_]++(?:-[^\W\d_]++)*+")
 # English and Spanish. "for" is left out: it is Portuguese too ("se for")
@@ -90,8 +90,9 @@ def unlisted(text: str, passages: list[Passage]) -> bool:
 
 
 def _unless_denied(match: re.Match[str]) -> str:
-    """Removes what was matched, unless a "not" comes before it."""
-    return match[0] if _NEGATION.search(match.string[: match.start()]) else " "
+    """Removes what was matched, unless a "not" or a "?" stands outside it."""
+    around = match.string[: match.start()] + " " + match.string[match.end() :]
+    return match[0] if _NEGATION.search(around) else " "
 
 
 def _words(text: str) -> list[str]:
@@ -121,7 +122,7 @@ def _sentence(
             false |= not held
         elif word or not (of_contract and held):  # a section, said or bare
             sections.add(number)
-            false |= len(policies) > 1 or not (word or policies)
+            false |= len(policies) > 1 or (not policies and (of_contract or not word))
             false |= all(p.section != number for p in owned)
     # beside a policy, a clause needs its contract named and a section for the policy
     if false or (clause and policies and not (contracts and sections)):

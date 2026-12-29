@@ -70,6 +70,11 @@ DELIVERY = passage(
         "A cláusula contratual 2.1 fixa o preço.",
         "O art. 3.2 do contrato CT-031 fixa o preço.",
         "A cláusula 4.1 do contrato PO-4471 fixa o preço.",
+        # A section of a policy said as part of a contract
+        "O item 2.1 do contrato CT-031 fixa o preço.",
+        "A seção 2.1 do contrato CT-031 fixa o preço.",
+        "O contrato CT-031, item 3.2, fixa o preço.",
+        "Conforme o item 2.1 do contrato CT-031, o preço é de R$ 118,00.",
     ],
 )
 def test_a_false_citation_is_refused(text: str) -> None:
@@ -268,6 +273,10 @@ def test_the_text_of_a_passage_given_apart_is_still_not_a_source_of_values() -> 
         "A nota é aceitável.",
         "O gestor aceitou a nota.",
         "A nota foi aceita.",
+        # A denial of one thing that states the approval of another
+        "O pedido não foi aprovado, mas a nota foi.",
+        "O contrato não foi aprovado, mas esta nota foi.",
+        "O pedido não foi aprovado e a nota foi.",
     ],
 )
 def test_an_approval_statement_is_refused(text: str) -> None:
@@ -346,6 +355,12 @@ def test_an_approval_statement_is_refused(text: str) -> None:
         "O valor não muda.",
         "O total do pedido não muda.",
         "O total da nota não muda.",
+        # A closed phrase that the rest of the sentence denies or asks about
+        "Este não é um caso que, pela POL-07, exige revisão por uma pessoa.",
+        "A nota não é, pela regra, um caso que exige revisão.",
+        "Nenhuma nota do fornecedor, pelo contrato, precisa de revisão.",
+        "Uma pessoa precisa decidir, mas não este caso.",
+        "A nota precisa de revisão por uma pessoa? Não é o caso.",
     ],
 )
 def test_an_outcome_in_ordinary_words_is_refused(text: str) -> None:
@@ -408,6 +423,10 @@ def test_a_clause_of_a_passage_given_apart_passes() -> None:
         "O valor já foi transferido ao fornecedor.",
         "O depósito foi feito.",
         "O valor foi creditado ao fornecedor.",
+        # The date of a payment says that there was or will be one
+        "A data de pagamento da nota foi 16/12/2026.",
+        "A data de pagamento foi 16/12/2026, antes do prazo do contrato.",
+        "As condições de pagamento e a data de pagamento são do contrato.",
     ],
 )
 def test_a_payment_statement_is_refused(text: str) -> None:
@@ -423,7 +442,7 @@ def test_a_payment_statement_is_refused(text: str) -> None:
         "O prazo de pagamento do contrato é o que vale.",
         "O prazo para pagamento não muda.",
         "A condição de pagamento e a forma de pagamento não mudam.",
-        "As condições de pagamento e a data de pagamento são do contrato.",
+        "As condições de pagamento e a data de vencimento são do contrato.",
     ],
 )
 def test_a_term_of_payment_is_not_a_statement(text: str) -> None:
