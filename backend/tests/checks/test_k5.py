@@ -1,6 +1,5 @@
 """K5, contract price (docs/RULES.md)."""
 
-import uuid
 from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import Decimal
@@ -23,63 +22,15 @@ from app.statuses import (
 )
 from tests.checks import make
 from tests.checks.labelled import LIMIT_VALUES, PASSAGES
-from tests.checks.make import MISSING, UNCLEAR, VALE, other
-
-OTHER = "22333444000100"
-
-
-def term(
-    number: str = "CT-031",
-    *,
-    amendment: int = 0,
-    item: str | None = "P-204",
-    price: str | None = "118.00",
-    start: str = "2026-01-01",
-    end: str | None = "2026-12-31",
-    days: int | None = 30,
-    clause: str | None = "4.1",
-    supplier: str = VALE,
-) -> ContractTerm:
-    return ContractTerm.model_validate(
-        {
-            "id": uuid.uuid4(),
-            "case_id": uuid.uuid4(),
-            "supplier_cnpj": supplier,
-            "contract_number": number,
-            "amendment_number": amendment,
-            "item": item,
-            "max_price": price,
-            "valid_from": start,
-            "valid_until": end,
-            "payment_term_days": days,
-            "clause": clause,
-            "page": 2,
-        }
-    )
-
-
-def change(
-    amendment: int,
-    start: str,
-    *,
-    number: str = "CT-031",
-    item: str | None = None,
-    price: str | None = None,
-    end: str | None = None,
-    days: int | None = None,
-) -> ContractTerm:
-    """A term of an amendment, which states only what it changes."""
-    return term(
-        number,
-        amendment=amendment,
-        start=start,
-        item=item,
-        price=price,
-        end=end,
-        days=days,
-        clause="1.1",
-    )
-
+from tests.checks.make import (
+    MISSING,
+    OTHER,
+    UNCLEAR,
+    VALE,
+    change,
+    other,
+    term,
+)
 
 CT031 = term()
 
