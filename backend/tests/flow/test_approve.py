@@ -165,14 +165,15 @@ def test_the_story_ends_in_one_payable(
 
 
 @pytest.mark.usefixtures("erp")
-def test_a_case_of_another_sender_is_not_found_and_other_actions_are_not_built(
+def test_a_sender_decides_nothing_and_other_actions_are_not_built(
     client: TestClient, readings: Readings, ana: Person, carla: Person
 ) -> None:
     case_id = waiting(ana, readings, reading_of("inv-12"))
     other = Person(client, Role.sender)
 
-    assert refused(other.approve(case_id, "seen")) == "not_found"
-    assert denials(case_id) == ["not_found"]
+    # Refused by the role, before anybody looks for the case
+    assert refused(other.approve(case_id, "seen")) == "not_allowed"
+    assert denials(case_id) == ["not_allowed"]
     for action in ("reject", "send_back", "pass_to_approver"):
         r = carla.approve(case_id, action=action)
         assert (r.status_code, r.json()["code"]) == (501, "not_implemented")
@@ -259,11 +260,14 @@ def test_only_an_approver_approves(
 
 @pytest.mark.usefixtures("erp")
 def test_an_approver_does_not_approve_their_own_document(
-    readings: Readings, carla: Person
+    readings: Readings, ana: Person
 ) -> None:
-    case_id = waiting(carla, readings, reading_of("inv-12"))
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    # Only a sender sends: this one became an approver afterwards
+    change = 'UPDATE "user" SET role = :role, approval_level = 1 WHERE id = :id'
+    sql(change, id=ana.id, role=Role.approver.value)
 
-    assert refused(carla.approve(case_id)) == "own_document"
+    assert refused(ana.approve(case_id)) == "own_document"
     assert denials(case_id) == ["own_document"]
 
 

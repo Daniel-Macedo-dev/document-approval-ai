@@ -77,7 +77,9 @@ def read_cases(
     )
     return CaseList(
         items=[
-            case_row(case, document, sender, checks.get(case.current_run_id, []), names)
+            case_row(
+                case, document, sender, checks.get(case.current_run_id, []), names, user
+            )
             for case, document, sender in rows
         ],
         total=total,

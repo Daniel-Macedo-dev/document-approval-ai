@@ -53,7 +53,7 @@ The parts of the platform agree on these. Code follows them, and a change to the
 
 ### Tables
 
-The models define these tables, except `activity`, which is still planned. Only the upload and the steps up to a person's decision fill them so far.
+The models define these tables, except `activity`, which is still planned. Only the upload, the steps up to a person's decision and refused calls fill them so far.
 
 | Table | Fields |
 |---|---|
@@ -123,22 +123,24 @@ Two notes on these tables:
 
 ### API
 
-All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. The routes below check the login. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}` and `POST /cases/{id}/decisions` with `approve` are built. Only a real PDF is taken (anything else is `unsafe_file`), and a sender gets only their own file, `not_found` for the others. The rest, also the other actions of a decision, answer 501 `not_implemented` and check no role yet. Money leaves the API as text with two decimals.
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}` and `POST /cases/{id}/decisions` with `approve` are built. Only a real PDF is taken (anything else is `unsafe_file`), and a sender gets only their own file, `not_found` for the others. The rest, also the other actions of a decision, answer 501 `not_implemented` to who may call them. Money leaves the API as text with two decimals.
 
-| Route | Request | Answer |
-|---|---|---|
-| `POST /documents` | multipart `file` and `type`, stated by the sender | 201, `case_id` |
-| `GET /cases` | `status` (may repeat), `type`, `page` (from 1), `page_size` (25, at most 100) | `items`, `total`, `page`, `page_size`; newest first |
-| `GET /cases/{id}` | | the case |
-| `GET /documents/{id}/file` | | the file |
-| `POST /cases/{id}/decisions` | `action`, `reason` (optional), `seen_fingerprint` | the case |
-| `GET /cases/{id}/history` | | a list, oldest first: `at`, `person`, `event`, `from`, `to`, `action`, `reason` |
-| `PUT /cases/{id}/sheet-columns` | `columns`, `seen_fingerprint`; later only the reviewer, on a delivery sheet in `waiting_review` | the case |
-| `GET /metrics` | | `period`, `cases` by status, `model_calls` (`total`, `by_step`, `by_day`), `evaluations` |
-| `GET /policy-limits` | | a list of `code`, `value`, `passage` |
-| `PUT /policy-limits` | `code`, `value`, `sentence` (the new policy text, which contains the value) | `code`, `value`, `passage` |
+| Route | Who | Request | Answer |
+|---|---|---|---|
+| `POST /documents` | sender | multipart `file` and `type`, stated by the sender | 201, `case_id` |
+| `GET /cases` | all | `status` (may repeat), `type`, `page` (from 1), `page_size` (25, at most 100) | `items`, `total`, `page`, `page_size`; newest first |
+| `GET /cases/{id}` | all | | the case |
+| `GET /documents/{id}/file` | all | | the file |
+| `POST /cases/{id}/decisions` | reviewer, approver | `action`, `reason` (optional), `seen_fingerprint` | the case |
+| `GET /cases/{id}/history` | all | | a list, oldest first: `at`, `person`, `event`, `from`, `to`, `action`, `reason` |
+| `PUT /cases/{id}/sheet-columns` | reviewer | `columns`, `seen_fingerprint`; later only on a delivery sheet in `waiting_review` | the case |
+| `GET /metrics` | administrator, reviewer, approver | | `period`, `cases` by status, `model_calls` (`total`, `by_step`, `by_day`), `evaluations` |
+| `GET /policy-limits` | administrator | | a list of `code`, `value`, `passage` |
+| `PUT /policy-limits` | administrator | `code`, `value`, `sentence` (the new policy text, which contains the value) | `code`, `value`, `passage` |
 
-**Who sees which cases.** A sender sees only the cases of the documents they sent; for any other, and for an unknown `id`, the answer is `not_found`. A reviewer, an approver and an administrator see all. When the ERP does not answer, both routes still answer, with `supplier_name` and `payable` null.
+**Who may call each route** is one table, `backend/app/api/permissions.py`; "all" above means the four roles. A route with no line in it is refused for everybody. Of the other routes, `POST /login/access-token` and `GET /utils/health-check/` are public. `POST /login/test-token`, `GET`, `PATCH` and `DELETE /users/me`, `PATCH /users/me/password` and `GET /users/{user_id}` are for all, but only an administrator reads another user, and an administrator cannot delete themselves. `GET` and `POST /users/`, and `PATCH` and `DELETE /users/{user_id}`, are for the administrator. A call that the table refuses, and a read of another user by someone who is not an administrator, are kept in `denied_attempt`, with the case when the path names one that exists.
+
+**Who sees which cases.** A sender sees only the cases of the documents they sent; for any other, and for an unknown `id`, the answer is `not_found`. A reviewer, an approver and an administrator see all. In a sender's own case, a K7 finding that names an earlier case they did not send keeps its reason and `found.number`, without `case_id`, `received_at` and `status`; `seen_fingerprint` is the same for everybody. When such a case has the same file, the sender's case view lists no finding that names a case by its number, their own cases included. In the case list, a sender's row with `same_file`, also of their own case, lists `same_number` only when it comes from a payable. When the ERP does not answer, both routes still answer, with `supplier_name` and `payable` null.
 
 **An approval.** A refusal that `app/decisions/rules.py` gives on the stored data is answered first. Otherwise the server runs the checks again before it records the decision. If a result, expected or found value differs from the stored one, the answer is `data_changed`, the new results are stored and the case takes their route. With equal results nothing is written again, so a case that a reviewer passed on stays where it is. When the ERP does not answer, the answer is `erp_unavailable` and nothing changes. Each refusal is kept in `denied_attempt`.
 
