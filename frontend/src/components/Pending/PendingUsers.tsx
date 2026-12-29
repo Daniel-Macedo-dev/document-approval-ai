@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -8,46 +10,40 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-const PendingUsers = () => (
-  <Table>
-    <TableHeader>
-      <TableRow>
-        <TableHead>Full Name</TableHead>
-        <TableHead>Email</TableHead>
-        <TableHead>Role</TableHead>
-        <TableHead>Status</TableHead>
-        <TableHead>
-          <span className="sr-only">Actions</span>
-        </TableHead>
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {Array.from({ length: 5 }).map((_, index) => (
-        <TableRow key={index}>
-          <TableCell>
-            <Skeleton className="h-4 w-32" />
-          </TableCell>
-          <TableCell>
-            <Skeleton className="h-4 w-40" />
-          </TableCell>
-          <TableCell>
-            <Skeleton className="h-5 w-20 rounded-full" />
-          </TableCell>
-          <TableCell>
-            <div className="flex items-center gap-2">
-              <Skeleton className="size-2 rounded-full" />
-              <Skeleton className="h-4 w-12" />
-            </div>
-          </TableCell>
-          <TableCell>
-            <div className="flex justify-end">
-              <Skeleton className="size-8 rounded-md" />
-            </div>
-          </TableCell>
+const PendingUsers = () => {
+  const { t } = useTranslation("admin")
+  return (
+    <Table className="md:[&_tbody_tr]:h-14">
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t("common:form.fullName")}</TableHead>
+          <TableHead className="max-md:hidden">
+            {t("common:form.email")}
+          </TableHead>
+          <TableHead>{t("role")}</TableHead>
+          <TableHead className="max-md:hidden">{t("status")}</TableHead>
         </TableRow>
-      ))}
-    </TableBody>
-  </Table>
-)
+      </TableHeader>
+      <TableBody>
+        {Array.from({ length: 5 }).map((_, index) => (
+          <TableRow key={index}>
+            <TableCell>
+              <Skeleton className="h-4 w-32" />
+            </TableCell>
+            <TableCell className="max-md:hidden">
+              <Skeleton className="h-4 w-40" />
+            </TableCell>
+            <TableCell>
+              <Skeleton className="h-5 w-20 rounded-full" />
+            </TableCell>
+            <TableCell className="max-md:hidden">
+              <Skeleton className="h-4 w-12" />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
 
 export default PendingUsers

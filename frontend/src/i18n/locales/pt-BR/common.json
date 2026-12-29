@@ -1,0 +1,127 @@
+{
+  "action": {
+    "approve": "Aprovar",
+    "pass_to_approver": "Encaminhar ao aprovador",
+    "reject": "Rejeitar",
+    "send_back": "Devolver",
+    "submit": "Enviar"
+  },
+  "app": {
+    "name": "Document Approval AI"
+  },
+  "button": {
+    "cancel": "Cancelar",
+    "save": "Salvar"
+  },
+  "documentType": {
+    "amendment": "Aditivo",
+    "contract": "Contrato",
+    "delivery_sheet": "Planilha de entrega",
+    "invoice": "Nota fiscal"
+  },
+  "error": {
+    "description": "Não foi possível carregar a página. Tente novamente.",
+    "home": "Ir para o início",
+    "title": "Erro"
+  },
+  "field": {
+    "found": "Encontrado",
+    "missing": "Ausente",
+    "unclear": "Incerto"
+  },
+  "form": {
+    "confirmPassword": "Confirmar senha",
+    "email": "E-mail",
+    "fullName": "Nome completo",
+    "hidePassword": "Ocultar senha",
+    "password": "Senha",
+    "showPassword": "Mostrar senha"
+  },
+  "language": {
+    "en": "English",
+    "label": "Idioma",
+    "ptBR": "Português",
+    "short": "PT"
+  },
+  "nav": {
+    "admin": "Administração",
+    "label": "Seções"
+  },
+  "notFound": {
+    "description": "Esta página não existe.",
+    "home": "Voltar ao início"
+  },
+  "notInformed": "Não informado",
+  "pagination": {
+    "first": "Primeira página",
+    "last": "Última página",
+    "next": "Próxima página",
+    "pageOf": "Página {{page}} de {{pages}}",
+    "previous": "Página anterior",
+    "rowsPerPage": "Linhas por página",
+    "showing": "Mostrando {{from}} a {{to}} de {{total}}"
+  },
+  "result": {
+    "cannot_check": "Não verificável",
+    "fail": "Não conforme",
+    "pass": "Conforme"
+  },
+  "role": {
+    "administrator": "Administrador",
+    "approver": "Aprovador",
+    "reviewer": "Revisor",
+    "sender": "Remetente"
+  },
+  "server": {
+    "badLogin": "E-mail ou senha incorretos",
+    "badPassword": "Senha atual incorreta",
+    "emailTaken": "Já existe um usuário com este e-mail",
+    "inactive": "Usuário inativo",
+    "noPermission": "Você não tem permissão para esta ação",
+    "samePassword": "A nova senha não pode ser igual à atual",
+    "unknown": "Não foi possível concluir. Tente novamente.",
+    "userNotFound": "Usuário não encontrado"
+  },
+  "status": {
+    "approved": "Aprovado",
+    "checking": "Em conferência",
+    "posted": "Lançado",
+    "posting": "Lançando",
+    "reading": "Em leitura",
+    "received": "Recebido",
+    "rejected": "Rejeitado",
+    "sent_back": "Devolvido",
+    "waiting_approval": "Aguardando aprovação",
+    "waiting_review": "Aguardando revisão"
+  },
+  "table": {
+    "actions": "Ações",
+    "empty": "Nenhum registro encontrado."
+  },
+  "theme": {
+    "dark": "Escuro",
+    "label": "Tema",
+    "light": "Claro",
+    "system": "Do sistema"
+  },
+  "toast": {
+    "close": "Fechar aviso",
+    "error": "Algo deu errado",
+    "region": "Avisos",
+    "success": "Tudo certo"
+  },
+  "userMenu": {
+    "label": "Menu da conta",
+    "logOut": "Sair",
+    "settings": "Configurações"
+  },
+  "validation": {
+    "confirmRequired": "Confirme a senha",
+    "email": "Endereço de e-mail inválido",
+    "maxLength": "Use no máximo {{max}} caracteres",
+    "mismatch": "As senhas não coincidem",
+    "passwordMax": "A senha deve ter no máximo 128 caracteres",
+    "passwordMin": "A senha deve ter pelo menos 8 caracteres",
+    "passwordRequired": "A senha é obrigatória"
+  }
+}
