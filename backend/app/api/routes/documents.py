@@ -58,8 +58,7 @@ def upload_document(
         raise Refused(RefusalCode.unsafe_file, "wrong_type")
     # One byte over the limit is enough to know that a file is too large
     content = file.file.read(settings.UPLOAD_MAX_BYTES + 1)
-    sheet = type == DocumentType.delivery_sheet
-    file_name = file.filename or ("document.xlsx" if sheet else "document.pdf")
+    file_name = file.filename or "document.pdf"
     user_id = user.id
     # An upload can wait long for its turn: it holds no database connection then
     session.close()
