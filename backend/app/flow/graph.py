@@ -76,7 +76,8 @@ def read_step(state: State) -> None:
         session.commit()
 
 
-def check(state: State) -> None:
+def check(state: State, *, retry_erp: bool = False) -> None:
+    """With `retry_erp`, an ERP that does not answer fails the step."""
     with Session(engine) as session:
         case, _ = _load(session, state)
         if case.status not in (CaseStatus.reading, CaseStatus.checking):
@@ -87,6 +88,13 @@ def check(state: State) -> None:
             change_status(session, case, CaseStatus.checking)
             session.commit()
         facts = asyncio.run(gather(session, case))
+        if retry_erp and not facts.erp_answered:
+            raise erp.ErpUnavailable("no answer: the case is to be checked again")
+        # Another worker may have routed the case meanwhile. The lock holds the
+        # row until the commit
+        session.refresh(case, with_for_update=True)
+        if case.status not in (CaseStatus.reading, CaseStatus.checking):
+            return
         record_checks(session, case, facts, run_checks(facts))
         session.commit()
 
@@ -168,21 +176,26 @@ def _first_step(state: State) -> str:
         return "post" if _load(session, state)[0].status in TO_POST else "read"
 
 
-def build(saver: AsyncPostgresSaver) -> CompiledStateGraph[Any, Any, Any, Any]:
+def build(
+    saver: AsyncPostgresSaver, *, retry_erp: bool = False
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    def check_step(state: State) -> None:
+        check(state, retry_erp=retry_erp)
+
     builder = StateGraph(State)  # ty: ignore[invalid-argument-type]  # a TypedDict
-    builder.add_sequence([("read", read_step), ("check", check), ("wait", wait)])
+    builder.add_sequence([("read", read_step), ("check", check_step), ("wait", wait)])
     builder.add_node("post", post)
     builder.add_conditional_edges(START, _first_step, ["read", "post"])
     return builder.compile(checkpointer=saver)
 
 
-async def advance(case_id: uuid.UUID) -> None:
+async def advance(case_id: uuid.UUID, *, retry_erp: bool = False) -> None:
     """Takes a case as far as it can go without a person."""
     config: RunnableConfig = {"configurable": {"thread_id": str(case_id)}}
     with Session(engine) as session:
         approved = session.get_one(WorkCase, case_id).status in TO_POST
     async with AsyncPostgresSaver.from_conn_string(settings.LIBPQ_URL) as saver:
-        graph = build(saver)
+        graph = build(saver, retry_erp=retry_erp)
         snapshot = await graph.aget_state(config)
         if snapshot.interrupts and not approved:  # it waits for a person
             return

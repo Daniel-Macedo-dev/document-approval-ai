@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.checks import BUILT, CheckOutput, Facts
 from app.checks.common import as_decimal, as_number, read
@@ -14,20 +14,37 @@ from app.models import (
     Document,
     ExtractedField,
     ModelCall,
+    PolicyPassage,
     Run,
     WorkCase,
     get_datetime_utc,
 )
+from app.policies import _in_force
 from app.reading import Reading
 from app.schemas.cases import ReadField
 from app.statuses import (
     CHECKS,
     CaseStatus,
     CheckOutcome,
+    DocumentType,
+    Finding,
+    Reason,
     Rule,
     RunStatus,
     change_status,
 )
+
+# The passage that a check cites when it is given up without being run
+GIVEN_UP: dict[Rule, tuple[str, str]] = {
+    Rule.K1: ("POL-01", "2.1"),
+    Rule.K2: ("POL-02", "2.2"),
+    Rule.K3: ("POL-07", "2.2"),
+    Rule.K4: ("POL-04", "2.1"),
+    Rule.K5: ("POL-03", "2.1"),
+    Rule.K6: ("POL-07", "3.2"),
+    Rule.K7: ("POL-06", "2.2"),
+    Rule.K8: ("POL-05", "3.1"),
+}
 
 
 def save_reading(
@@ -142,3 +159,41 @@ def record_checks(
     route = CaseStatus.waiting_approval if consistent else CaseStatus.waiting_review
     if case.status != route:
         change_status(session, case, route)
+
+
+def give_up(session: Session, case_id: uuid.UUID) -> None:
+    """Hands to a person a case that the flow could not take to its route.
+
+    Nothing is gathered and no check is run, as that may be what fails.
+    """
+    case = session.get_one(WorkCase, case_id, with_for_update=True)
+    unrouted = (CaseStatus.received, CaseStatus.reading, CaseStatus.checking)
+    if case.status not in unrouted:
+        return
+    if case.status == CaseStatus.received:
+        change_status(session, case, CaseStatus.reading)
+    document = session.get_one(Document, case.document_id)
+    if not case.current_run_id:
+        nothing_read = as_reading(document, None, [])
+        save_reading(session, case, document, nothing_read, get_datetime_utc())
+    assert case.current_run_id
+    codes = {policy.id: policy.code for policy in _in_force(session)}
+    query = select(PolicyPassage).where(col(PolicyPassage.policy_id).in_(codes))
+    passages = {(codes[p.policy_id], p.section): p.id for p in session.exec(query)}
+    cited = dict(GIVEN_UP)
+    if document.type == DocumentType.delivery_sheet:
+        cited[Rule.K4] = ("POL-04", "3.2")
+    outputs = {}
+    for rule in CHECKS[document.type]:
+        finding = Finding(
+            reason=Reason.data_missing,
+            expected={},
+            found={"missing": "check"},
+            fields=[],
+            passage_id=passages[cited[rule]],
+        )
+        outputs[rule] = CheckOutput(
+            result=CheckOutcome.cannot_check, findings=[finding]
+        )
+    save_checks(session, case.current_run_id, outputs)
+    change_status(session, case, CaseStatus.waiting_review)
