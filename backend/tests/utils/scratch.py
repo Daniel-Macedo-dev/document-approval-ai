@@ -41,6 +41,7 @@ def run_python(url: str, *arguments: str) -> None:
         cwd=BACKEND_DIR,
         env={**os.environ, "DATABASE_URL": url},
         check=True,
+        timeout=120,
     )
 
 

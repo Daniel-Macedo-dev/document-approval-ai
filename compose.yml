@@ -92,6 +92,22 @@ services:
       timeout: 5s
       retries: 12
 
+  # Reads and checks the files that the API takes. It queues again the jobs of a
+  # worker that died, so it must come back
+  worker:
+    build: *app-build
+    command: ["procrastinate", "--app=app.flow.tasks.app", "worker"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: true
+      prestart:
+        condition: service_completed_successfully
+    environment: *app-environment
+    volumes:
+      - app-files:${FILES_DIR:-/app/files}
+
 volumes:
   app-db-data:
   app-files:

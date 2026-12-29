@@ -1,3 +1,4 @@
+import os
 from collections.abc import Generator
 
 import pytest
@@ -9,6 +10,10 @@ from app.main import app
 from app.models import User
 from tests.utils.user import authentication_token_from_email
 from tests.utils.utils import EMAIL_TEST_USER, get_superuser_token_headers
+
+# No test waits for ever on a lock or a query. libpq reads it for every new
+# connection, also in the processes that the tests start
+os.environ.setdefault("PGOPTIONS", "-c lock_timeout=30s -c statement_timeout=60s")
 
 
 @pytest.fixture(scope="session", autouse=True)

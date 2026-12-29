@@ -26,13 +26,13 @@ ROUTES = [
     for path, methods in app.openapi()["paths"].items()
     for method in methods
 ]
+# Built: what they answer is tested in tests/flow
+BUILT_ROUTES = {
+    ("post", f"{API}/documents"),
+    ("get", f"{API}/documents/{{id}}/file"),
+}
 # A valid request for every route that is not built yet
 SAMPLES: dict[tuple[str, str], dict[str, Any]] = {
-    ("post", f"{API}/documents"): {
-        "files": {"file": ("nota.pdf", b"%PDF-1.7", "application/pdf")},
-        "data": {"type": "invoice"},
-    },
-    ("get", f"{API}/documents/{{id}}/file"): {},
     ("get", f"{API}/cases"): {
         "params": {"status": ["received", "posted"], "type": "invoice"}
     },
@@ -78,7 +78,8 @@ def test_a_route_refuses_a_call_without_login(
 def test_every_new_route_has_a_sample_request() -> None:
     older = (f"{API}/users", f"{API}/login", f"{API}/utils")
 
-    assert {r for r in ROUTES if not r[1].startswith(older)} == set(SAMPLES)
+    new = {r for r in ROUTES if not r[1].startswith(older)}
+    assert new == set(SAMPLES) | BUILT_ROUTES
 
 
 @pytest.mark.parametrize(("method", "path"), SAMPLES)

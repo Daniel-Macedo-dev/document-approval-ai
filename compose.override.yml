@@ -35,6 +35,19 @@ services:
     environment:
       FASTAPI_ENV: "development"
 
+  worker:
+    environment:
+      FASTAPI_ENV: "development"
+    develop:
+      watch:
+        - path: ./backend
+          action: sync+restart
+          target: /app/backend
+          ignore:
+            - .venv
+        - path: ./backend/pyproject.toml
+          action: rebuild
+
   playwright:
     profiles: ["e2e"]
     build:
