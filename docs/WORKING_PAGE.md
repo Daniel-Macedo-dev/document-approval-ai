@@ -187,7 +187,7 @@ A `write_key` that already exists returns the same payable with `created` false,
 
 ### Settings
 
-`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model) and `FILES_DIR` (a volume for the API and the worker). See `.env.example`.
+`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model: the answers and the vectors of the policy search come from `data/recordings`) and `FILES_DIR` (a volume for the API and the worker). See `.env.example`.
 
 ### Truth file
 
