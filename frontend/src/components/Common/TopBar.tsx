@@ -13,6 +13,7 @@ export function TopBar() {
 
   // A new section is one more line here
   const sections = [
+    { to: "/", label: t("nav.queue"), allowed: true },
     { to: "/admin", label: t("nav.admin"), allowed: user?.is_superuser },
   ] as const
 
@@ -28,6 +29,8 @@ export function TopBar() {
             <Link
               key={section.to}
               to={section.to}
+              // Every address begins with "/": only the queue's own is current
+              activeOptions={{ exact: section.to === "/" }}
               className="flex items-center border-y-2 border-transparent px-2 text-sm text-muted-foreground -outline-offset-4! hover:text-foreground data-[status=active]:border-b-primary data-[status=active]:text-foreground"
             >
               {section.label}

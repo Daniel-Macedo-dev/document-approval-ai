@@ -16,6 +16,24 @@ export function formatDate(value: string, language: string) {
   }).format(date)
 }
 
+// `value` is a moment: shown as date and hour where the browser is
+export function DateTimeText({ value }: { value: string }) {
+  const { i18n } = useTranslation()
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return (
+    <time dateTime={value} className="tabular-nums">
+      {new Intl.DateTimeFormat(i18n.language, {
+        day: "2-digit",
+        month: i18n.language === "pt-BR" ? "2-digit" : "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(date)}
+    </time>
+  )
+}
+
 export function DateText({ value }: { value?: string | null }) {
   const { t, i18n } = useTranslation()
   if (!value?.trim()) {

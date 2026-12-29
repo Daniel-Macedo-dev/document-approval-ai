@@ -45,7 +45,8 @@
   },
   "nav": {
     "admin": "Administration",
-    "label": "Sections"
+    "label": "Sections",
+    "queue": "Queue"
   },
   "notFound": {
     "description": "This page does not exist.",
