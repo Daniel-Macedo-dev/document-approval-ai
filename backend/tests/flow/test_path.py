@@ -4,7 +4,7 @@ import asyncio
 import io
 import uuid
 from collections.abc import Generator
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
@@ -21,7 +21,8 @@ from app.core.config import settings
 from app.core.db import engine
 from app.flow import graph, tasks
 from app.flow.setup import set_up
-from app.models import CheckResult, ContractTerm, UserCreate, WorkCase
+from app.flow.store import save_reading
+from app.models import CheckResult, ContractTerm, Document, UserCreate, WorkCase
 from app.reading import Reading, ReadingCall
 from app.schemas.cases import HiddenText, ReadField
 from app.statuses import (
@@ -381,6 +382,42 @@ def test_a_second_job_leaves_a_waiting_case_as_it_is(
     assert status(case_id) == CaseStatus.waiting_approval
     assert job_states() == ["succeeded", "succeeded"]
     assert readings.made == 1
+
+
+@pytest.mark.usefixtures("story")
+def test_a_late_reading_does_not_replace_the_checked_one(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A worker is frozen while it reads, and another one does the whole case."""
+    case_id = readings.send(ana, reading_of("inv-12"))
+    checked: list[uuid.UUID | None] = []  # the run of the other worker
+
+    def other_worker() -> None:
+        with Session(engine) as session:
+            case = session.get_one(WorkCase, uuid.UUID(case_id))
+            document = session.get_one(Document, case.document_id)
+            read = reading_of("inv-12")
+            save_reading(session, case, document, read, datetime.now(UTC))
+            session.commit()
+            checked.append(case.current_run_id)
+        graph.check({"case_id": case_id})
+
+    async def late(content: bytes, type: DocumentType) -> Reading:
+        await asyncio.wait_for(asyncio.to_thread(other_worker), WAIT_SECONDS)
+        return await readings.read(content, type)
+
+    monkeypatch.setattr("app.reading.read_document", late)
+
+    run_jobs()
+
+    assert status(case_id) == CaseStatus.waiting_approval
+    assert sql("SELECT id FROM run") == [(checked[0],)]
+    assert len(results(case_id)) == 8
+    kept = sql(
+        "SELECT current_run_id, total::text FROM work_case WHERE id = :id",
+        id=case_id,
+    )
+    assert kept == [(checked[0], "5900.00")]
 
 
 @pytest.mark.parametrize("blocking", ["read_document", "save_reading", "record_checks"])

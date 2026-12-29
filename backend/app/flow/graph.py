@@ -53,6 +53,11 @@ def read(state: State) -> None:
         result = asyncio.run(reading.read_document(content, type))
     with Session(engine) as session:
         case, document = _load(session, state)
+        # Another worker may have taken the job while this one was reading. The
+        # lock holds the row until the commit
+        session.refresh(case, with_for_update=True)
+        if case.current_run_id or case.status != CaseStatus.reading:
+            return
         save_reading(session, case, document, result, started_at)
         session.commit()
 
