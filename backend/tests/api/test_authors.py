@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+import time
 import uuid
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
@@ -13,9 +14,9 @@ from typing import Any
 import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import Engine, event
 from sqlalchemy.orm import Session as OrmSession
-from sqlmodel import Session, create_engine, text
+from sqlmodel import Session, col, create_engine, func, select, text
 
 from app import history
 from app.api.deps import get_db
@@ -25,11 +26,12 @@ from app.core.config import settings
 from app.flow import tasks
 from app.initial_data import load_policies
 from app.main import app
-from app.models import User
+from app.models import DeniedAttempt, User
 from tests.utils.scratch import add_case
 from tests.utils.user import create_person, create_random_user
 
 CROWD = 40
+ASKING = 60  # more than the 40 threads of the pool
 
 AUTHOR_OF_USER_CHANGE = text(
     "SELECT t.actor_id FROM activity a "
@@ -141,32 +143,69 @@ def test_a_job_after_a_persons_request_is_shown_as_the_platform(
 
 
 @contextmanager
+def database_of_their_own(**pool: Any) -> Generator[Engine]:
+    """Requests reach the database through an engine of their own."""
+    own = create_engine(str(settings.DATABASE_URL), **pool)
+
+    def own_db() -> Generator[Session]:
+        with Session(own) as session:
+            session.info["own"] = True
+            yield session
+
+    app.dependency_overrides[get_db] = own_db
+    try:
+        yield own
+    finally:
+        del app.dependency_overrides[get_db]
+        own.dispose()
+
+
+def test_more_refusals_than_connections_and_threads_are_all_recorded(
+    client: TestClient, db: Session
+) -> None:
+    people = [create_person(db) for _ in range(ASKING)]
+
+    def ask(headers: dict[str, str]) -> int:
+        return client.get(f"{settings.API_V1_STR}/users/", headers=headers).status_code
+
+    with (
+        database_of_their_own(pool_size=1, max_overflow=0, pool_timeout=10) as narrow,
+        narrow.connect() as held,  # the only connection
+        ThreadPoolExecutor(max_workers=ASKING) as pool,
+    ):
+        answers = pool.map(ask, [headers for _, headers in people])
+        time.sleep(1)  # until all of them wait, for a connection or for a thread
+        held.close()
+        assert list(answers) == [403] * ASKING
+
+    ids = [person.id for person, _ in people]
+    recorded = (
+        select(func.count())
+        .select_from(DeniedAttempt)
+        .where(col(DeniedAttempt.person_id).in_(ids))
+    )
+    assert db.exec(recorded).one() == ASKING
+
+
+@contextmanager
 def all_at_once() -> Generator[None]:
     """
     Requests get a database of their own with room for all of them, and none
     writes before every one of them is logged in.
     """
     together = threading.Barrier(CROWD, timeout=30)
-    crowd = create_engine(str(settings.DATABASE_URL), pool_size=CROWD)
-
-    def crowd_db() -> Generator[Session]:
-        with Session(crowd) as session:
-            session.info["crowd"] = True
-            yield session
 
     def wait(session: OrmSession, *_: Any) -> None:
-        if session.info.get("crowd"):
+        if session.info.get("own"):
             together.wait()
 
-    app.dependency_overrides[get_db] = crowd_db
-    # Ahead of every other listener, so before any author is read
-    event.listen(OrmSession, "before_flush", wait, insert=True)
-    try:
-        yield
-    finally:
-        event.remove(OrmSession, "before_flush", wait)
-        del app.dependency_overrides[get_db]
-        crowd.dispose()
+    with database_of_their_own(pool_size=CROWD):
+        # Ahead of every other listener, so before any author is read
+        event.listen(OrmSession, "before_flush", wait, insert=True)
+        try:
+            yield
+        finally:
+            event.remove(OrmSession, "before_flush", wait)
 
 
 def change_forty_names(client: TestClient, db: Session) -> list[bool]:
