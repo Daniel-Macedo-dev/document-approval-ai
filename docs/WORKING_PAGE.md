@@ -176,7 +176,7 @@ A refused file is answered 403 `unsafe_file`. It makes no case and it is not sto
 
 Before a file is kept, a separate process opens all of it, as the reader will, with a limit of time and of memory. Each server process opens one file at a time. No formula and no macro is ever run.
 
-The limits are settings (see `.env.example`). Each is far above a real document: the largest test PDF has about 21 KB, and the largest test xlsx about 6 KB, about 28 KB unpacked, in 9 parts.
+The limits are settings (see `.env.example`). Each is far above a real document: the largest test PDF has about 21 KB, and the largest test xlsx about 6 KB, about 28 KB unpacked, in 10 parts.
 
 | Setting | Value | Why |
 |---|---|---|
