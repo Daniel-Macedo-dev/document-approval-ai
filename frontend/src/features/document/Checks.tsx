@@ -1,0 +1,170 @@
+import { useTranslation } from "react-i18next"
+
+import type { CaseCheck, CaseFinding } from "@/client"
+import { ResultMark } from "@/components/Common/ResultMark"
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion"
+import { useFieldName, Value } from "./values"
+import { useReason } from "./Why"
+
+const trigger =
+  "scroll-mt-14 gap-2 px-3 py-3 transition-colors focus-visible:-outline-offset-2! hover:bg-muted/50 hover:no-underline aria-[current=true]:bg-muted aria-[current=true]:font-semibold aria-[current=true]:shadow-[inset_3px_0_0_var(--primary)]"
+
+function Finding({
+  check,
+  finding,
+}: {
+  check: CaseCheck
+  finding: CaseFinding
+}) {
+  const { t, i18n } = useTranslation("document")
+  const reason = useReason()
+  const fieldName = useFieldName()
+  const { passage, contract } = finding
+  const sides = (["expected", "found", "difference"] as const).filter(
+    (side) => Object.keys(finding[side]).length,
+  )
+
+  const label = (key: string) => {
+    if (i18n.exists(`document:key.${key}`)) return t(`key.${key}`)
+    const line = /^lines\.(\d+)\./.exec(key)?.[1]
+    return line
+      ? t("field.inLine", { name: fieldName(key), line })
+      : fieldName(key)
+  }
+  // "missing" holds the name of what is not known, not a value
+  const shown = (key: string, value: string) => {
+    if (key !== "missing") return <Value name={key} value={value} />
+    if (i18n.exists(`document:missing.${value}`)) return t(`missing.${value}`)
+    return i18n.exists(`fields:${value}`) ? fieldName(value) : value
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {finding.reason && (
+        <p className="font-medium">{reason(check, finding)}</p>
+      )}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {sides.map((side) => (
+          <div key={side} className="min-w-0">
+            <h4 className="border-b pb-1 font-semibold sm:text-right">
+              {t(`side.${side}`)}
+            </h4>
+            <dl>
+              {Object.entries(finding[side]).map(([key, value]) => (
+                <div
+                  key={key}
+                  className="flex justify-between gap-3 pt-1 text-right sm:block"
+                >
+                  <dt className="text-left text-xs text-muted-foreground sm:text-right">
+                    {label(key)}
+                  </dt>
+                  <dd className="min-w-0 tabular-nums [overflow-wrap:anywhere]">
+                    {shown(key, String(value))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+      <figure className="flex flex-col gap-1">
+        <blockquote className="border-l-2 pl-3">{passage.text}</blockquote>
+        <figcaption className="pl-3.5 text-xs text-muted-foreground">
+          {t("rule.cited", {
+            rule: check.rule,
+            name: t(`rule.${check.rule}`),
+            code: passage.policy_code,
+            section: passage.section,
+          })}
+        </figcaption>
+      </figure>
+      {contract && (
+        <p className="text-muted-foreground">
+          {[
+            t("contract.number", { number: contract.number }),
+            contract.amendment_number > 0 &&
+              t("contract.amendment", { number: contract.amendment_number }),
+            contract.clause &&
+              t("contract.clause", { clause: contract.clause }),
+            contract.page && t("contract.page", { page: contract.page }),
+          ]
+            .filter(Boolean)
+            .join(", ")}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function Checks({
+  checks,
+  selected,
+  onSelect,
+}: {
+  checks: CaseCheck[]
+  selected?: string
+  onSelect: (check: CaseCheck) => void
+}) {
+  const { t } = useTranslation("document")
+  const open = checks.filter((check) => check.result !== "pass")
+  const passed = checks.filter((check) => check.result === "pass")
+
+  const item = (check: CaseCheck) => (
+    <AccordionItem key={check.rule} value={check.rule}>
+      <AccordionTrigger
+        className={trigger}
+        aria-current={selected === check.rule || undefined}
+        onClick={(event) => {
+          const button = event.currentTarget
+          // The first click only selects: it never closes what is open
+          if (selected !== check.rule && button.dataset.state === "open") {
+            event.preventDefault()
+          }
+          onSelect(check)
+          button.scrollIntoView({ block: "nearest" })
+        }}
+      >
+        <span className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <ResultMark result={check.result} />
+          {t("rule.title", {
+            rule: check.rule,
+            name: t(`rule.${check.rule}`),
+          })}
+        </span>
+      </AccordionTrigger>
+      <AccordionContent className="flex flex-col gap-6 px-3 pt-3">
+        {check.findings.map((finding, index) => (
+          <Finding key={index} check={check} finding={finding} />
+        ))}
+      </AccordionContent>
+    </AccordionItem>
+  )
+
+  if (!checks.length) {
+    return <p className="text-sm text-muted-foreground">{t("checks.none")}</p>
+  }
+  return (
+    <Accordion
+      type="multiple"
+      defaultValue={open.map((check) => check.rule)}
+      className="border-t"
+    >
+      {open.map(item)}
+      {passed.length > 0 && (
+        <AccordionItem value="passed">
+          <AccordionTrigger className={trigger}>
+            {t("checks.passed", { count: passed.length })}
+          </AccordionTrigger>
+          <AccordionContent className="border-t pl-3">
+            <Accordion type="multiple">{passed.map(item)}</Accordion>
+          </AccordionContent>
+        </AccordionItem>
+      )}
+    </Accordion>
+  )
+}

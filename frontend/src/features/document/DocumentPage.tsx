@@ -1,0 +1,177 @@
+import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import type { AxiosError } from "axios"
+import { EyeOff } from "lucide-react"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import { type Case, CasesService } from "@/client"
+import { Money } from "@/components/Common/Money"
+import { StatusMark } from "@/components/Common/StatusMark"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useWords } from "@/i18n/words"
+import { Checks } from "./Checks"
+import { Fields } from "./Fields"
+import { checkSelection, fieldSelection, type Selection } from "./selection"
+import { Why } from "./Why"
+
+const inProgress = (data?: Case) =>
+  data !== undefined &&
+  ["received", "reading", "checking"].includes(data.status)
+
+// 422 is the answer to an id that is not one
+const isMissing = (error: unknown) =>
+  [404, 422].includes((error as AxiosError).response?.status ?? 0)
+const isRefused = (error: unknown) =>
+  (error as AxiosError).response?.status === 403
+
+export function DocumentPage({ id }: { id: string }) {
+  const { t } = useTranslation("document")
+  const { data, error, refetch } = useQuery({
+    queryKey: ["cases", id],
+    queryFn: async () => (await CasesService.readCase({ path: { id } })).data,
+    retry: (count, error) =>
+      !isMissing(error) && !isRefused(error) && count < 2,
+    refetchInterval: (query) => (inProgress(query.state.data) ? 3000 : false),
+  })
+
+  if (data && !inProgress(data)) return <CaseView key={id} data={data} />
+  if (data) {
+    return (
+      <div className="flex flex-col gap-6">
+        <Title data={data} />
+        <p role="status" className="max-w-prose text-2xl font-semibold">
+          {t("reading")}
+        </p>
+      </div>
+    )
+  }
+  if (!error) {
+    return (
+      <div role="status" className="flex max-w-xl flex-col gap-4">
+        <span className="sr-only">{t("loading")}</span>
+        <Skeleton className="h-8 w-1/2" />
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    )
+  }
+  return (
+    <div role="alert" className="flex flex-col items-start gap-4">
+      <h1 className="text-xl font-semibold">
+        {isMissing(error)
+          ? t("problem.missing")
+          : isRefused(error)
+            ? t("common:server.noPermission")
+            : t("problem.server")}
+      </h1>
+      {isMissing(error) || isRefused(error) ? (
+        <Button asChild>
+          <Link to="/">{t("common:notFound.home")}</Link>
+        </Button>
+      ) : (
+        <Button onClick={() => refetch()}>{t("problem.retry")}</Button>
+      )}
+    </div>
+  )
+}
+
+function Title({ data }: { data: Case }) {
+  const { t } = useTranslation("document")
+  const words = useWords()
+  const { document: sent, status } = data
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        <h1 className="text-xl font-semibold">
+          {words.documentType[sent.type]} {sent.number}
+        </h1>
+        {!inProgress(data) && (
+          <p className="text-sm text-muted-foreground">
+            {data.supplier_name ?? t("common:notInformed")}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {!inProgress(data) && (
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm text-muted-foreground">{t("total")}</span>
+            <span className="text-xl font-semibold">
+              <Money value={data.total} />
+            </span>
+          </div>
+        )}
+        <StatusMark status={status} />
+      </div>
+    </header>
+  )
+}
+
+// Text the file holds and the page does not show: told calmly, in neutral
+function HiddenWords({ found }: { found: Case["hidden_text"] }) {
+  const { t } = useTranslation("document")
+  if (!found.length) return null
+  return (
+    <section className="flex gap-3 rounded-md border bg-muted p-3 text-sm">
+      <EyeOff aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        <h2 className="font-semibold">{t("hidden.title")}</h2>
+        <ul>
+          {found.map(({ page, words }, index) => (
+            <li key={index} className="pt-1">
+              {t("hidden.page", { page })} <q>{words}</q>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+function CaseView({ data }: { data: Case }) {
+  const { t } = useTranslation("document")
+  // One state for what is selected and its place on the paper. It opens on the
+  // first check that is not a pass
+  const [selection, setSelection] = useState<Selection | undefined>(() => {
+    const first = data.checks.find((check) => check.result !== "pass")
+    return first && checkSelection(first, data.fields)
+  })
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Title data={data} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(400px,2fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Why data={data} />
+          <HiddenWords found={data.hidden_text} />
+          <section className="flex flex-col gap-2">
+            <h2 className="text-base font-semibold">{t("checks.title")}</h2>
+            <Checks
+              checks={data.checks}
+              selected={selection?.key}
+              onSelect={(check) =>
+                setSelection(checkSelection(check, data.fields))
+              }
+            />
+          </section>
+          <section className="flex flex-col gap-2">
+            <h2 className="text-base font-semibold">{t("table.title")}</h2>
+            <Fields
+              fields={data.fields}
+              selected={selection?.key}
+              onSelect={(field) => setSelection(fieldSelection(field))}
+            />
+          </section>
+          {/* The decision (approve, reject, send back) goes here, later */}
+        </div>
+        <div className="lg:order-first">
+          {/* The paper: a later task gives `selection.place` to a viewer here */}
+          <div className="mx-auto flex aspect-[210/297] w-full items-center justify-center rounded-md border bg-muted/40 p-4 text-center text-sm text-muted-foreground lg:sticky lg:top-16 lg:max-w-[calc((100dvh-5rem)*210/297)]">
+            {t("paper")}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
