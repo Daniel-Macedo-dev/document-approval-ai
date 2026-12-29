@@ -229,10 +229,10 @@ def _named(name: str, value: str, text: Text) -> dict[str, tuple[str, Place]]:
             captions = [_on_line(place, text.words)]
             if place.cell[0] == place.span[0]:  # it opens its cell: a label above
                 captions.append(_above(place, text.cells, 2 * place.size))
-            if any(
-                re.search(label, "".join(f"{w.text} " for w in words), re.IGNORECASE)
-                for words in captions
-            ):
+            said = ["".join(f"{w.text} " for w in words) for words in captions]
+            # And its cell alone: text of a margin may stand on the same line
+            said.append(text.text[place.cell[0] : place.span[0]])
+            if any(re.search(label, words, re.IGNORECASE) for words in said):
                 found.setdefault(_key(name, written), (written, place))
     return found
 
@@ -240,9 +240,12 @@ def _named(name: str, value: str, text: Text) -> dict[str, tuple[str, Place]]:
 def _left_out(name: str, header: Line, text: Text) -> dict[str, Place | None]:
     """When the answer has one value and the page names another: adds the second
     to `header` and gives its place, or, when it is not clear which the values
-    are, takes the place of the first away."""
+    are, takes the place of the first away. A due date that the page names and
+    the answer leaves out has no place either."""
     value = header[name]
-    if value is None or f"{name}.2" in header:
+    if value is None:
+        return {name: None} if name == "due_date" and _named(name, "", text) else {}
+    if f"{name}.2" in header:
         return {}
     others = _named(name, value, text)
     own = others.pop(_key(name, value), None)
@@ -252,6 +255,22 @@ def _left_out(name: str, header: Line, text: Text) -> dict[str, Place | None]:
         return {name: None}
     ((header[f"{name}.2"], place),) = others.values()
     return {f"{name}.2": place}
+
+
+def _long_number(header: Line, text: Text) -> dict[str, Place | None]:
+    """A DANFE writes its number short on the stub and in full in its box: takes
+    into `header` a longer writing of the number that stands right after "Nº"."""
+    if (printed := header["number"]) is None:
+        return {}
+    key = _key("number", printed)
+    for written in text.written(r"\d+(?:\.\d+)*"):
+        if len(written) > len(printed) and _key("number", written) == key:
+            for place in text.find(written):
+                before = text.text[place.cell[0] : place.span[0]]
+                if re.search(r"\bN[º°]\.? ?$", before):
+                    header["number"] = written
+                    return {"number": place}
+    return {}
 
 
 def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
@@ -398,19 +417,24 @@ def _stacked(place: Place, numbers: list[Word]) -> bool:
     )
 
 
+def _heads_quantity(word: Word) -> bool:
+    return re.sub(r"[^a-z]", "", word.text.lower()) in _QUANTITY_HEADS
+
+
+def _quantity_headers(row: Row, text: Text) -> list[float]:
+    """The baselines of the headers of a quantity column over a line."""
+    return [
+        word.chars[0].y
+        for word in _near(row.anchor, text.words)
+        if _heads_quantity(word)
+        and word.chars[0].y > row.anchor.y + 0.5 * row.anchor.size
+    ]
+
+
 def _under_quantity(place: Place, row: Row, text: Text) -> bool:
     """Whether the column header over a place is that of the quantity. Also true
     on a page that shows no such header over the line."""
-
-    def heads(word: Word) -> bool:
-        return re.sub(r"[^a-z]", "", word.text.lower()) in _QUANTITY_HEADS
-
-    over = [
-        word.chars[0].y
-        for word in _near(row.anchor, text.words)
-        if heads(word) and word.chars[0].y > row.anchor.y + 0.5 * row.anchor.size
-    ]
-    if not over:
+    if not (over := _quantity_headers(row, text)):
         return True
     level = min(over)  # the header line, each of its words a column of its own
     line = [
@@ -421,7 +445,8 @@ def _under_quantity(place: Place, row: Row, text: Text) -> bool:
     ]
     head = _above(place, line, inf)  # one word, in a header of one word or more
     return any(
-        head and head[0] in cell and any(map(heads, cell)) for cell in text.cells
+        head and head[0] in cell and any(map(_heads_quantity, cell))
+        for cell in text.cells
     )
 
 
@@ -491,6 +516,36 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     return chosen
 
 
+def _covers(place: Place, word: Word) -> bool:
+    left, bottom, right, top = word.chars[0].box
+    x, y = (left + right) / 2, (bottom + top) / 2
+    return place.page == word.page and any(
+        x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in place.boxes
+    )
+
+
+def _left_over(
+    line: Line, row: Row | None, chosen: dict[str, Place], text: Text
+) -> bool:
+    """Whether the row of a table prints a number that no value of its line took,
+    which may be one that the answer leaves out. Not so when a number that the
+    answer does give is not printed there."""
+    if not row or not _quantity_headers(row, text):
+        return False
+    if not all(
+        any(_beside(p, row.anchor, text) for p in text.find(line[n], amount=True))
+        for n in _COLUMNS
+        if line[n] is not None
+    ):
+        return False
+    # The numbers inside a description are of no column
+    taken = [*chosen.values(), *text.find(line["description"])]
+    return any(
+        not any(_covers(place, word) for place in taken)
+        for word in _start_numbers(row, text)
+    )
+
+
 def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
     names = FIELD_NAMES[DocumentType.invoice]
     lines: list[Line] = [
@@ -507,6 +562,7 @@ def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
             settled |= _left_out(name, header, text)
         else:
             header[name] = _clean(getattr(answer, name))
+    settled |= _long_number(header, text)
     settled |= _supplier_cnpj(header, text)
     total = _header_place("total", header["total"], text, rows)
     fields = [
@@ -522,7 +578,11 @@ def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
     ]
     for number, (line, row) in enumerate(zip(lines, rows, strict=True), start=1):
         chosen = _line_places(line, row, text)
+        more = _left_over(line, row, chosen, text)
         fields += [
-            _field(f"lines.{number}.{n}", line[n], chosen.get(n)) for n in names.lines
+            _field(
+                f"lines.{number}.{n}", line[n], chosen.get(n), more and n in _COLUMNS
+            )
+            for n in names.lines
         ]
     return fields
