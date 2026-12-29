@@ -142,7 +142,7 @@ The limits of the record:
 
 ### API
 
-All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}` and `POST /cases/{id}/decisions` are built. An upload is checked before it is kept ([Files that are refused](#files-that-are-refused)), and a sender gets only their own file, `not_found` for the others. The rest answer 501 `not_implemented` to who may call them. Money leaves the API as text with two decimals.
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}`, `POST /cases/{id}/decisions`, `GET /policy-limits` and `PUT /policy-limits` are built. An upload is checked before it is kept ([Files that are refused](#files-that-are-refused)), and a sender gets only their own file, `not_found` for the others. The rest answer 501 `not_implemented` to who may call them. Money leaves the API as text with two decimals.
 
 | Route | Who | Request | Answer |
 |---|---|---|---|
@@ -156,6 +156,8 @@ All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and 
 | `GET /metrics` | administrator, reviewer, approver | | `period`, `cases` by status, `model_calls` (`total`, `by_step`, `by_day`), `evaluations` |
 | `GET /policy-limits` | administrator | | a list of `code`, `value`, `passage` |
 | `PUT /policy-limits` | administrator | `code`, `value`, `sentence` (the new policy text, which contains the value) | `code`, `value`, `passage` |
+
+**Changing a limit.** A limit changes only together with its sentence. `sentence` is the current one with only the value of this limit changed; only the spaces may differ. The value is written as Brazilians write it: reais with two decimals (`10.000,00`), a percentage as short as it can be (`2` or `2,5`), counts and days as whole numbers (`1.000`). Anything else, and a negative value, is refused (422), and an unknown `code` is `not_found` (404). The change makes a new version of the policy, with the other sections as they were, and keeps the old one. The same change sent again makes no new version. The request calls no model, so the changed sentence has no vector until the next start: until then the policy search does not find it. With `MODEL_MODE=recorded` there is no saved vector for a new sentence, so the search answers "not available", also after a start. At start, a missing limit is added only when the sentence in force holds its starting value; if it does not, the start stops and names the limit and the policy.
 
 **Who may call each route** is one table, `backend/app/api/permissions.py`; "all" above means the four roles. A route with no line in it is refused for everybody. Of the other routes, `POST /login/access-token` and `GET /utils/health-check/` are public. `POST /login/test-token`, `GET`, `PATCH` and `DELETE /users/me`, `PATCH /users/me/password` and `GET /users/{user_id}` are for all, but only an administrator reads another user, and an administrator cannot delete themselves. `GET` and `POST /users/`, and `PATCH` and `DELETE /users/{user_id}`, are for the administrator. A call that the table refuses, and a read of another user by someone who is not an administrator, are kept in `denied_attempt`, with the case when the path names one that exists.
 
