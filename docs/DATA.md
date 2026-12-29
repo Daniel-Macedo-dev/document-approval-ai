@@ -113,6 +113,14 @@ The lines of a sheet are read by code from the named `columns` (`backend/app/rea
 
 The same sources and seed give equal truth files, page text, page pictures and also equal PDF and workbook bytes: the creation date of the DANFE is fixed, WeasyPrint writes no date and gets a fixed identifier, the dates inside a workbook are fixed after saving, and Faker (names of contact people) is seeded per document. This holds for one built image. A newer base image or system package (Pango, HarfBuzz, fonts) can change the bytes or the pictures; `check.sh data` then reports the committed set as out of date, and the difference has to be looked at before it is committed.
 
+## Recorded model answers
+
+With `MODEL_MODE=recorded`, the invoice reader takes each answer of the model from `data/recordings/`: one file per question, a file version of LangChain's cache. A file holds the answer with the tokens and the time of the real call.
+
+A question with no recording is a `model_error` and reaches no model. The key of a file holds the question, the model name and its options, not the address of the server.
+
+The production app image does not copy `data/recordings` yet.
+
 ## Data of the policy search
 
 ### The questions
