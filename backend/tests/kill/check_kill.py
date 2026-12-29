@@ -17,13 +17,14 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from app.core.config import settings
-from app.statuses import Role
+from app.statuses import DocumentType, Role
 from tests.flow.story import (
     Person,
     a_pdf,
     denials,
     empty_cases,
     payables,
+    recover,
     sql,
     store_contracts,
 )
@@ -235,3 +236,38 @@ def test_f_a_second_approval_while_the_first_job_is_stalled(
     workers.start()
     has_status(case_id, "posted")
     assert len(payables()) == 1
+
+
+def test_g_worker_killed_after_the_approval_of_a_contract(
+    workers: Workers, ana: Person, carla: Person
+) -> None:
+    worker = workers.start(HOLD="post")
+    answer = ana.upload(a_pdf(), DocumentType.contract)
+    assert answer.status_code == 201, answer.text
+    case_id: str = answer.json()["case_id"]
+    has_status(case_id, "waiting_approval")
+    approve(carla, case_id)
+    wait_until(lambda: workers.reached("post") == 1, "post")
+    workers.kill(worker)
+
+    def prices() -> list[tuple[Any, ...]]:
+        query = "SELECT item, max_price::text FROM contract_term WHERE case_id = :id"
+        return sql(query, id=case_id)
+
+    def jobs() -> list[tuple[Any, ...]]:
+        query = "SELECT status::text FROM procrastinate_jobs WHERE lock = :id"
+        return sql(query, id=case_id)
+
+    assert prices() == [("P-204", "118.0000")]
+    second = workers.start()
+
+    # The job of the reading and the one of the approval, which was cut off
+    done = [("succeeded",), ("succeeded",)]
+    wait_until(lambda: jobs() == done, "the jobs to end")
+    workers.kill(second)
+    recover()
+    assert jobs() == done  # not queued again
+    assert workers.reached("post") == 2
+    assert status(case_id) == "approved"
+    assert prices() == [("P-204", "118.0000")]
+    assert payables() == []
