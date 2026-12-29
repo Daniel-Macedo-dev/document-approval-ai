@@ -1,6 +1,6 @@
 """Refuses a dangerous file before anything opens it fully.
 
-The server makes the cheap checks, which unpack no whole part. Then a child
+The server makes the cheap checks, which unpack nothing. Then a child
 process, with a limit of time and memory, opens the file as the reader will.
 Run as a module, this is that child: it needs no settings and no database.
 """
@@ -15,6 +15,7 @@ import sys
 import threading
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 from app.statuses import DocumentType
 
@@ -24,6 +25,7 @@ _ONE_AT_A_TIME = threading.Lock()  # so that the openings take bounded memory
 _OLE = bytes.fromhex("d0cf11e0a1b11ae1")  # an Office file locked by a password
 _UNSTORABLE = re.compile(r"[\x00\ud800-\udfff]")  # no database text holds these
 _MACRO_PART = re.compile(r"(^|[/\\])vbaProject\.bin$|^xl/macrosheets/", re.IGNORECASE)
+_MACRO_TYPES = ("macroenabled", "macrosheet", "vbaproject")  # in a content type
 
 
 class Unsafe(ValueError):
@@ -54,7 +56,7 @@ def check(content: bytes, type: DocumentType, name: str) -> int:
 
 
 def _check_package(content: bytes, max_parts: int, max_unpacked: int) -> None:
-    """Checks an xlsx by its list of parts and the one that names their types."""
+    """Checks an xlsx by its list of parts, and unpacks none of them."""
     if content.startswith(_OLE) and "EncryptedPackage".encode("utf-16-le") in content:
         raise Unsafe("password_protected")
     if not content.startswith(b"PK\x03\x04"):
@@ -73,13 +75,7 @@ def _check_package(content: bytes, max_parts: int, max_unpacked: int) -> None:
             names = {part.filename for part in parts}
             if not {"[Content_Types].xml", "xl/workbook.xml"} <= names:
                 raise Unsafe("wrong_type")
-            info = package.getinfo("[Content_Types].xml")
-            with package.open(info) as part:
-                # With a size, no more than that is unpacked at a time
-                types = part.read(info.file_size)
-            # Without the zero bytes, UTF-16 reads like UTF-8
-            types = types.replace(b"\0", b"").lower()
-            if b"macroenabled" in types or any(map(_MACRO_PART.search, names)):
+            if any(map(_MACRO_PART.search, names)):
                 raise Unsafe("macros")
     except Unsafe:
         raise
@@ -87,13 +83,30 @@ def _check_package(content: bytes, max_parts: int, max_unpacked: int) -> None:
         raise Unsafe("damaged")
 
 
+def _check_parts(content: bytes) -> None:
+    """For the child, as this unpacks: each part is sound, and no type runs code."""
+    with zipfile.ZipFile(io.BytesIO(content)) as package:
+        # A part that is not what the list of parts says, as of a false size
+        if package.testzip() is not None:
+            raise Unsafe("damaged")
+        types = ElementTree.fromstring(package.read("[Content_Types].xml"))
+    for element in types.iter():
+        # The parsed value: in the bytes, a letter can be written in other ways
+        kind = element.get("ContentType", "").lower()
+        if any(word in kind for word in _MACRO_TYPES):
+            raise Unsafe("macros")
+
+
 def _open_apart(
     content: bytes, type: DocumentType, max_pages: int, memory: int, seconds: float
 ) -> int:
     """Has the child open the file, and gives what it counted."""
     command = [sys.executable, "-m", "app.reading.safety", type.value]
-    # numpy, which openpyxl loads, would take address space for every core
-    environment = os.environ | {"OPENBLAS_NUM_THREADS": "1"}
+    # Only these: the child reads a file nobody trusts, and gets no secret
+    environment = {
+        "PATH": os.environ.get("PATH", os.defpath),
+        "OPENBLAS_NUM_THREADS": "1",  # numpy would take memory for every core
+    }
     with _ONE_AT_A_TIME:
         try:
             child = subprocess.run(
@@ -127,6 +140,7 @@ def opened(content: bytes, type: DocumentType, max_pages: int) -> int:
 
     try:
         if type == DocumentType.delivery_sheet:
+            _check_parts(content)  # before openpyxl reads any of them
             tabs = sheet._tabs(content)
             pages = len(tabs)
             if pages > max_pages:

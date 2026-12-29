@@ -2,11 +2,13 @@
 
 import hashlib
 import io
+import subprocess
 import sys
 import time
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import openpyxl
 import pypdfium2
@@ -143,11 +145,31 @@ def listed_wrong(flag_bits: int = 0, crc: int = 0) -> bytes:
     return buffer.getvalue()
 
 
-def macro_typed(encoding: str = "utf-8") -> bytes:
+def macro_typed(encoding: str = "utf-8", word: str = "macroEnabled") -> bytes:
     types = parts_of(workbook())[TYPES]
-    changed = types.replace(b"sheet.main+xml", b"sheet.macroEnabled.main+xml")
+    changed = types.replace(b"sheet.main+xml", f"sheet.{word}.main+xml".encode())
     assert changed != types
     return with_parts({TYPES: changed.decode().encode(encoding)})
+
+
+def with_type(part: str, content_type: str) -> bytes:
+    """A workbook with one more part, said to be of this content type."""
+    override = f'<Override PartName="/{part}" ContentType="{content_type}"/></Types>'
+    types = parts_of(workbook())[TYPES]
+    changed = types.replace(b"</Types>", override.encode())
+    assert changed != types
+    return with_parts({TYPES: changed, part: b"<x/>"})
+
+
+def declared_empty() -> bytes:
+    """A large part that the list of parts gives no bytes, under its true CRC."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as made:
+        for name, data in parts_of(workbook()).items():
+            made.writestr(name, data)
+        made.writestr("xl/big.bin", bytes(2 * settings.XLSX_MAX_UNPACKED_BYTES))
+        made.getinfo("xl/big.bin").file_size = 0  # written as the file is closed
+    return buffer.getvalue()
 
 
 def merged_everything() -> bytes:
@@ -285,6 +307,27 @@ def much_hidden_text() -> bytes:
         pytest.param(
             lambda: macro_typed("utf-16"), SHEET, "macros", id="macro-type-utf-16"
         ),
+        pytest.param(
+            lambda: macro_typed(word="macro&#69;nabled"),
+            SHEET,
+            "macros",
+            id="macro-type-by-reference",
+        ),
+        pytest.param(
+            lambda: with_type("xl/code.bin", "application/vnd.ms-office.vbaProject"),
+            SHEET,
+            "macros",
+            id="vba-under-another-name",
+        ),
+        pytest.param(
+            lambda: with_type(
+                "xl/other/sheet9.xml", "application/vnd.ms-excel.macrosheet+xml"
+            ),
+            SHEET,
+            "macros",
+            id="macro-sheet-elsewhere",
+        ),
+        pytest.param(declared_empty, SHEET, "damaged", id="false-size"),
     ],
 )
 def test_a_dangerous_file_is_refused_with_its_reason(
@@ -314,6 +357,24 @@ def test_the_child_needs_no_settings(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(name, raising=False)
 
     assert safety.check(pdf_of(1), INVOICE, "a.pdf") == 1
+
+
+def test_the_child_receives_only_the_named_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("SECRET_KEY", "DATABASE_URL", "ERP_WRITE_KEY"):
+        monkeypatch.setenv(name, "not for the child")
+    given: list[list[str]] = []
+    real = subprocess.run
+
+    def run(command: list[str], **options: Any) -> Any:
+        given.append(sorted(options["env"]))
+        return real(command, **options)
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    assert safety.check(pdf_of(1), INVOICE, "a.pdf") == 1
+    assert given == [["OPENBLAS_NUM_THREADS", "PATH"]]
 
 
 def test_an_opening_that_takes_too_long_is_ended(
