@@ -323,7 +323,8 @@ const sentStatuses = {
   valid_until: ["None"],
 }
 // Separated by commas, as some of these names hold spaces
-const sentMissing = `check,buyer_cnpj,supplier_cnpj,supplier_name,recipient_cnpj,
+const sentMissing =
+  `check,buyer_cnpj,supplier_cnpj,supplier_name,recipient_cnpj,
   supplier list,supplier,order,order_number,lines,lines.1.item,lines.1.quantity,
   lines.1.unit_price,lines.1.line_total,freight,other_charges,taxes,discount,
   total,counted cases,model,reading,erp,number,amendment_number,delivery of P-204,
