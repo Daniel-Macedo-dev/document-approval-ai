@@ -75,6 +75,9 @@ COPY ./backend/app /app/backend/app
 # Read by app/initial_data.py
 COPY ./docs/policies /app/docs/policies
 
+# What the models answered, for MODEL_MODE=recorded
+COPY ./data/recordings /app/data/recordings
+
 COPY --from=frontend-build /app/backend/app/frontend /app/backend/app/frontend
 
 # Sync the project
