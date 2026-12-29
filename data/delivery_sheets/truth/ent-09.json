@@ -1,0 +1,114 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "Química Exemplo Boa Vista S.A.",
+      "page": 1,
+      "original_text": "Química Exemplo Boa Vista S.A.",
+      "cell": "A1"
+    },
+    "supplier_cnpj": {
+      "value": "33444555000100",
+      "page": 1,
+      "original_text": "33.444.555/0001-00",
+      "cell": "A2"
+    },
+    "number": {
+      "value": "QB-0093",
+      "page": 1,
+      "original_text": "QB-0093",
+      "cell": "A3"
+    },
+    "delivered_on": {
+      "value": "2026-10-27",
+      "page": 1,
+      "original_text": "27/10/2026",
+      "cell": "B4"
+    },
+    "lines.1.item": {
+      "value": "DG-05",
+      "page": 1,
+      "original_text": "DG-05",
+      "cell": "B7"
+    },
+    "lines.1.description": {
+      "value": "Desengraxante industrial 5 L",
+      "page": 1,
+      "original_text": "Desengraxante industrial 5 L",
+      "cell": "C7"
+    },
+    "lines.1.quantity": {
+      "value": "20",
+      "page": 1,
+      "original_text": "20",
+      "cell": "D7"
+    },
+    "order_number": {
+      "value": "PO-4509",
+      "page": 1,
+      "original_text": "PO-4509",
+      "cell": "A7"
+    },
+    "lines.2.item": {
+      "value": "SL-18",
+      "page": 1,
+      "original_text": "SL-18",
+      "cell": "B8"
+    },
+    "lines.2.description": {
+      "value": "Solvente de limpeza 18 L",
+      "page": 1,
+      "original_text": "Solvente de limpeza 18 L",
+      "cell": "C8"
+    },
+    "lines.2.quantity": {
+      "value": "6",
+      "page": 1,
+      "original_text": "6",
+      "cell": "D8"
+    },
+    "order_number.2": {
+      "value": "PO-4519",
+      "page": 1,
+      "original_text": "PO-4519",
+      "cell": "A8"
+    },
+    "lines.3.item": {
+      "value": "AD-03",
+      "page": 1,
+      "original_text": "AD-03",
+      "cell": "B9"
+    },
+    "lines.3.description": {
+      "value": "Aditivo anticorrosivo 1 L",
+      "page": 1,
+      "original_text": "Aditivo anticorrosivo 1 L",
+      "cell": "C9"
+    },
+    "lines.3.quantity": {
+      "value": "3",
+      "page": 1,
+      "original_text": "3",
+      "cell": "D9"
+    }
+  },
+  "columns": {
+    "item": "B",
+    "description": "C",
+    "quantity": "D",
+    "header_rows": [
+      6
+    ]
+  },
+  "planted_faults": [
+    "more_than_one_order"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "fail",
+    "K4": "cannot_check",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

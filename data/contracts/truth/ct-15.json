@@ -1,0 +1,54 @@
+{
+  "type": "contract",
+  "fields": {
+    "supplier_name": {
+      "value": "Tintas Exemplo Campo Novo Ltda.",
+      "page": 1,
+      "original_text": "Tintas Exemplo Campo Novo Ltda."
+    },
+    "supplier_cnpj": {
+      "value": "88999111000100",
+      "page": 1,
+      "original_text": "88.999.111/0001-00"
+    },
+    "valid_from": {
+      "value": "2026-12-01",
+      "page": 1,
+      "original_text": "01/12/2026"
+    },
+    "valid_until": {
+      "value": "2027-11-30",
+      "page": 1,
+      "original_text": "30/11/2027"
+    },
+    "lines.1.item": {
+      "value": "TN-01",
+      "page": 2,
+      "original_text": "TN-01"
+    },
+    "lines.1.description": {
+      "value": "Tinta epóxi cinza 18 L",
+      "page": 2,
+      "original_text": "Tinta epóxi cinza 18 L"
+    },
+    "lines.1.unit_price": {
+      "value": "395.00",
+      "page": 2,
+      "original_text": "395,00"
+    },
+    "lines.1.clause": {
+      "value": "IV-a",
+      "page": 2,
+      "original_text": "IV-a"
+    }
+  },
+  "planted_faults": [
+    "data_missing"
+  ],
+  "expected_checks": {
+    "K1": "cannot_check",
+    "K7": "cannot_check",
+    "K8": "cannot_check"
+  },
+  "expected_route": "waiting_review"
+}

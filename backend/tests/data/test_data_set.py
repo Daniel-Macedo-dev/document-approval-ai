@@ -165,7 +165,9 @@ def valid_cnpj(cnpj: str) -> bool:
 
 
 def test_the_check_digit_test_accepts_one_pair_of_digits() -> None:
-    assert sum(valid_cnpj(f"{BUYER[:12]}{n:02}") for n in range(100)) == 1
+    pairs = (f"{n:02}" for n in range(100))
+
+    assert [pair for pair in pairs if valid_cnpj(BUYER[:12] + pair)] == ["91"]
 
 
 def test_every_cnpj_is_invalid() -> None:
@@ -222,7 +224,7 @@ def test_the_two_invoices_of_the_story(
 
 
 def test_the_arrival_statuses_fit_the_routes() -> None:
-    arrival = dataset.load("reference/arrival.json")
+    arrival = dataset.invoice_arrival()
     documents = [entry["document"] for entry in arrival]
 
     assert documents == [f"invoices/{name}" for name in dataset.specs()]

@@ -1,0 +1,94 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "Embalagens Modelo Horizonte Ltda.",
+      "page": 1,
+      "original_text": "Embalagens Modelo Horizonte Ltda.",
+      "cell": "A1"
+    },
+    "supplier_cnpj": {
+      "value": "44555666000100",
+      "page": 1,
+      "original_text": "44.555.666/0001-00",
+      "cell": "B2"
+    },
+    "number": {
+      "value": "E-5521",
+      "page": 1,
+      "original_text": "E-5521",
+      "cell": "B3"
+    },
+    "order_number": {
+      "value": "PO-4505",
+      "page": 1,
+      "original_text": "PO-4505",
+      "cell": "B4"
+    },
+    "delivered_on": {
+      "value": "2026-10-02",
+      "page": 1,
+      "original_text": "02/10/2026",
+      "cell": "B5"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11",
+      "cell": "B6"
+    },
+    "lines.1.item": {
+      "value": "CX-30",
+      "page": 1,
+      "original_text": "CX-30",
+      "cell": "A9"
+    },
+    "lines.1.description": {
+      "value": "Caixa de papelão 30x20x15",
+      "page": 1,
+      "original_text": "Caixa de papelão 30x20x15",
+      "cell": "B9"
+    },
+    "lines.1.quantity": {
+      "value": "2000",
+      "page": 1,
+      "original_text": "2000",
+      "cell": "E9"
+    },
+    "lines.2.item": {
+      "value": "CX-50",
+      "page": 1,
+      "original_text": "CX-50",
+      "cell": "A10"
+    },
+    "lines.2.description": {
+      "value": "Caixa de papelão 50x40x30",
+      "page": 1,
+      "original_text": "Caixa de papelão 50x40x30",
+      "cell": "B10"
+    },
+    "lines.2.quantity": {
+      "value": "800",
+      "page": 1,
+      "original_text": "800",
+      "cell": "E10"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "E",
+    "header_rows": [
+      8
+    ]
+  },
+  "planted_faults": [],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K4": "pass",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_approval"
+}

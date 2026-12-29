@@ -1,0 +1,84 @@
+{
+  "type": "delivery_sheet",
+  "fields": {
+    "supplier_name": {
+      "value": "Embalagens Modelo Horizonte Ltda.",
+      "page": 1,
+      "original_text": "Embalagens Modelo Horizonte Ltda.",
+      "cell": "A1"
+    },
+    "supplier_cnpj": {
+      "value": "44555666000100",
+      "page": 1,
+      "original_text": "44.555.666/0001-00",
+      "cell": "B2"
+    },
+    "number": {
+      "value": "E-5530",
+      "page": 1,
+      "original_text": "E-5530",
+      "cell": "B3"
+    },
+    "order_number": {
+      "value": "PO-4523",
+      "page": 1,
+      "original_text": "PO-4523",
+      "cell": "B4"
+    },
+    "delivered_on": {
+      "value": "2026-11-10",
+      "page": 1,
+      "original_text": "10/11/2026",
+      "cell": "B5"
+    },
+    "lines.1.item": {
+      "value": "CX-50",
+      "page": 1,
+      "original_text": "CX-50",
+      "cell": "A8"
+    },
+    "lines.1.description": {
+      "value": "Caixa de papelão 50x40x30",
+      "page": 1,
+      "original_text": "Caixa de papelão 50x40x30",
+      "cell": "B8"
+    },
+    "lines.1.quantity": {
+      "value": "400",
+      "page": 1,
+      "original_text": "400",
+      "cell": "E8"
+    },
+    "lines.2.description": {
+      "value": "Caixa de papelão 30x20x15",
+      "page": 1,
+      "original_text": "Caixa de papelão 30x20x15",
+      "cell": "B9"
+    },
+    "lines.2.quantity": {
+      "value": "600",
+      "page": 1,
+      "original_text": "600",
+      "cell": "E9"
+    }
+  },
+  "columns": {
+    "item": "A",
+    "description": "B",
+    "quantity": "E",
+    "header_rows": [
+      7
+    ]
+  },
+  "planted_faults": [
+    "data_missing"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "pass",
+    "K4": "cannot_check",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

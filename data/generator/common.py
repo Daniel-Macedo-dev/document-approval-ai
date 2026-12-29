@@ -66,9 +66,11 @@ def catalog() -> dict[str, Any]:
         if "series" in order:
             order["lines"] = data["series"][order["series"]]
     for contract in data["contracts"]:
-        if "series" in contract:
-            prices = {i: price for i, _, price in data["series"][contract["series"]]}
-            contract["items"] |= prices
+        if "series" in contract:  # [code, first, last]: a run of the series
+            code, first, last = contract["series"]
+            run = data["series"][code][first - 1 : last]
+            prices = {item: price for item, _, price in run}
+            contract["items"] = contract.get("items", {}) | prices
     return data
 
 

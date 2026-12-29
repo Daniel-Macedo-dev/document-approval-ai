@@ -1,0 +1,15 @@
+{% extends "contrato_base.html" %}
+{% set prices = "annex" %}
+{% set buyer_first = true %}
+{% block style %}
+  .form { display: flex; border: 1.5px solid #222; }
+  .form div { padding: 8px 12px; }
+  .form .first { flex: 1; font-size: 14pt; font-weight: bold; }
+  .form .second { border-left: 1.5px solid #222; font-size: 8.5pt; }
+  h1 { font-size: 12.5pt; text-align: center; }
+  th, td { border: 1px solid #555; }
+  th { background: #e4e4e4; }
+{% endblock %}
+{% block head %}
+<div class="form"><div class="first">{{ supplier.name }}</div><div class="second">Instrumento particular<br>{{ supplier.place[2] }}/{{ supplier.place[3] }}</div></div>
+{% endblock %}
