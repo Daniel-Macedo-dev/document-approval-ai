@@ -123,7 +123,93 @@ With `MODEL_MODE=recorded`, the invoice reader takes each answer of the model fr
 
 A question with no recording is a `model_error` and reaches no model. The key of a file holds the question, the model name and its options, not the address of the server.
 
-The production app image copies `data/recordings`.
+The production app image copies `data/recordings`. The answers of the 30 invoices are among them.
+
+## How far the reading of the invoices can be trusted
+
+### The command
+
+`evals/measure_reading.py` reads the invoices, compares each field with its truth file and writes `report.md` and one file per reading. From the repository root, this replays the recorded answers and calls no model:
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose --env-file .env.example -f compose.yml -f compose.override.yml -f scripts/compose.check.yml run --build --rm --no-deps -T -w /app check python evals/measure_reading.py --out /tmp/measure
+```
+
+`MSYS_NO_PATHCONV=1` matters only in Git Bash. With `-e MODEL_MODE=live` the real model is asked; with `--record` too, and `data/recordings` mounted on `/app/data/recordings`, the answers are kept. `--docs inv-01,inv-12` reads some invoices and `--passes 2` reads them twice.
+
+### The words
+
+- **Critical fields:** supplier name, supplier CNPJ, order number, invoice number, issue date and total. Six per invoice, 180 in all.
+- **Check fields:** every field but the supplier name and the descriptions.
+- **Right:** `found`, with the value and page of the truth file, or `missing` where the truth file has none.
+- **Unclear:** a value the truth file has that the reading shows as doubtful, for a person to look at.
+- **Silent:** a value that is wrong, or left out, with no sign of doubt.
+
+### The measure
+
+Model `qwen3.5:4b`, 2026-12-29, 30 invoices, prompt unchanged. One pass with the real model, then a second pass on the ten worst, which gave the same counts for each of them.
+
+The first reading had 176 of 180 critical fields right (97.8%, the mark is 95%) and **6 silent values** (the aim is zero). The reader was then repaired and the same recorded answers were replayed: **178 of 180 (98.9%) and no silent value**. The repairs were written after seeing these 30, so the zero says nothing about an invoice that nobody has tried.
+
+"Silent before" is the first reading; the other columns are the replay, with the repaired reader. "Model s" is the time of the real call.
+
+| Invoice | Model s | Critical right | Check fields right | Unclear | Silent before | Silent now |
+|---|---|---|---|---|---|---|
+| inv-01 | 3.2 | 6/6 | 11/11 | 0 | 0 | 0 |
+| inv-02 | 4.1 | 6/6 | 19/19 | 0 | 0 | 0 |
+| inv-03 | 3.5 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-04 | 3.5 | 6/6 | 15/16 | 1 | 0 | 0 |
+| inv-05 | 3.5 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-06 | 3.5 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-07 | 3.9 | 6/6 | 19/19 | 0 | 0 | 0 |
+| inv-08 | 3.9 | 6/6 | 19/19 | 0 | 0 | 0 |
+| inv-09 | 3.4 | 6/6 | 16/16 | 0 | 0 | 0 |
+| inv-10 | 3.9 | 6/6 | 18/19 | 1 | 2 | 0 |
+| inv-11 | 3.4 | 6/6 | 14/14 | 0 | 0 | 0 |
+| inv-12 | 3.0 | 6/6 | 11/11 | 0 | 0 | 0 |
+| inv-13 | 4.2 | 5/6 | 17/19 | 2 | 1 | 0 |
+| inv-14 | 3.3 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-15 | 3.4 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-16 | 3.6 | 6/6 | 10/16 | 8 | 2 | 0 |
+| inv-17 | 3.3 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-18 | 2.9 | 6/6 | 9/12 | 3 | 0 | 0 |
+| inv-19 | 2.7 | 6/6 | 11/11 | 0 | 0 | 0 |
+| inv-20 | 2.9 | 6/6 | 11/11 | 0 | 0 | 0 |
+| inv-21 | 3.1 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-22 | 3.5 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-23 | 3.2 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-24 | 3.3 | 6/6 | 15/15 | 0 | 0 | 0 |
+| inv-25 | 40.0 | 5/6 | 186/187 | 2 | 0 | 0 |
+| inv-26 | 29.8 | 6/6 | 167/167 | 0 | 0 | 0 |
+| inv-27 | 3.5 | 6/6 | 12/14 | 1 | 1 | 0 |
+| inv-28 | 4.0 | 6/6 | 19/19 | 0 | 0 | 0 |
+| inv-29 | 2.7 | 6/6 | 12/12 | 0 | 0 | 0 |
+| inv-30 | 3.6 | 6/6 | 15/15 | 0 | 0 | 0 |
+| **Total** | 166.0 | 178/180 | 761/777 | 18 | 6 | 0 |
+
+The first reading had 759 of 776 check fields right and 14 unclear. The repairs turned silent values into four more unclear ones and two right invoice numbers. A field that is left out on the page too counts among the check fields once it is shown as unclear (inv-27), hence 777.
+
+The model was on a video card with 8 GB, and containers of other work ran on the same machine, so the times are not comparable with other measures.
+
+### The six silent values of the first reading
+
+| Value | Cause | Stopped by | Now |
+|---|---|---|---|
+| inv-10 and inv-13, `number` | The page prints it in full (`000.002.045`) and short (`2.045`); the model gave the short one | K7 ignores dots and leading zeros, so it compares both as one number | Full number, `found` |
+| inv-10, `due_date` | Left out by the model, printed in the block of instalments | K8 cannot check without a due date | `unclear` |
+| inv-16, two `line_total` | The model put the quantity in the description and moved the other numbers one column to the left | K3 cannot check without the line total; the rest of both rows was already `unclear` | `unclear` |
+| inv-27, `lines.2.unit_price` | Left out by the model on a row that prints a dash for the total | K3 and K5 cannot check without the price | `unclear` |
+
+### What the 30 do not show
+
+No value was found and wrong other than the two short numbers. In particular, none of these happened, and none is ruled out by it:
+
+- unit price and line total both one column off;
+- a number taken from inside a description that the model wrote otherwise than the page;
+- a line without item code taking the description of another row;
+- a wrong supplier CNPJ (inv-13 and inv-25 show it as `unclear`).
+
+inv-07 has one product on two rows: if the numbers of one row were given to the other, the reading could not tell. All its values are right here. Printer layouts that are not in the set were not measured.
 
 ## Data of the policy search
 
