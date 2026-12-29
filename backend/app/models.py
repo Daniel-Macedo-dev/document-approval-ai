@@ -2,10 +2,10 @@ import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal, Self
 
 from pgvector.sqlalchemy import Vector
-from pydantic import EmailStr
+from pydantic import EmailStr, field_validator, model_validator
 from sqlalchemy import (
     CheckConstraint,
     Enum,
@@ -49,22 +49,38 @@ def _codes(vocabulary: type[StrEnum], name: str) -> Enum:
 class UserBase(SQLModel):
     email: EmailStr = Field(unique=True, index=True, max_length=255)
     is_active: bool = True
-    is_superuser: bool = False
     full_name: str | None = Field(default=None, max_length=255)
 
 
 # Properties to receive via API on creation
 class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=128)
+    role: Role = Role.sender
+    approval_level: Literal[1, 2] | None = None
+
+    @model_validator(mode="after")
+    def level_fits_the_role(self) -> Self:
+        if (self.role == Role.approver) != (self.approval_level is not None):
+            raise ValueError("An approver, and nobody else, has an approval level")
+        return self
 
 
 # Properties to receive via API on update, all are optional
 class UserUpdate(SQLModel):
     email: EmailStr | None = Field(default=None, max_length=255)
     is_active: bool | None = None
-    is_superuser: bool | None = None
     full_name: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, min_length=8, max_length=128)
+    role: Role | None = None
+    approval_level: Literal[1, 2] | None = None
+
+    @field_validator("role")
+    @classmethod
+    def role_is_not_emptied(cls, role: Role | None) -> Role:
+        # Runs only for a role that was sent: it may be left out, not be null
+        if role is None:
+            raise ValueError("role cannot be null")
+        return role
 
 
 class UserUpdateMe(SQLModel):
@@ -80,7 +96,13 @@ class UpdatePassword(SQLModel):
 # Database model, database table inferred from class name
 class User(UserBase, table=True):
     __table_args__ = (
-        CheckConstraint("approval_level IN (1, 2)", name="ck_user_approval_level"),
+        # IS NOT NULL, because a check lets NULL IN (1, 2) pass
+        CheckConstraint(
+            "(role = 'approver' AND approval_level IS NOT NULL "
+            "AND approval_level IN (1, 2)) "
+            "OR (role <> 'approver' AND approval_level IS NULL)",
+            name="ck_user_approval_level",
+        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)

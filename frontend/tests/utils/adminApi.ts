@@ -1,4 +1,4 @@
-import { LoginService, UsersService } from "../../src/client"
+import { LoginService, UsersService, type UserUpdate } from "../../src/client"
 import { firstSuperuser, firstSuperuserPassword } from "../config.ts"
 import { baseURL } from "./baseUrl.ts"
 
@@ -37,15 +37,18 @@ export const readUsers = async () => {
   return data.data
 }
 
-export const switchOffUser = async (userId: string) => {
+export const changeUser = async (userId: string, body: UserUpdate) => {
   await UsersService.updateUser({
     baseURL,
     auth: await superuserToken(),
     path: { user_id: userId },
-    body: { is_active: false },
+    body,
     throwOnError: true,
   })
 }
+
+export const switchOffUser = (userId: string) =>
+  changeUser(userId, { is_active: false })
 
 export const deleteUser = async (userId: string) => {
   await UsersService.deleteUser({

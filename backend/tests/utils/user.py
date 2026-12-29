@@ -1,10 +1,27 @@
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from app import crud
+from app.core import security
 from app.core.config import settings
 from app.models import User, UserCreate, UserUpdate
+from app.statuses import Role
 from tests.utils.utils import random_email, random_lower_string
+
+
+def create_person(db: Session, role: Role = Role.sender) -> tuple[User, dict[str, str]]:
+    """A user with that role and the headers of a login of theirs."""
+    user_in = UserCreate(
+        email=random_email(),
+        password=random_lower_string(),
+        role=role,
+        approval_level=1 if role == Role.approver else None,
+    )
+    user = crud.create_user(session=db, user_create=user_in)
+    token = security.create_access_token(user.id, timedelta(minutes=5))
+    return user, {"Authorization": f"Bearer {token}"}
 
 
 def user_authentication_headers(

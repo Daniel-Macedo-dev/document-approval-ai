@@ -1,14 +1,13 @@
 import { createHmac } from "node:crypto"
 import { expect, type Page, type Route, test } from "@playwright/test"
-import { UsersService } from "../src/client"
 import { firstSuperuser, firstSuperuserPassword, secretKey } from "./config.ts"
 import {
+  changeUser,
   createUser,
   deleteUser,
   superuserToken,
   switchOffUser,
 } from "./utils/adminApi.ts"
-import { baseURL } from "./utils/baseUrl.ts"
 import { randomEmail, randomPassword } from "./utils/random.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -319,24 +318,14 @@ test("A deleted user is sent to /login", async ({ page }) => {
   await expectLoggedOut(page)
 })
 
-const setSuperuser = async (userId: string, isSuperuser: boolean) => {
-  await UsersService.updateUser({
-    baseURL,
-    auth: await superuserToken(),
-    path: { user_id: userId },
-    body: { is_superuser: isSuperuser },
-    throwOnError: true,
-  })
-}
-
 test("A refused action keeps the person logged in", async ({ page }) => {
   const { id } = await logInAsNewUser(page)
-  await setSuperuser(id, true)
+  await changeUser(id, { role: "administrator" })
   await page.goto("/admin")
   await page.getByRole("button", { name: "Novo usuário" }).click()
 
   // The page is already open when the person loses the right to use it
-  await setSuperuser(id, false)
+  await changeUser(id, { role: "sender" })
   const password = randomPassword()
   await page.getByPlaceholder("E-mail").fill(randomEmail())
   await page.getByPlaceholder("Senha").first().fill(password)
