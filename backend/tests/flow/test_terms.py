@@ -184,12 +184,12 @@ def test_an_approved_contract_prices_the_next_invoice(
 
 
 @pytest.mark.usefixtures("erp")
-def test_a_price_is_never_rounded_up(
+def test_each_line_gives_its_price_as_written(
     readings: Readings, ana: Person, carla: Person
 ) -> None:
-    # A second line with more places than the column keeps, and with no clause
+    # A second line with all the places the column keeps, and with no clause
     reading = reading_of(
-        "contracts/ct-01", lines__2__item="X-9", lines__2__unit_price="0.123456"
+        "contracts/ct-01", lines__2__item="X-9", lines__2__unit_price="0.1234"
     )
     contract = waiting_document(ana, readings, reading)
 
@@ -440,6 +440,12 @@ def without(name: str) -> Reading:
             reading_of("contracts/ct-01", lines__1__unit_price="0.00"),
             {"K8": "price_not_above_zero"},
         ),
+        # The price table would keep it as zero
+        (
+            CONTRACT,
+            reading_of("contracts/ct-01", lines__1__unit_price="0.00009"),
+            {"K8": "data_unclear"},
+        ),
         (CONTRACT, without("payment_term_days"), {"K8": "data_missing"}),
         # No contract was approved for it to change
         (AMENDMENT, amendment_of(**NEW_PRICE), {"K8": "no_approved_contract"}),
@@ -449,7 +455,13 @@ def without(name: str) -> Reading:
             {"K1": "not_registered", "K7": "no_supplier"},
         ),
     ],
-    ids=["price of zero", "no term", "no contract to amend", "unknown supplier"],
+    ids=[
+        "price of zero",
+        "price the table cannot hold",
+        "no term",
+        "no contract to amend",
+        "unknown supplier",
+    ],
 )
 @pytest.mark.usefixtures("erp")
 def test_what_the_rules_do_not_let_through_gives_no_price(
