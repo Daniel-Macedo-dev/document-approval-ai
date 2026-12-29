@@ -1,6 +1,6 @@
 # Working page
 
-This page describes the planned product. The document features are not built yet: today the application has login, user administration by an administrator and settings. The addresses and shapes for the features exist, and they answer "not implemented"; the ERP tools answer.
+This page describes the planned product. The document features are not all built yet: today the application has login, user administration by an administrator, settings, and the path of a file from the upload to the point where a person must decide. The other addresses and shapes exist, and they answer "not implemented"; the ERP tools answer.
 
 The rules in detail are in [RULES.md](RULES.md) and the policies in [policies](policies).
 
@@ -122,7 +122,7 @@ Two notes on these tables:
 
 ### API
 
-All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. The routes below check the login and answer 501 `not_implemented`. They check no role yet. Money leaves the API as text with two decimals.
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. The routes below check the login. `POST /documents` and `GET /documents/{id}/file` are built: only a real PDF is taken (anything else is `unsafe_file`), and a sender gets only their own file, `not_found` for the others. The rest answer 501 `not_implemented` and check no role yet. Money leaves the API as text with two decimals.
 
 | Route | Request | Answer |
 |---|---|---|
@@ -171,11 +171,13 @@ A `write_key` that already exists returns the same payable with `created` false,
 - `app.reading.read_document(content, type)` gives a `Reading`: `status` (`done`, `model_error`, `reading_error`), pages received and read, fields, hidden text, model, prompt version and model calls. It raises nothing for a bad document: the status says it.
 - A check is a function `(Facts) -> CheckOutput` with no database and no network, one file each (`k1.py` to `k8.py`) in `app/checks`, and one line in `BUILT`. `Facts` holds the data of RULES.md Part 2. `CheckOutput` has the result and at least one finding.
 - K1 to K7 are written. K8 is still missing.
-- `app/flow/facts.py` gathers the `Facts` of a stored case. `app/flow/store.py` stores a reading and its check results as one run of the case, and gives the case its route. A check of the type that did not run is not a `pass`, so until K8 exists every case goes to `waiting_review`. Nothing calls these two modules yet.
+- `app/flow/facts.py` gathers the `Facts` of a stored case. `app/flow/store.py` stores a reading and its check results as one run of the case, and gives the case its route. A check of the type that did not run is not a `pass`, so until K8 exists every case goes to `waiting_review`.
+- `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and stops there. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and the `received` cases that have no job. A job that fails five times is not queued again, and its case stays where it was.
+- `app/flow/setup.py` makes the tables of the job queue and of the graph checkpoints at every start, after the migrations.
 
 ### Settings
 
-`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model) and `FILES_DIR` (a volume for the API and the later worker). See `.env.example`.
+`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model) and `FILES_DIR` (a volume for the API and the worker). See `.env.example`.
 
 ### Truth file
 
