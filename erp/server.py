@@ -202,7 +202,8 @@ def create_payable(
         write_key,
     )
     payable_id = rows[0]["payable_id"]
-    # The write key holds CNPJ and invoice number: neither goes into the log
+    # The write key holds CNPJ and invoice number: neither goes into the log, and
+    # nor does the order number, which a caller could fill with the key
     if not created:
         sent = {"supplier_cnpj": supplier_cnpj, "amount": value}
         differs = [name for name, new in sent.items() if rows[0][name] != new]
@@ -216,9 +217,8 @@ def create_payable(
         order = get_order(order_number)
         if order is None or order.supplier_cnpj != supplier_cnpj:
             logger.warning(
-                "payable %s written, but order %r %s",
+                "payable %s written, but its order %s",
                 payable_id,
-                order_number,
                 "was not found" if order is None else "is of another supplier",
             )
     return CreatedPayable(payable_id=payable_id, created=bool(created))
