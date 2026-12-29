@@ -121,8 +121,6 @@ With `MODEL_MODE=recorded`, the invoice reader takes each answer of the model fr
 
 A question with no recording is a `model_error` and reaches no model. The key of a file holds the question, the model name and its options, not the address of the server.
 
-The production app image does not copy `data/recordings` yet.
-
 ## Data of the policy search
 
 ### The questions
