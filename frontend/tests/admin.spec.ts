@@ -1,6 +1,11 @@
 import { expect, type Page, test } from "@playwright/test"
 import { firstSuperuser, firstSuperuserPassword } from "./config.ts"
-import { createUser, readUsers, switchOffUser } from "./utils/adminApi"
+import {
+  changeUser,
+  createUser,
+  readUsers,
+  switchOffUser,
+} from "./utils/adminApi"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser } from "./utils/user"
 
@@ -19,9 +24,25 @@ const refocus = async (page: Page) => {
   }).toPass()
 }
 
+// Other tests create users at the same time, which moves rows to the next page,
+// so the list the page gets is narrowed to the users of one test
+const narrowList = (page: Page, isMine: (email: string) => boolean) =>
+  page.route(
+    (url) => url.pathname === "/api/v1/users/",
+    async (route) => {
+      // The same address creates a user
+      if (route.request().method() !== "GET") return route.fallback()
+      const response = await route.fetch()
+      const body = await response.json()
+      const data = body.data.filter(({ email }: { email: string }) =>
+        isMine(email),
+      )
+      await route.fulfill({ response, json: { ...body, data } })
+    },
+  )
+
 // Fills the first page with 10 users of this test, newest first, with the
-// administrator on the second. Other tests create users at the same time, so the
-// list the page gets is narrowed to these, which keeps every row in its place
+// administrator on the second, which keeps every row in its place
 const fullFirstPage = async (page: Page) => {
   const prefix = `paged_${Math.random().toString(36).substring(2, 9)}`
   const password = randomPassword()
@@ -32,17 +53,9 @@ const fullFirstPage = async (page: Page) => {
   const users = []
   while (users.length < 10) users.push(await addUser())
 
-  await page.route(
-    (url) => url.pathname === "/api/v1/users/",
-    async (route) => {
-      const response = await route.fetch()
-      const body = await response.json()
-      const data = body.data.filter(
-        ({ email }: { email: string }) =>
-          email.startsWith(prefix) || email === firstSuperuser,
-      )
-      await route.fulfill({ response, json: { ...body, data } })
-    },
+  await narrowList(
+    page,
+    (email) => email.startsWith(prefix) || email === firstSuperuser,
   )
   await page.goto("/admin")
 
@@ -105,19 +118,19 @@ test.describe("Admin user management", () => {
     await expect(userRow).toBeVisible()
   })
 
-  test("Create a superuser", async ({ page }) => {
-    await page.goto("/admin")
-
+  test("Create an administrator", async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()
+    await narrowList(page, (listed) => listed === email)
+    await page.goto("/admin")
 
     await page.getByRole("button", { name: "Novo usuário" }).click()
 
     await page.getByPlaceholder("E-mail").fill(email)
     await page.getByPlaceholder("Senha").first().fill(password)
     await page.getByPlaceholder("Senha").last().fill(password)
-    await page.getByLabel("É administrador?").check()
-    await page.getByLabel("Está ativo?").check()
+    await page.getByLabel("Papel").click()
+    await page.getByRole("option", { name: "Administrador" }).click()
 
     await page.getByRole("button", { name: "Salvar" }).click()
 
@@ -127,6 +140,83 @@ test.describe("Admin user management", () => {
 
     const userRow = page.getByRole("row").filter({ hasText: email })
     await expect(userRow.getByText("Administrador")).toBeVisible()
+  })
+
+  test("Only an approver has a level, and it must be chosen", async ({
+    page,
+  }) => {
+    const email = randomEmail()
+    const password = randomPassword()
+    await narrowList(page, (listed) => listed === email)
+    await page.goto("/admin")
+
+    await page.getByRole("button", { name: "Novo usuário" }).click()
+    await expect(page.getByLabel("Está ativo?")).toBeChecked()
+    await expect(page.getByLabel("Alçada")).toHaveCount(0)
+
+    await page.getByPlaceholder("E-mail").fill(email)
+    await page.getByPlaceholder("Senha", { exact: true }).fill(password)
+    await page.getByPlaceholder("Confirmar senha").fill(password)
+    await page.getByLabel("Papel").click()
+    await page.getByRole("option", { name: "Aprovador" }).click()
+    await page.getByRole("button", { name: "Salvar" }).click()
+    await expect(page.getByText("Escolha a alçada do aprovador")).toBeVisible()
+
+    await page.getByLabel("Alçada").click()
+    await page.getByRole("option", { name: "Nível 2" }).click()
+    await page.getByRole("button", { name: "Salvar" }).click()
+
+    const userRow = page.getByRole("row").filter({ hasText: email })
+    await expect(userRow.getByText("Aprovador, nível 2")).toBeVisible()
+
+    // Saving something else keeps the role and the level
+    const edit = async () => {
+      await userRow.getByRole("button").click()
+      await page.getByRole("menuitem", { name: "Editar usuário" }).click()
+    }
+    await edit()
+    await expect(page.getByLabel("Papel")).toHaveText("Aprovador")
+    await expect(page.getByLabel("Alçada")).toHaveText("Nível 2")
+    await page.getByPlaceholder("Nome completo").fill("Approver Example")
+    await page.getByRole("button", { name: "Salvar" }).click()
+    await expect(userRow.getByText("Approver Example")).toBeVisible()
+    await expect(userRow.getByText("Aprovador, nível 2")).toBeVisible()
+
+    // Another role takes the level away
+    await edit()
+    await page.getByLabel("Papel").click()
+    await page.getByRole("option", { name: "Revisor" }).click()
+    await expect(page.getByLabel("Alçada")).toHaveCount(0)
+    await page.getByRole("button", { name: "Salvar" }).click()
+
+    await expect(userRow.getByText("Revisor", { exact: true })).toBeVisible()
+  })
+
+  test("A dialog left open does not give back what was taken away", async ({
+    page,
+  }) => {
+    const password = randomPassword()
+    const { id, email } = await createUser({ email: randomEmail(), password })
+    await changeUser(id, { role: "administrator" })
+    await narrowList(page, (listed) => listed === email)
+    await page.goto("/admin")
+
+    const userRow = page.getByRole("row").filter({ hasText: email })
+    await userRow.getByRole("button").click()
+    await page.getByRole("menuitem", { name: "Editar usuário" }).click()
+
+    // Another administrator demotes and switches off meanwhile
+    await changeUser(id, { role: "sender", is_active: false })
+    await page.getByPlaceholder("Nome completo").fill("Renamed Only")
+    await page.getByRole("button", { name: "Salvar" }).click()
+    await expect(page.getByText("Usuário atualizado com sucesso")).toBeVisible()
+
+    const stored = (await readUsers()).find((user) => user.id === id)
+    expect(stored).toMatchObject({
+      full_name: "Renamed Only",
+      role: "sender",
+      is_active: false,
+    })
   })
 
   test("Edit a user successfully", async ({ page }) => {
@@ -353,7 +443,7 @@ test.describe("A dialog whose row leaves the page", () => {
 test.describe("Admin page access control", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test("Non-superuser cannot access admin page", async ({ page }) => {
+  test("A sender cannot access admin page", async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()
 
@@ -368,7 +458,7 @@ test.describe("Admin page access control", () => {
     await expect(page).not.toHaveURL(/\/admin/)
   })
 
-  test("Superuser can access admin page", async ({ page }) => {
+  test("An administrator can access admin page", async ({ page }) => {
     await logInUser(page, firstSuperuser, firstSuperuserPassword)
 
     await page.goto("/admin")

@@ -45,6 +45,8 @@ jobs:
       - run: bash scripts/check.sh lint
       - run: bash scripts/check.sh web
       - run: bash scripts/check.sh client
+      - run: bash scripts/check.sh flow
+      - run: bash scripts/check.sh data
 
   browser:
     if: github.event_name == 'pull_request'

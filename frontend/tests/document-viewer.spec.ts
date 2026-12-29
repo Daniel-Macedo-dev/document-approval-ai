@@ -206,11 +206,12 @@ const isOnTop = (page: Page) =>
         box.y + box.height / 2,
       )
       mark.style.pointerEvents = "none"
-      return hit === mark
+      // The mark, or its tint inside it
+      return mark.contains(hit)
     })
 
 // The mark has this much air around its box, in px
-const AIR = 2 // at the sides
+const AIR = 1 // at the sides
 const GAP = 1 // above and below
 
 /** Every edge of every mark, less its air, is at most 2 px from its box. */
@@ -237,15 +238,21 @@ const expectMarked = (page: Page, place: Place, level: number) =>
     }
   }).toPass({ timeout: 10_000 })
 
-/** The mark can be seen: a solid outline, a tint and no transparency. */
+/**
+ * The mark can be seen: a solid outline in its own colour, on dark paper too, a
+ * tint that is mixed with the page, and no transparency.
+ */
 const expectVisibleStyle = async (mark: Locator) => {
   const style = await mark.evaluate((element) => {
     const computed = getComputedStyle(element)
+    const tint = getComputedStyle(element.firstElementChild!)
     return {
       outlineStyle: computed.outlineStyle,
       outlineWidth: computed.outlineWidth,
       outlineColor: computed.outlineColor,
-      background: computed.backgroundColor,
+      outlineBlend: computed.mixBlendMode,
+      background: tint.backgroundColor,
+      tintBlend: tint.mixBlendMode,
       opacity: computed.opacity,
       visibility: computed.visibility,
     }
@@ -257,6 +264,8 @@ const expectVisibleStyle = async (mark: Locator) => {
   expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThan(0)
   expect(alpha(style.outlineColor)).toBe(1)
   expect(alpha(style.background)).toBeGreaterThan(0)
+  expect(style.outlineBlend).toBe("normal")
+  expect(style.tintBlend).toBe("multiply")
   expect(style.opacity).toBe("1")
   expect(style.visibility).toBe("visible")
 }

@@ -4,13 +4,13 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 usage() {
-  echo "usage: bash scripts/check.sh <lint|backend|web|e2e|client|data|secrets|all>" >&2
+  echo "usage: bash scripts/check.sh <lint|backend|flow|web|e2e|client|data|secrets|all>" >&2
   echo "       bash scripts/check.sh shots [page]" >&2
   exit 2
 }
 
 case ${1-} in
-  lint | backend | web | e2e | client | data | secrets | all) [[ $# -eq 1 ]] || usage ;;
+  lint | backend | flow | web | e2e | client | data | secrets | all) [[ $# -eq 1 ]] || usage ;;
   shots) [[ $# -le 2 && ${2-all} =~ ^[a-z-]+$ ]] || usage ;;
   *) usage ;;
 esac
@@ -94,6 +94,16 @@ check_backend() {
     alembic check
     coverage run -m pytest tests
     coverage report --fail-under=90'
+}
+
+# Workers that are killed in the middle, with the database and the ERP containers
+check_flow() {
+  down
+  compose build check erp
+  compose up -d --wait erp db
+  compose run --rm -T -e FILES_DIR=/tmp/files check sh -euc '
+    bash scripts/prestart.sh
+    timeout 900 pytest -p no:cacheprovider tests/kill/check_kill.py'
 }
 
 check_web() {
@@ -220,7 +230,7 @@ check_secrets() {
 
 page=${2-all}
 if [[ $1 == all ]]; then
-  for name in lint backend web e2e client data secrets; do
+  for name in lint backend flow web e2e client data secrets; do
     echo "== $name"
     "check_$name"
   done

@@ -15,10 +15,7 @@ const open = async (page: Page, answer: Case) => {
 // What is selected, as a screen reader hears it
 const selected = (page: Page) => page.locator('[aria-current="true"]')
 
-/**
- * Each mark, its air taken off (2 px at the sides, 1 px above and below), is at
- * most 2 px from its box.
- */
+/** Each mark, its air of 1 px taken off, is at most 2 px from its box. */
 const expectMarks = (page: Page, boxes: Box[]) =>
   expect(async () => {
     const marks = page.getByTestId("place-mark")
@@ -32,9 +29,9 @@ const expectMarks = (page: Page, boxes: Box[]) =>
     for (const [i, [left, bottom, right, top]] of boxes.entries()) {
       const mark = (await marks.nth(i).boundingBox())!
       const off = [
-        mark.x + 2 - (drawn.x + left * across),
+        mark.x + 1 - (drawn.x + left * across),
         mark.y + 1 - (drawn.y + (841.89 - top) * down),
-        mark.x + mark.width - 2 - (drawn.x + right * across),
+        mark.x + mark.width - 1 - (drawn.x + right * across),
         mark.y + mark.height - 1 - (drawn.y + (841.89 - bottom) * down),
       ]
       expect(Math.max(...off.map(Math.abs))).toBeLessThanOrEqual(2)

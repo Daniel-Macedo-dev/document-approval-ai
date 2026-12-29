@@ -1,6 +1,6 @@
 # Working page
 
-This page describes the planned product. The document features are not all built yet: today the application has login, user administration by an administrator, settings, the path of a file from the upload to the point where a person must decide, and the list of cases and the view of one case. Decisions are not built. The other addresses and shapes exist, and they answer "not implemented"; the ERP tools answer.
+This page describes the planned product. The document features are not all built yet: today the application has login, user administration by an administrator, settings, the path of a file from the upload to the point where a person must decide, the list of cases and the view of one case, and the approval, with the payable of an invoice. The other decisions are not built. The other addresses and shapes exist, and they answer "not implemented"; the ERP tools answer.
 
 The rules in detail are in [RULES.md](RULES.md) and the policies in [policies](policies).
 
@@ -57,7 +57,7 @@ The models define these tables, except `activity`, which is still planned. Only 
 
 | Table | Fields |
 |---|---|
-| `user` | the fields from the template, plus `role` and `approval_level` (1, 2 or empty) |
+| `user` | `email`, `full_name`, `hashed_password`, `is_active`, `created_at`, `role` (who is an administrator, and nothing else says it) and `approval_level` (1 or 2 for an approver, empty for the others) |
 | `document` | `fingerprint`, `type`, `file_name`, `uploaded_by`, `received_at`, `number`, `pages_received`, `pages_read` |
 | `work_case` | `document_id`, `status`, `current_run_id`, and `supplier_cnpj`, `order_number` (normalised) and `total`, copied from the current run when its checks end |
 | `run` | `case_id`, `model`, `prompt_version`, `started_at`, `finished_at`, `status` (`running`, `done`, `model_error`, `reading_error`), `hidden_text` (page and words), `explanation` (`text`, `source`: `model` or `code`, `passages`: the cited ones) |
@@ -123,7 +123,7 @@ Two notes on these tables:
 
 ### API
 
-All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. The routes below check the login. `POST /documents`, `GET /documents/{id}/file`, `GET /cases` and `GET /cases/{id}` are built. Only a real PDF is taken (anything else is `unsafe_file`), and a sender gets only their own file, `not_found` for the others. The rest, also `POST /cases/{id}/decisions`, answer 501 `not_implemented` and check no role yet. Money leaves the API as text with two decimals.
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. The routes below check the login. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}` and `POST /cases/{id}/decisions` with `approve` are built. Only a real PDF is taken (anything else is `unsafe_file`), and a sender gets only their own file, `not_found` for the others. The rest, also the other actions of a decision, answer 501 `not_implemented` and check no role yet. Money leaves the API as text with two decimals.
 
 | Route | Request | Answer |
 |---|---|---|
@@ -140,13 +140,15 @@ All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and 
 
 **Who sees which cases.** A sender sees only the cases of the documents they sent; for any other, and for an unknown `id`, the answer is `not_found`. A reviewer, an approver and an administrator see all. When the ERP does not answer, both routes still answer, with `supplier_name` and `payable` null.
 
+**An approval.** A refusal that `app/decisions/rules.py` gives on the stored data is answered first. Otherwise the server runs the checks again before it records the decision. If a result, expected or found value differs from the stored one, the answer is `data_changed`, the new results are stored and the case takes their route. With equal results nothing is written again, so a case that a reviewer passed on stays where it is. When the ERP does not answer, the answer is `erp_unavailable` and nothing changes. Each refusal is kept in `denied_attempt`.
+
 **What `allowed_actions` lists.** An approver, on a case in `waiting_approval`: `reject`, `send_back`, and `approve` when the case can be approved ([RULES.md](RULES.md), "Decision"), they did not send the document and, for an invoice, the total as read is within the limit of their level. A reviewer, on a case in `waiting_review`: `reject`, `send_back`, and `pass_to_approver` when the case can be approved and, for an invoice, the total is not above the level 2 limit. A total with more than 2 decimals is not money, so it cannot be approved. Everyone else, and every other status: none.
 
 A row of the case list has `id`, `status`, `type`, `number`, `supplier_name`, `total`, `sender`, `received_at` and `reasons` (rule and reason of each check that is not `pass`).
 
 The case has `id`, `status`, `sender`, `received_at`, `supplier_cnpj`, `supplier_name`, `order_number`, `total`, `document`, `fields`, `checks` (K1 to K8 with their findings, each with its passage and contract written out), `hidden_text`, `explanation`, `run`, `payable`, `sheet_columns` (delivery sheets only, with `confirmed`), `seen_fingerprint` (calculated by the server from what the person sees) and `allowed_actions` (what this person may do now, decided by the server).
 
-A user is answered with `role` and `approval_level` (1, 2 or null).
+A user is answered with `role` and `approval_level` (1, 2 or null). Only an administrator sets them, on `POST /users/` and `PATCH /users/{user_id}`; a level is required for an approver and refused for the other roles (422).
 
 ### Login problems and refusals
 
@@ -177,7 +179,8 @@ A `write_key` that already exists returns the same payable with `created` false,
 - A check is a function `(Facts) -> CheckOutput` with no database and no network, one file each (`k1.py` to `k8.py`) in `app/checks`, and one line in `BUILT`. `Facts` holds the data of RULES.md Part 2. `CheckOutput` has the result and at least one finding.
 - K1 to K8 are written.
 - `app/flow/facts.py` gathers the `Facts` of a stored case. `app/flow/store.py` stores a reading and its check results as one run of the case, and gives the case its route. A check of the type that did not run is not a `pass`.
-- `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and stops there. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and the `received` cases that have no job. A job that fails five times is not queued again, and its case stays where it was.
+- `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and waits there. After an approval it moves an invoice to `posting`, writes one payable (weekend due dates are paid on Monday) and moves it to `posted`; if the ERP already holds another payable under that write key (other amount, payment date or order number), the worker logs an error and the case stays `posting`. The status of the case, not the last checkpoint, says where a run starts. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker, and queues a job for a case that has none and is `received`, `posting` or an `approved` invoice. So a write that the ERP did not answer is tried again, with the same key and data, until it succeeds.
+- `bash scripts/check.sh flow` kills workers in the middle of these steps, on real database and ERP containers (`backend/tests/kill`).
 - `app/flow/setup.py` makes the tables of the job queue and of the graph checkpoints at every start, after the migrations.
 
 ### Settings
