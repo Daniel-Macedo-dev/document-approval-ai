@@ -60,7 +60,7 @@ def test_a_result_that_is_not_a_pass_needs_its_reason(result: CheckOutcome) -> N
 def test_the_checks_that_run_are_the_built_ones_of_the_type() -> None:
     outputs = run_checks(facts(type=DocumentType.delivery_sheet))
 
-    assert set(outputs) == {Rule.K1, Rule.K2, Rule.K4, Rule.K7}
+    assert set(outputs) == {Rule.K1, Rule.K2, Rule.K4, Rule.K7, Rule.K8}
 
 
 def test_a_reading_is_saved_and_read_again(session: Session, sender: uuid.UUID) -> None:
