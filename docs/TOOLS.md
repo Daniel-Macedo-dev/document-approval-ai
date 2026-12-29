@@ -8,15 +8,24 @@
 |---|---|---|---|
 | [Full Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template) | main branch, after tag 0.12.0 | MIT | starting point of the project |
 | Python | 3.14 | not stated | backend language |
-| FastAPI | 0.165.0 | MIT | API, and serving the web application |
-| SQLModel | 0.0.50 | MIT | database models and queries |
+| FastAPI | 0.169.0 | MIT | API, and serving the web application |
+| SQLModel | 0.0.53 | MIT | database models and queries |
 | Pydantic | 2.14.4 | not stated | data validation |
-| pydantic-settings | 2.16.3 | not stated | settings from the environment |
+| pydantic-settings | 2.16.4 | not stated | settings from the environment |
 | Alembic | 1.20.1 | MIT | database migrations |
-| psycopg | 3.3.9 | not stated | PostgreSQL driver |
+| psycopg | 3.3.11 | not stated | PostgreSQL driver |
 | PyJWT | 2.15.1 | MIT | login tokens |
 | pwdlib | 0.4.2 | MIT | password hashing |
-| PostgreSQL | 18, image `pgvector/pgvector:1.0.0-pg18` | not stated | database; the vector extension is not used yet |
+| PostgreSQL | 18, image `pgvector/pgvector:1.0.0-pg18` | not stated | database, with the vector extension |
+| pgvector for Python | 0.5.1 | MIT | vector column in the database models; the search itself is not built |
+| MCP SDK | 2.4.1 | MIT | ERP server and its tests |
+| langgraph-checkpoint-postgres | 3.3.0 | MIT | so far only a migration test, which creates its tables |
+| Procrastinate | 3.12.0 | MIT | job queue inside PostgreSQL; so far only a migration test uses it |
+| pypdfium2 | 5.16.1 | BSD and Apache | PDF reader |
+| BrazilFiscalReport | 1.6.0 | LGPL-3.0 | test documents |
+| WeasyPrint | 70.0 | BSD | test documents |
+| Faker | 40.83.0 | MIT | fictitious test data |
+| Mermaid | not stated | not stated | diagrams in the documentation |
 | React | 19.3.1 | not stated | web application |
 | TypeScript | 6.0.3 | not stated | web application language |
 | Vite | 8.3.8 | not stated | web build |
@@ -44,23 +53,18 @@
 
 ## Planned
 
-None of these is in the repository yet. The versions are those noted when each tool was chosen.
+No code uses these yet. Some are already locked as dependencies, at the version shown; for the others, the version is the one noted when the tool was chosen.
 
 | Tool | Version | Licence | What for |
 |---|---|---|---|
-| pgvector for Python | 0.5.1 | MIT | search by words and meaning |
 | PostgreSQL-Audit | 0.18.0 | BSD-2 | change record kept by database triggers |
 | LangGraph | 1.3.6 | MIT | flow of a case |
-| langgraph-checkpoint-postgres | 3.3.0 | MIT | saved state of the flow |
-| Procrastinate | 3.12.0 | MIT | job queue inside PostgreSQL |
 | `langchain[mcp]` | 1.7.1 | MIT | model calls and tools (its MCP part is beta) |
 | `langchain-ollama` | 1.2.0 | MIT | connection to local models |
-| MCP SDK | 2.4.1 | MIT | ERP server and calls made by code |
 | MCP Inspector | 2.21.0 | MIT, moving to Apache-2.0 | test the ERP server |
 | Ollama | 0.40.26 | MIT | run models locally |
 | `qwen3.5:4b` | 4b | Apache-2.0 | language model |
 | `embeddinggemma` | not stated | not stated | policy search; its licence is to be read first |
-| pypdfium2 | 5.16.1 | BSD and Apache | PDF reader |
 | Docling | 2.159.2 | MIT | tested as a PDF reader; used only if it does better |
 | openpyxl | 3.1.5 | MIT | spreadsheets |
 | RapidFuzz | 4.0.1 | MIT | match titles without AI |
@@ -68,9 +72,6 @@ None of these is in the repository yet. The versions are those noted when each t
 | pytest-recording | 0.15.0 | MIT | recorded answers in tests |
 | Hypothesis | 6.179.0 | MPL-2.0 | property tests |
 | Schemathesis | 4.36.5 | MIT | bad requests made from the API description |
-| BrazilFiscalReport | 1.6.0 | LGPL-3.0 | test documents |
-| WeasyPrint | 70.0 | BSD | test documents |
-| Faker | 40.83.0 | MIT | fictitious test data |
 | axe | 4.14.1 | MPL-2.0 | accessibility tests |
 | MSW | 3.0.13 | MIT | recorded answers on the public page |
 | Langfuse (free cloud plan, SDK) | 5.3.0 | MIT | optional copy of traces |
@@ -82,7 +83,6 @@ None of these is in the repository yet. The versions are those noted when each t
 | Recharts | 3.11.3 | MIT | charts |
 | EmbedPDF (`@embedpdf/viewer-react`) | 3.10.0 | Apache-2.0 | show documents |
 | react-dropzone | 20.2.3 | MIT | file upload |
-| Mermaid | not stated | not stated | diagrams in the documentation |
 | MADR | not stated | not stated | decision records |
 | Playwright video, with ffmpeg captions | ffmpeg 9.1 | not stated | release video |
 
