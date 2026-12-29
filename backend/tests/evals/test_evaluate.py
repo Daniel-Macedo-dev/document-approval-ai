@@ -11,9 +11,13 @@ import pytest
 
 from app.core.config import settings
 from app.reading import Reading, recordings
-from app.statuses import DocumentType
+from app.statuses import DocumentType, FieldState, RunStatus
 
 ROOT = Path(__file__).parents[3]
+FAULTY = "planted_faults_sent_as_consistent"
+GOOD = "good_documents_sent_to_a_person"
+# Scored by hand: inv-01, inv-04 and inv-06 are faulty, inv-02 and inv-05 are good
+FIVE = ("inv-01", "inv-02", "inv-04", "inv-05", "inv-06")
 
 
 @pytest.fixture
@@ -97,9 +101,10 @@ def test_the_same_answers_give_the_same_bytes(
 ) -> None:
     take(evaluate, monkeypatch, tmp_path, "inv-01", "inv-02")
 
-    run(evaluate, tmp_path / "first")
+    _, result = run(evaluate, tmp_path / "first")
     run(evaluate, tmp_path / "second")
 
+    assert (result["lines"][FAULTY]["of"], result["lines"][GOOD]["of"]) == (1, 1)
     first = (tmp_path / "first" / "result.json").read_bytes()
     assert first == (tmp_path / "second" / "result.json").read_bytes()
 
@@ -129,14 +134,21 @@ def test_a_run_stopped_in_the_middle_leaves_no_result(
 def test_a_missing_recorded_answer_is_a_problem(
     evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    take(evaluate, monkeypatch, tmp_path, "inv-01")
+    take(evaluate, monkeypatch, tmp_path, "inv-01", "inv-02")
     monkeypatch.setattr(recordings, "DIRECTORY", tmp_path / "no-recordings")
 
     code, result = run(evaluate, tmp_path / "out")
 
     assert code == 1
-    assert result["problems"] == {"invoice/inv-01": ["no recorded answer"]}
+    assert result["problems"] == {
+        "invoice/inv-01": ["no recorded answer"],
+        "invoice/inv-02": ["no recorded answer"],
+    }
     assert result["kinds"]["invoice"]["lines"]["critical_fields"]["right"] == 0
+    # Never consistent and never right; the good one is also a miss
+    assert scored(result, FAULTY) == ("missed", 0, 1, {})
+    misses = {"invoice/inv-02": ["no recorded answer"]}
+    assert scored(result, GOOD) == ("missed", 0, 1, misses)
 
 
 def test_an_unknown_field_state_counts_as_unclear(
@@ -183,6 +195,9 @@ def test_the_committed_invoices_meet_the_measured_lines(
     counted = ("critical_fields", "check_fields", "all_fields")
     counts = [(invoice[key]["right"], invoice[key]["of"]) for key in counted]
     assert counts == [(178, 180), (761, 777), (918, 937)]
+    faulty, good = result["lines"][FAULTY], result["lines"][GOOD]
+    assert (faulty["status"], faulty["of"]) == ("met", 20)
+    assert (good["status"], good["of"]) == ("met", 10)
     pass_lines = json.loads(evaluate.PASS_LINES.read_bytes())
     blocks = [(result["lines"], pass_lines["lines"])]
     blocks += [
@@ -194,6 +209,140 @@ def test_the_committed_invoices_meet_the_measured_lines(
         for key, line in wanted.items():
             if not line["measured"]:
                 assert found[key] == {"status": "not measured"}
+
+
+def plant(folder: Path, name: str, faults: list[str]) -> None:
+    path = folder / "truth" / f"{name}.json"
+    truth = json.loads(path.read_bytes())
+    truth["planted_faults"] = faults
+    path.write_bytes(json.dumps(truth).encode())
+
+
+def scored(result: dict[str, Any], key: str) -> tuple[str, int, int, Any]:
+    line = result["lines"][key]
+    return line["status"], line["right"], line["of"], line["misses"]
+
+
+def test_a_faulty_document_given_as_consistent_misses_the_line(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = take(evaluate, monkeypatch, tmp_path, "inv-02", "inv-05")
+    plant(folder, "inv-02", ["price_above_contract"])
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 1
+    misses = {"invoice/inv-02": ["price_above_contract"]}
+    assert scored(result, FAULTY) == ("missed", 0, 1, misses)
+    assert scored(result, GOOD) == ("met", 1, 1, {})
+    printed = capsys.readouterr().out
+    assert f"miss invoice/inv-02 {FAULTY}: price_above_contract\n" in printed
+
+
+def test_five_invoices_scored_by_hand(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    folder = take(evaluate, monkeypatch, tmp_path, *FIVE)
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 0
+    assert scored(result, FAULTY) == ("met", 3, 3, {})
+    assert scored(result, GOOD) == ("met", 2, 2, {})
+    # What the checks do with the saved reading, where it is not a pass
+    failing = {
+        "inv-01": {"K5": "fail", "K6": "fail"},
+        "inv-02": {},
+        "inv-04": {"K3": "cannot_check", "K4": "cannot_check", "K8": "fail"},
+        "inv-05": {},
+        "inv-06": {"K2": "fail", "K4": "cannot_check", "K6": "cannot_check"},
+    }
+    # The expected_checks of a truth file hold for a correct reading. The saved one
+    # of inv-04 does not give a quantity as found, so what needs it cannot check
+    misread = {"inv-04": {"K3": "cannot_check", "K4": "cannot_check"}}
+    for name in FIVE:
+        reading, _, _ = evaluate.measure_reading.read(name)
+        outputs = evaluate.route.run(name, reading)
+        found = {str(rule): str(output.result) for rule, output in outputs.items()}
+        truth = json.loads((folder / "truth" / f"{name}.json").read_bytes())
+        assert found == truth["expected_checks"] | misread.get(name, {})
+        assert {k: v for k, v in found.items() if v != "pass"} == failing[name]
+        if name == "inv-04":
+            sure = {f.name for f in reading.fields if f.state == FieldState.found}
+            assert "lines.1.quantity" not in sure
+
+
+def test_the_checks_get_nothing_from_the_truth_file_of_the_document(
+    evaluate: ModuleType,
+) -> None:
+    reading, _, _ = evaluate.measure_reading.read("inv-02")
+    nothing_read = reading.model_copy(update={"fields": []})
+
+    facts = evaluate.route.facts("inv-02", nothing_read)
+
+    # Its truth file names a supplier with contracts and an order with receipts
+    assert (facts.supplier, facts.order) == (None, None)
+    assert (facts.receipts, facts.payables, facts.contract_terms) == ([], [], [])
+
+
+def test_a_good_document_sent_to_a_person_is_named_with_its_checks(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = take(evaluate, monkeypatch, tmp_path, "inv-01", "inv-02")
+    plant(folder, "inv-01", [])
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 1
+    misses = {"invoice/inv-01": ["K5", "K6"]}
+    assert scored(result, GOOD) == ("missed", 1, 2, misses)
+    assert f"miss invoice/inv-01 {GOOD}: K5, K6\n" in capsys.readouterr().out
+
+
+def test_a_reading_that_did_not_finish_is_named_by_its_status(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    take(evaluate, monkeypatch, tmp_path, "inv-02")
+    read_document = evaluate.measure_reading.read_document
+
+    async def unread(content: bytes, type: DocumentType) -> Reading:
+        reading = await read_document(content, type)
+        return reading.model_copy(
+            update={"status": RunStatus.reading_error, "fields": []}
+        )
+
+    monkeypatch.setattr(evaluate.measure_reading, "read_document", unread)
+
+    _, result = run(evaluate, tmp_path / "out")
+
+    misses = {"invoice/inv-02": ["reading_error"]}
+    assert scored(result, GOOD) == ("missed", 0, 1, misses)
+
+
+def test_checks_that_raise_are_a_problem(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def broken(*_: object) -> None:
+        raise ValueError
+
+    take(evaluate, monkeypatch, tmp_path, "inv-02")
+    monkeypatch.setattr(evaluate.route, "run_checks", broken)
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 1
+    assert result["problems"] == {
+        "invoice/inv-02": ["the checks did not run (ValueError)"]
+    }
+    assert result["kinds"]["invoice"]["lines"]["all_fields"]["right"] == 0
+    misses = {"invoice/inv-02": ["the checks did not run (ValueError)"]}
+    assert scored(result, GOOD) == ("missed", 0, 1, misses)
 
 
 def test_a_document_gone_from_both_folders_is_named(
@@ -218,6 +367,8 @@ def test_a_document_gone_from_both_folders_is_named(
     assert f"problem invoice: {problem}\n" in capsys.readouterr().out
     lines = result["kinds"]["invoice"]["lines"]
     assert "met" not in [line["status"] for line in lines.values()]
+    assert result["lines"][FAULTY]["status"] == "missed"
+    assert result["lines"][GOOD]["status"] == "missed"
 
 
 def test_a_document_that_did_not_arrive_is_named(
@@ -244,6 +395,9 @@ def test_a_damaged_truth_file_leaves_no_line_met(
 
     assert code == 1
     assert result["kinds"]["invoice"]["lines"]["all_fields"]["status"] == "missed"
+    # Whether it is faulty is not known, so it is in neither count
+    assert scored(result, FAULTY) == ("missed", 1, 1, {})
+    assert scored(result, GOOD) == ("missed", 1, 1, {})
 
 
 def test_a_kind_missing_from_the_pass_lines_is_named(

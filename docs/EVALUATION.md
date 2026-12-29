@@ -8,7 +8,7 @@ From the repository root:
 bash scripts/check.sh evals
 ```
 
-It scores the saved model answers of the documents against their truth files. It calls no model and its container has no network. It exits with 0 only when every measured pass line is met and there is no problem, and with 1 otherwise. It runs [Inspect AI](https://inspect.aisi.org.uk/) with one sample for each document and a scorer that compares by code.
+It scores the saved model answers of the documents against their truth files, and what the checks of the product do with those readings. It calls no model and its container has no network. It exits with 0 only when every measured pass line is met and there is no problem, and with 1 otherwise. It runs [Inspect AI](https://inspect.aisi.org.uk/) with one sample for each document and a scorer that compares by code.
 
 ## The pass lines
 
@@ -23,10 +23,12 @@ A mark is `at_least_percent`, `at_least` (with `of`, the number that must have b
 A line is never met about less than it should measure:
 
 - each measured kind says how many `documents` it has. With more or fewer, or with one that is not in [`data/reference/arrival.json`](../data/reference/arrival.json), the missing and the unlisted ones are named and the command fails. A kind that the command measures and the pass lines do not list is named too;
-- with any of these, or a problem in a document, no line of that kind is met;
+- with any of these, or a problem in a document, no line of that kind is met, and no line that is not of one kind;
 - a key of a line that is not known, such as a misspelled mark, is named, the line is `missed` and the command fails.
 
 With 30 documents there are 180 critical fields, so one wrong critical value still meets 95%. A met line is not a promise that no value is wrong: read the misses.
+
+No misses is not proof of no errors. With zero misses, at 95% confidence, 0 of 20 can still hide an error rate of about 14% and 0 of 60 about 5%.
 
 ## The measures
 
@@ -35,13 +37,26 @@ With 30 documents there are 180 critical fields, so one wrong critical value sti
 - **All fields:** also the supplier name and the descriptions.
 - **Wrong values with no sign of doubt:** listed one by one. Which check stops each one is not measured yet.
 - **Seconds:** the median and the slowest 5% (95th percentile, nearest rank) of the model time saved with each answer. It is not the time of this run.
+- **Documents with a planted fault sent on as consistent:** of the documents whose truth file has a planted fault, those that the checks send on to approval. Each one is named with its faults.
+- **Good documents sent to a person without need:** of the documents with no planted fault, those not sent on. Each one is named with the checks that did not pass, with the status of its reading when it did not finish, or with its problems.
+
+## Where a document goes
+
+The reading of a document is the one the product makes from the saved answer. Its own truth file gives its type, says whether it has a planted fault and what a correct reading gives. Only the type is used to run the checks.
+
+- The documents before it are those of `data/reference/arrival.json`, with their truth files and the statuses listed there.
+- The supplier, the order, the receipts and the payables are asked for with the values of the reading, as the product asks the ERP, and answered from `data/reference`. The payables are those of the earlier invoices that are `posted`.
+- The contract terms are those of the supplier found.
+- The checks of the product run on all of this. As in the product, a document is consistent only when its reading finished and every check of its type passes.
+
+This runs the checks and not the whole path of the product: there is no database, job or ERP server here. The path has its own tests.
 
 ## The words
 
 - **Right:** `found`, with the value and page of the truth file, or `missing` where the truth file has none.
 - **Unclear:** the reading shows the value as doubtful, for a person to look at. It is not right.
 - **Silent:** a value that is wrong, or left out, with no sign of doubt.
-- **Problem:** something that is not a reading of a saved answer, such as a missing or damaged answer, truth file or PDF, or an unknown status or field state. It is named with its document, all fields of that document count as unclear, and the command fails.
+- **Problem:** something that is not a reading of a saved answer, such as a missing or damaged answer, truth file or PDF, an unknown status or field state, or checks that could not run. It is named with its document, all fields of that document count as unclear, and the command fails. Such a document is never consistent and never right, and a good one is also a miss. If its truth file cannot be read, it is not known whether it has a fault, so it is in neither count of documents.
 
 A saved answer that was cut or does not match the schema is a normal reading with nothing right, not a problem.
 
@@ -53,11 +68,10 @@ A saved answer that was cut or does not match the schema is a normal reading wit
 
 1. Add one entry to `KINDS` in `evals/evaluate.py`: how to list its documents, how to measure one and its folder in `arrival.json`.
 2. Add its lines and its number of `documents` to `evals/pass_lines.json` and mark them as measured.
+3. Teach `evals/route.py` to send it: today it gathers the facts of an invoice only.
 
 ## Not measured yet
 
 - contracts and delivery sheets;
-- documents with a planted fault sent on as consistent;
-- good documents sent to a person without need;
 - the check that stops each wrong value;
 - the policy questions, the quoted text and the numbers of the explanation.
