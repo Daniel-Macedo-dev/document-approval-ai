@@ -1480,6 +1480,32 @@ def test_the_number_of_a_row_is_no_quantity(model: FakeModel, row_number: str) -
     assert line_states(reading, *NUMBERS) == ["unclear", "found", "found"]
 
 
+@pytest.mark.parametrize(
+    ("head", "head_x", "x"),
+    [
+        # The number at the right and in the middle of a header of two words
+        ("Qtde faturada", 290, 340),
+        ("Qtde faturada", 290, 318),
+        ("Quantidade Comercial", 270, 350),
+    ],
+)
+def test_a_quantity_under_a_header_of_two_words_is_found(
+    model: FakeModel, head: str, head_x: int, x: int
+) -> None:
+    page: list[Write | Box] = [
+        *cells_at(700, (40, "Codigo"), (110, "Descricao"), (head_x, head)),
+        *cells_at(700, (390, "Unitario"), (490, "Total")),
+        *cells_at(680, (40, "P-204"), (110, "Flange"), (x, "36")),
+        *cells_at(680, (400, "18,90"), (490, "680,40")),
+    ]
+    row = {"item": "P-204", "description": "Flange", "quantity": "36"}
+    model.reply = answer(lines=[row | {"unit_price": "18,90", "line_total": "680,40"}])
+
+    reading = read(make_pdf(page))
+
+    assert line_states(reading, *NUMBERS) == [FieldState.found] * 3
+
+
 # The size of the description given as the quantity, and the quantity as the unit
 # price: the true price stands between them and the line total
 PRICE_BETWEEN_TWO_LINES = [

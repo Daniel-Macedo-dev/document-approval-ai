@@ -387,7 +387,10 @@ def _under_quantity(place: Place, row: Row, text: Text) -> bool:
         if abs(word.chars[0].y - level) <= 0.5 * place.size
         and not word.text.startswith("(")
     ]
-    return any(map(heads, _above(place, line, inf)))
+    head = _above(place, line, inf)  # one word, in a header of one word or more
+    return any(
+        head and head[0] in cell and any(map(heads, cell)) for cell in text.cells
+    )
 
 
 def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
