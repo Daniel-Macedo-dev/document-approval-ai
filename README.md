@@ -14,7 +14,7 @@ The application is being built. Today it takes **invoices in PDF** through that 
 **Everyone**
 
 - Opens a document (a sender only their own): the values read, the original file with the places marked, and the result of each check with the numbers and the policy section behind it. Checks are made by code against a test ERP, approved contract prices and written [policies](docs/policies).
-- Signs in (a session lasts 8 hours), changes their profile, password, language and light or dark theme. All but administrators can delete their own account.
+- Signs in (a session lasts 8 hours), changes their profile, password, language and light or dark theme.
 
 **Reviewer**
 
@@ -28,7 +28,8 @@ The application is being built. Today it takes **invoices in PDF** through that 
 
 **Administrator**
 
-- Creates, edits, switches off and deletes users, and sets their role, approval level and password.
+- Creates, edits and switches off users, and sets their role, approval level and password.
+- Deletes a user who has no history. Someone who has sent a document, decided a case or had an action refused cannot be deleted; switch them off instead.
 
 ## Not built yet
 
@@ -65,7 +66,7 @@ The second one makes the vectors of the policy search at start. On Linux, set `O
 
 ### A case that can be approved
 
-A new installation has no approved contract, and contracts are not read yet, so every invoice waits for review and reaches an approver only if the reviewer passes it on. To see an invoice pass every check, add the invented contract of the test story, from the repository root in a second terminal:
+A new installation has no approved contract, and contracts are not read yet, so every invoice waits for review and reaches an approver only if the reviewer passes it on. To see an invoice pass every check, add the invented contract of the test story, from the repository root in a second terminal (Git Bash on Windows, as PowerShell does not accept `<`):
 
 ```bash
 docker compose exec -T backend python - < frontend/tests/seed_story.py
@@ -75,7 +76,7 @@ Then, before sending any other invoice, send `data/invoices/pdf/inv-12.pdf` as t
 
 ## How well it reads
 
-On the 30 invented invoices of the test set, model `qwen3.5:4b`, the reader gets 178 of 180 critical fields right and no wrong value goes without a sign of doubt. The reader was repaired after its errors on these same 30, so this says nothing about an invoice nobody has tried. The details are in [docs/DATA.md](docs/DATA.md).
+On the 30 invented invoices of the test set, model `qwen3.5:4b`, the reader gets 178 of 180 critical fields (six per invoice: supplier name and CNPJ, order number, invoice number, issue date and total) right and no wrong value goes without a sign of doubt. The reader was repaired after its errors on these same 30, so this says nothing about an invoice nobody has tried. The details are in [docs/DATA.md](docs/DATA.md).
 
 All data is invented. The documents were made by AI and checked by code and by a second AI family; no person labelled them.
 
