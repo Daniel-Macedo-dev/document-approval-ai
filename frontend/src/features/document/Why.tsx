@@ -10,7 +10,10 @@ export function useReason() {
   return (check: CaseCheck, finding: CaseFinding) => {
     const key = `codes:reason.${finding.reason}`
     if (i18n.exists(key)) return t(key)
-    return t(check.result === "fail" ? "why.failed" : "why.unchecked", {
+    // A part that could not be checked did not fail, even in a fail
+    const failed =
+      check.result === "fail" && finding.found.missing === undefined
+    return t(failed ? "why.failed" : "why.unchecked", {
       rule: check.rule,
       name: t(`rule.${check.rule}`),
     })

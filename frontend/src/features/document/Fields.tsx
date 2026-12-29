@@ -5,7 +5,7 @@ import {
   useTable,
 } from "@tanstack/react-table"
 import { CircleHelp, CircleSlash } from "lucide-react"
-import { Fragment, useMemo } from "react"
+import { Fragment, type ReactNode, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { ReadField } from "@/client"
@@ -37,7 +37,8 @@ export function Fields({
 }: {
   fields: ReadField[]
   selected?: string
-  onSelect: (field: ReadField) => void
+  /** `from` is the button of the row, to give the focus back to. */
+  onSelect: (field: ReadField, from: HTMLElement) => void
 }) {
   const { t } = useTranslation("document")
   const words = useWords()
@@ -154,8 +155,9 @@ export function Fields({
                       "bg-muted font-semibold shadow-[inset_3px_0_0_var(--primary)] hover:bg-muted [&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]",
                   )}
                   onClick={(event) => {
-                    onSelect(row.original)
-                    event.currentTarget.scrollIntoView({ block: "nearest" })
+                    const line = event.currentTarget
+                    onSelect(row.original, line.querySelector("button")!)
+                    line.scrollIntoView({ block: "nearest" })
                   }}
                 >
                   {row.getAllCells().map((cell) => (
@@ -166,10 +168,14 @@ export function Fields({
                           "text-right tabular-nums [overflow-wrap:anywhere]",
                       )}
                     >
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
+                      {/* Called, not mounted as a component: flexRender
+                          would remount the cell, and its button lose the
+                          focus, each time the columns are made again */}
+                      {(
+                        cell.column.columnDef.cell as (
+                          context: ReturnType<typeof cell.getContext>,
+                        ) => ReactNode
+                      )(cell.getContext())}
                     </TableCell>
                   ))}
                 </TableRow>

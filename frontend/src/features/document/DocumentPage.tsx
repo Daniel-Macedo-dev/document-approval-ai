@@ -1,20 +1,38 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { AxiosError } from "axios"
-import { EyeOff } from "lucide-react"
-import { useState } from "react"
+import { EyeOff, FileText, X } from "lucide-react"
+import { useRef, useState, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 
 import { type Case, CasesService } from "@/client"
 import { Money } from "@/components/Common/Money"
 import { StatusMark } from "@/components/Common/StatusMark"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useWords } from "@/i18n/words"
 import { Checks } from "./Checks"
 import { Fields } from "./Fields"
+import { Paper } from "./Paper"
 import { checkSelection, fieldSelection, type Selection } from "./selection"
 import { Why } from "./Why"
+
+// Where the paper stands beside the evidence (Tailwind's "lg")
+const wideScreen = window.matchMedia("(min-width: 1024px)")
+const useWide = () =>
+  useSyncExternalStore(
+    (changed) => {
+      wideScreen.addEventListener("change", changed)
+      return () => wideScreen.removeEventListener("change", changed)
+    },
+    () => wideScreen.matches,
+  )
 
 const inProgress = (data?: Case) =>
   data !== undefined &&
@@ -51,7 +69,7 @@ export function DocumentPage({ id }: { id: string }) {
     return (
       <div role="status" className="flex max-w-xl flex-col gap-4">
         <span className="sr-only">{t("loading")}</span>
-        <Skeleton className="h-8 w-1/2" />
+        <h1 className="text-xl font-semibold">{t("pageTitle")}</h1>
         <Skeleton className="h-20 w-full" />
         <Skeleton className="h-64 w-full" />
       </div>
@@ -138,6 +156,16 @@ function CaseView({ data }: { data: Case }) {
     const first = data.checks.find((check) => check.result !== "pass")
     return first && checkSelection(first, data.fields)
   })
+  // On a narrow screen the paper is not there until it is asked for
+  const wide = useWide()
+  const [open, setOpen] = useState(false)
+  const opener = useRef<HTMLElement>(null)
+  const openPaper = (from: HTMLElement) => {
+    opener.current = from
+    setOpen(true)
+  }
+  const selectCheck = (check: Case["checks"][number]) =>
+    setSelection(checkSelection(check, data.fields))
 
   return (
     <div className="flex flex-col gap-6">
@@ -145,14 +173,30 @@ function CaseView({ data }: { data: Case }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(400px,2fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <Why data={data} />
+          {!wide && (
+            <Button
+              variant="outline"
+              className="h-11 self-start"
+              onClick={(event) => openPaper(event.currentTarget)}
+            >
+              <FileText aria-hidden />
+              {t("paper.view")}
+            </Button>
+          )}
           <HiddenWords found={data.hidden_text} />
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">{t("checks.title")}</h2>
             <Checks
               checks={data.checks}
               selected={selection?.key}
-              onSelect={(check) =>
-                setSelection(checkSelection(check, data.fields))
+              onSelect={selectCheck}
+              onShow={
+                wide
+                  ? undefined
+                  : (check, from) => {
+                      selectCheck(check)
+                      openPaper(from)
+                    }
               }
             />
           </section>
@@ -161,18 +205,80 @@ function CaseView({ data }: { data: Case }) {
             <Fields
               fields={data.fields}
               selected={selection?.key}
-              onSelect={(field) => setSelection(fieldSelection(field))}
+              onSelect={(field, from) => {
+                setSelection(fieldSelection(field))
+                if (!wide) openPaper(from)
+              }}
             />
           </section>
           {/* The decision (approve, reject, send back) goes here, later */}
         </div>
-        <div className="lg:order-first">
-          {/* The paper: a later task gives `selection.place` to a viewer here */}
-          <div className="mx-auto flex aspect-[210/297] w-full items-center justify-center rounded-md border bg-muted/40 p-4 text-center text-sm text-muted-foreground lg:sticky lg:top-16 lg:max-w-[calc((100dvh-5rem)*210/297)]">
-            {t("paper")}
+        {wide && (
+          <div className="order-first">
+            <div className="sticky top-16 mx-auto flex max-w-[calc((100dvh-7rem)*210/297)] flex-col gap-2">
+              <Paper
+                documentId={data.document.id}
+                selection={selection}
+                className="aspect-[210/297] w-full"
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
+      {!wide && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="flex h-dvh max-w-none flex-col gap-2 rounded-none border-0 p-2 sm:max-w-none"
+            // With a menu of the viewer open, Escape closes only that menu.
+            // Its own handler leaves a prevented key alone, so it is closed
+            // with its button. This depends on the viewer's markup
+            onEscapeKeyDown={(event) => {
+              // Here the paper in the dialog is the only one on the page
+              const menu = document
+                .querySelector("embedpdf-viewer")
+                ?.shadowRoot?.querySelector<HTMLElement>(
+                  '[aria-haspopup][aria-expanded="true"]',
+                )
+              if (!menu) return
+              event.preventDefault()
+              menu.click()
+              menu.focus()
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              opener.current?.focus()
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 pl-2">
+              <DialogTitle className="text-base">
+                {t("paper.title")}
+              </DialogTitle>
+              <DialogClose asChild>
+                <Button variant="ghost" className="h-11">
+                  <X aria-hidden />
+                  {t("paper.close")}
+                </Button>
+              </DialogClose>
+            </div>
+            <Paper
+              documentId={data.document.id}
+              selection={selection}
+              className="min-h-0 flex-1"
+            />
+            {/* The focus trap does not see inside the viewer: without a
+                button after it, "Fechar" is first and last, and Tab stays */}
+            <div className="sr-only focus-within:not-sr-only">
+              <DialogClose asChild>
+                <Button variant="outline" className="h-11 w-full">
+                  {t("paper.back")}
+                </Button>
+              </DialogClose>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

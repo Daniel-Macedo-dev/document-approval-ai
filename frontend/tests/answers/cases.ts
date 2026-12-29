@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import type { Page } from "@playwright/test"
 
 import type {
@@ -15,21 +16,40 @@ const id = (n: number) =>
 
 const supplier = "Metalúrgica Fictícia do Vale Ltda."
 
-// Boxes in PDF points: [left, bottom, right, top]
-const found = (
-  name: string,
-  value: string,
-  original_text: string,
-  row: number,
-): ReadField => ({
-  name,
-  value,
-  original_text,
-  state: "found",
-  page: 1,
-  boxes: [[60, 760 - row * 24, 240, 774 - row * 24]],
-  cell: null,
-})
+// Where each value is on the papers of tests/fixtures, in PDF points:
+// [left, bottom, right, top], all on page 1
+export type Box = [number, number, number, number]
+type Boxes = Record<string, Box>
+
+const bothPapers: Boxes = {
+  supplier_name: [58.76, 769.34, 308.23, 784.62],
+  supplier_cnpj: [84.04, 758.1, 163.89, 764.81],
+  recipient_cnpj: [85.08, 675.8, 168.9, 683.25],
+  order_number: [142.82, 627.95, 181.89, 635.12],
+  "lines.1.item": [183.37, 565.56, 208.94, 572.73],
+  "lines.1.description": [112.22, 563.58, 208.94, 573.01],
+  "lines.1.quantity": [329.53, 565.56, 339.86, 572.73],
+}
+
+export const paper812: Boxes = {
+  ...bothPapers,
+  number: [478.24, 759.19, 536.85, 772.1],
+  issue_date: [493.9, 746.56, 537.19, 753.27],
+  due_date: [113.88, 615.18, 162.92, 622.73],
+  total: [497.32, 534.32, 543.09, 544.66],
+  "lines.1.unit_price": [440.14, 564.38, 469.57, 572.73],
+  "lines.1.line_total": [505.18, 564.38, 543.2, 572.73],
+}
+
+export const paper819: Boxes = {
+  ...bothPapers,
+  number: [478.24, 759.19, 536.9, 772.1],
+  issue_date: [493.66, 746.56, 537.19, 753.27],
+  due_date: [113.6, 615.18, 162.92, 622.73],
+  total: [497.25, 534.32, 543.09, 544.66],
+  "lines.1.unit_price": [440.89, 564.38, 469.59, 572.73],
+  "lines.1.line_total": [505.07, 564.38, 543.2, 572.73],
+}
 
 const invoiceFields = (
   number: string,
@@ -39,25 +59,38 @@ const invoiceFields = (
   total: [string, string],
 ): ReadField[] => {
   const day = (date: string) => date.split("-").reverse().join("/")
+  const boxes = number === "000812" ? paper812 : paper819
+  const found = (
+    name: string,
+    value: string,
+    original_text: string,
+  ): ReadField => ({
+    name,
+    value,
+    original_text,
+    state: "found",
+    page: 1,
+    boxes: [boxes[name]],
+    cell: null,
+  })
   return [
-    found("number", number, number, 0),
-    found("supplier_name", supplier, supplier, 1),
-    found("supplier_cnpj", "00000014000100", "00.000.014/0001-00", 2),
-    found("recipient_cnpj", "11111111000111", "11.111.111/0001-11", 3),
-    found("issue_date", issued, day(issued), 4),
-    found("due_date", due, day(due), 5),
-    found("order_number", "PO-4471", "PO-4471", 6),
-    found("total", total[0], total[1], 12),
-    found("lines.1.item", "P-204", "P-204", 8),
+    found("number", number, number),
+    found("supplier_name", supplier, supplier),
+    found("supplier_cnpj", "00000014000100", "00.000.014/0001-00"),
+    found("recipient_cnpj", "11111111000111", "11.111.111/0001-11"),
+    found("issue_date", issued, day(issued)),
+    found("due_date", due, day(due)),
+    found("order_number", "PO-4471", "PO-4471"),
+    found("total", total[0], total[1]),
+    found("lines.1.item", "P-204", "P-204"),
     found(
       "lines.1.description",
       "Flange usinada P-204",
       "Flange usinada P-204",
-      9,
     ),
-    found("lines.1.quantity", "50", "50", 10),
-    found("lines.1.unit_price", price[0], price[1], 11),
-    found("lines.1.line_total", total[0], total[1], 11),
+    found("lines.1.quantity", "50", "50"),
+    found("lines.1.unit_price", price[0], price[1]),
+    found("lines.1.line_total", total[0], total[1]),
   ]
 }
 
@@ -112,6 +145,24 @@ const totalPasses: CaseCheck = {
   ],
 }
 
+const passes = (rule: Rule, fields: string[]): CaseCheck => ({
+  rule,
+  result: "pass",
+  findings: [finding("2.3", { fields })],
+})
+
+// Every check of an invoice (docs/RULES.md): only then is it waiting_approval
+const everyCheck: CaseCheck[] = [
+  passes("K1", ["supplier_cnpj", "recipient_cnpj"]),
+  orderPasses,
+  passes("K3", ["lines.1.line_total", "total"]),
+  passes("K4", ["lines.1.quantity"]),
+  passes("K5", ["lines.1.unit_price"]),
+  totalPasses,
+  passes("K7", ["number"]),
+  passes("K8", ["due_date"]),
+]
+
 const cannotCheck = (
   rule: Rule,
   reason: CaseFinding["reason"],
@@ -153,7 +204,7 @@ const answer = (n: number, number: string, changes: Partial<Case>): Case => ({
     ["118.00", "118,00"],
     ["5900.00", "5.900,00"],
   ),
-  checks: [orderPasses, totalPasses],
+  checks: everyCheck,
   hidden_text: [],
   explanation: null,
   run: {
@@ -306,13 +357,13 @@ export const answers = {
   // A fail that holds, first, a part that could not be checked
   mixed: answer(826, "000826", {
     status: "waiting_review",
-    total: "1766.76",
+    total: "1666.75",
     fields: invoiceFields(
       "000826",
       "2026-11-20",
       "2026-12-20",
       ["33.335", "33,335"],
-      ["1766.76", "1.766,76"],
+      ["1666.75", "1.666,75"],
     ),
     checks: [
       {
@@ -357,13 +408,67 @@ export const answers = {
       { page: 2, words: longWords },
     ],
   }),
+  // A fail with a part that could not be checked before it, and three values
+  sums: answer(827, "000819", {
+    status: "waiting_review",
+    checks: [
+      {
+        rule: "K3",
+        result: "fail",
+        findings: [
+          finding("2.3", {
+            reason: "data_missing",
+            found: { missing: "freight" },
+            fields: ["order_number"],
+          }),
+          finding("2.3", {
+            fields: [
+              "lines.1.quantity",
+              "lines.1.unit_price",
+              "lines.1.line_total",
+            ],
+          }),
+        ],
+      },
+    ],
+  }),
+  // The same number as the blocked invoice: it links to that case
+  duplicate: answer(828, "000819", {
+    status: "waiting_review",
+    checks: [
+      {
+        rule: "K7",
+        result: "fail",
+        findings: [
+          finding("2.3", {
+            reason: "same_number",
+            found: {
+              case_id: blocked.id,
+              number: "000812",
+              received_at: "2026-11-19T13:00:00Z",
+              status: "sent_back",
+            },
+            fields: ["number"],
+          }),
+        ],
+      },
+    ],
+  }),
 }
 
-/** Answers the case's API address with a fixed answer. */
-export const serve = (page: Page, value: Case) =>
-  page.route(`**/api/v1/cases/${value.id}`, (route) =>
+/** Answers the API addresses of the case and of its file with fixed answers. */
+export const serve = async (page: Page, value: Case) => {
+  const paper = value.document.number === "000812" ? "000812" : "000819"
+  const path = fileURLToPath(
+    new URL(`../fixtures/paper-${paper}.pdf`, import.meta.url),
+  )
+  await page.route(`**/api/v1/documents/${value.document.id}/file`, (route) =>
+    route.fulfill({ path, contentType: "application/pdf" }),
+  )
+  await page.route(`**/api/v1/cases/${value.id}`, (route) =>
     route.fulfill({ json: value }),
   )
+}
 
 export const missingId = id(404)
 
