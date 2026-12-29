@@ -22,9 +22,9 @@ def upgrade() -> None:
     )
     op.execute("UPDATE \"user\" SET role = 'administrator' WHERE is_superuser")
     op.execute("UPDATE \"user\" SET approval_level = NULL WHERE role <> 'approver'")
-    # The lower level, so that nobody gets more than they had
+    # A level would be a new right: an administrator chooses it afterwards
     op.execute(
-        'UPDATE "user" SET approval_level = 1 '
+        "UPDATE \"user\" SET role = 'sender' "
         "WHERE role = 'approver' AND approval_level IS NULL"
     )
     op.drop_constraint("ck_user_approval_level", "user", type_="check")

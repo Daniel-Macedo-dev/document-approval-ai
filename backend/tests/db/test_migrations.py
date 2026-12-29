@@ -44,6 +44,7 @@ def test_users_keep_their_powers_through_the_roles_migration(scratch_url: str) -
         # Was the first administrator and was demoted: the role stayed behind
         "demoted": (False, "administrator", None),
         "approver": (False, "approver", None),
+        "first": (False, "approver", 1),
         "second": (False, "approver", 2),
         "reviewer": (False, "reviewer", 1),
         "sender": (False, "sender", None),
@@ -68,7 +69,8 @@ def test_users_keep_their_powers_through_the_roles_migration(scratch_url: str) -
         "boss": ("administrator", None),
         "boss-approver": ("administrator", None),
         "demoted": ("sender", None),
-        "approver": ("approver", 1),
+        "approver": ("sender", None),
+        "first": ("approver", 1),
         "second": ("approver", 2),
         "reviewer": ("reviewer", None),
         "sender": ("sender", None),

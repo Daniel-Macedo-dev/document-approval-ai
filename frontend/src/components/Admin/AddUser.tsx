@@ -101,7 +101,13 @@ const AddUser = () => {
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open)
+        form.reset()
+      }}
+    >
       <DialogTrigger asChild>
         <Button>
           <Plus />
