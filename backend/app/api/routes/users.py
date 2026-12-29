@@ -1,15 +1,12 @@
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlmodel import col, func, select
 
 from app import crud
-from app.api.deps import (
-    CurrentUser,
-    SessionDep,
-    get_current_administrator,
-)
+from app.api.deps import CurrentUser, SessionDep, get_current_user
+from app.api.permissions import refuse
 from app.api.refusal import RefusalRoute, Refused
 from app.core.security import get_password_hash, verify_password
 from app.models import (
@@ -24,14 +21,16 @@ from app.schemas.errors import RefusalCode
 from app.schemas.users import UserPublic, UsersPublic
 from app.statuses import Role
 
-router = APIRouter(prefix="/users", tags=["users"], route_class=RefusalRoute)
-
-
-@router.get(
-    "/",
-    dependencies=[Depends(get_current_administrator)],
-    response_model=UsersPublic,
+# Who may call each route is in app.api.permissions
+router = APIRouter(
+    prefix="/users",
+    tags=["users"],
+    route_class=RefusalRoute,
+    dependencies=[Depends(get_current_user)],
 )
+
+
+@router.get("/", response_model=UsersPublic)
 def read_users(session: SessionDep, skip: int = 0, limit: int = 100) -> Any:
     """
     Retrieve users.
@@ -49,9 +48,7 @@ def read_users(session: SessionDep, skip: int = 0, limit: int = 100) -> Any:
     return UsersPublic(data=users_public, count=count)
 
 
-@router.post(
-    "/", dependencies=[Depends(get_current_administrator)], response_model=UserPublic
-)
+@router.post("/", response_model=UserPublic)
 def create_user(*, session: SessionDep, user_in: UserCreate) -> Any:
     """
     Create new user.
@@ -134,7 +131,10 @@ def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
 
 @router.get("/{user_id}", response_model=UserPublic)
 def read_user_by_id(
-    user_id: uuid.UUID, session: SessionDep, current_user: CurrentUser
+    user_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
 ) -> Any:
     """
     Get a specific user by id.
@@ -142,17 +142,14 @@ def read_user_by_id(
     user = session.get(User, user_id)
     if user == current_user:
         return user
-    get_current_administrator(current_user)
+    if current_user.role != Role.administrator:
+        refuse(session, request, current_user)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user
 
 
-@router.patch(
-    "/{user_id}",
-    dependencies=[Depends(get_current_administrator)],
-    response_model=UserPublic,
-)
+@router.patch("/{user_id}", response_model=UserPublic)
 def update_user(
     *,
     session: SessionDep,
@@ -198,7 +195,7 @@ def update_user(
     return db_user
 
 
-@router.delete("/{user_id}", dependencies=[Depends(get_current_administrator)])
+@router.delete("/{user_id}")
 def delete_user(
     session: SessionDep, current_user: CurrentUser, user_id: uuid.UUID
 ) -> Message:

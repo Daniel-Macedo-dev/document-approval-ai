@@ -5,10 +5,12 @@ import hashlib
 import json
 import logging
 import uuid
+from collections.abc import Mapping
+from typing import Any
 
 from sqlmodel import Session, col, select
 
-from app.decisions.rules import allowed_actions
+from app.decisions.rules import allowed_actions, only_sent_by, visible
 from app.flow import erp
 from app.flow.store import stored_reading
 from app.models import (
@@ -34,11 +36,13 @@ from app.schemas.cases import (
     Passage,
     Person,
 )
-from app.statuses import CaseStatus, Finding
+from app.statuses import CaseStatus, Finding, Reason, Rule
 
 logger = logging.getLogger(__name__)
 # Not part of what was seen: they depend on the person or on the ERP answering
 NOT_SEEN = {"seen_fingerprint", "allowed_actions", "supplier_name", "payable"}
+# The sections of K7 that tell the status of the earlier case, and their plain ones
+WITHOUT_STATUS = {"3.1": "2.1", "3.2": "2.2"}
 
 
 def _checks(session: Session, run_id: uuid.UUID | None) -> list[CheckResult]:
@@ -70,6 +74,43 @@ def _finding(session: Session, stored: dict[str, object]) -> CaseFinding:
         ),
         contract=contract,
     )
+
+
+def _by_number(reason: str | None, found: Mapping[str, object]) -> bool:
+    """A K7 finding that names a case by its number; a payable has no case_id."""
+    return reason == Reason.same_number and "case_id" in found
+
+
+def _hide_cases_of_others(session: Session, view: Case, user: User) -> None:
+    """A sender learns that the number is taken, not by which case of another, and
+    sees that case the same way whatever its status is.
+    """
+    for check in (c for c in view.checks if c.rule == Rule.K7):
+        hidden = []
+        for finding in check.findings:
+            if case_id := finding.found.get("case_id"):  # a payable has none
+                earlier = session.get_one(WorkCase, uuid.UUID(str(case_id)))
+                if not visible(user, session.get_one(Document, earlier.document_id)):
+                    hidden.append(finding)
+        # Which case K7 names by number depends on whether the one of the same file
+        # was sent back, so beside a hidden one no case is listed by its number
+        if any(f.reason == Reason.same_file for f in hidden):
+            check.findings = [
+                f for f in check.findings if not _by_number(f.reason, f.found)
+            ]
+            hidden = [f for f in hidden if f.reason == Reason.same_file]
+        for finding in hidden:
+            finding.found = {"number": finding.found["number"]}
+            if section := WITHOUT_STATUS.get(finding.passage.section):
+                told = session.get_one(PolicyPassage, finding.passage.id)
+                query = select(PolicyPassage).where(
+                    PolicyPassage.policy_id == told.policy_id,
+                    PolicyPassage.section == section,
+                )
+                plain = session.exec(query).one()
+                finding.passage = finding.passage.model_copy(
+                    update={"id": plain.id, "section": section, "text": plain.text}
+                )
 
 
 def case_view(session: Session, case: WorkCase, user: User) -> Case:
@@ -109,6 +150,9 @@ def case_view(session: Session, case: WorkCase, user: User) -> Case:
     text = json.dumps(seen, sort_keys=True)
     view.seen_fingerprint = hashlib.sha256(text.encode()).hexdigest()
     view.allowed_actions = allowed_actions(session, user, case, document)
+    # After the fingerprint, which is the same for everybody who looks
+    if only_sent_by(user):
+        _hide_cases_of_others(session, view, user)
     return view
 
 
@@ -124,17 +168,28 @@ def checks_of(
     return found
 
 
+def _in_the_row(check: CheckResult, user: User) -> list[dict[str, Any]]:
+    """The findings whose reasons the row of this person lists."""
+    findings = check.findings
+    if only_sent_by(user) and any(f["reason"] == Reason.same_file for f in findings):
+        # Or the reasons would tell the status of a case of another. An own case
+        # goes too: telling them apart would take a query for each row
+        return [f for f in findings if not _by_number(f["reason"], f["found"])]
+    return findings
+
+
 def case_row(
     case: WorkCase,
     document: Document,
     sender: User,
     checks: list[CheckResult],
     names: dict[str, str],
+    user: User,
 ) -> CaseRow:
     reasons = dict.fromkeys(
         (row.rule, finding["reason"])
         for row in checks
-        for finding in row.findings
+        for finding in _in_the_row(row, user)
         if finding["reason"]
     )
     return CaseRow(
