@@ -7,6 +7,7 @@ from sqlmodel import Session, select
 
 from app.core.db import engine, init_db
 from app.models import Policy, PolicyLimit, PolicyPassage
+from app.policies import _in_force
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -44,13 +45,15 @@ def load_policies(session: Session) -> None:
                     )
                 )
 
+    in_force = {policy.code: policy.id for policy in _in_force(session)}
     for limit, value, code, section in LIMITS:
         if session.get(PolicyLimit, limit):
             continue
         passage_id = session.exec(
-            select(PolicyPassage.id)
-            .join(Policy)
-            .where(Policy.code == code, PolicyPassage.section == section)
+            select(PolicyPassage.id).where(
+                PolicyPassage.policy_id == in_force[code],
+                PolicyPassage.section == section,
+            )
         ).one()
         session.add(
             PolicyLimit(code=limit, value=Decimal(value), passage_id=passage_id)
