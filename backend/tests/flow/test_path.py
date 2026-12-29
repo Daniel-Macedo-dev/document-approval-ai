@@ -395,11 +395,16 @@ def test_a_second_job_leaves_a_waiting_case_as_it_is(
     assert readings.made == 1
 
 
+def run_next_attempt() -> None:
+    """The next run of a job that failed, without its wait."""
+    sql("UPDATE procrastinate_jobs SET scheduled_at = NULL")
+    run_jobs()
+
+
 def run_every_attempt() -> None:
-    """The first run of a job and its five retries, without their waits."""
+    """The first run of a job and its five retries."""
     for _ in range(6):
-        sql("UPDATE procrastinate_jobs SET scheduled_at = NULL")
-        run_jobs()
+        run_next_attempt()
 
 
 def paused(case_id: str) -> bool:
@@ -473,10 +478,10 @@ def test_a_job_that_came_back_too_often_is_not_run(
     assert paused(case_id)
 
 
-@pytest.mark.parametrize("returns", [True, False], ids=["returns", "stays-away"])
+@pytest.mark.parametrize("returns", ["soon", "for-the-last-run", "never"])
 @pytest.mark.usefixtures("story")
 def test_an_erp_that_is_away_is_asked_again(
-    returns: bool,
+    returns: str,
     readings: Readings,
     ana: Person,
     monkeypatch: pytest.MonkeyPatch,
@@ -492,13 +497,21 @@ def test_an_erp_that_is_away_is_asked_again(
     assert (status(case_id), job_states()) == (CaseStatus.checking, ["todo"])
     assert results(case_id) == {}
 
-    if returns:
+    if returns == "for-the-last-run":
+        for _ in range(4):  # the second run to the fifth
+            run_next_attempt()
+        attempts = "SELECT attempts FROM procrastinate_jobs WHERE lock = :id"
+        assert sql(attempts, id=case_id) == [(5,)]
+        assert (status(case_id), results(case_id)) == (CaseStatus.checking, {})
+    if returns != "never":
         monkeypatch.setattr(erp_client, "call", real)
-    run_every_attempt()
+    run_next_attempt()
 
-    if returns:
+    if returns != "never":
         assert status(case_id) == CaseStatus.waiting_approval
     else:
+        for _ in range(4):
+            run_next_attempt()
         assert status(case_id) == CaseStatus.waiting_review
         assert results(case_id)["K1"] == ("cannot_check", "erp_unavailable")
         assert paused(case_id)
@@ -591,6 +604,73 @@ def test_two_recoveries_at_once_queue_a_case_once(
     asyncio.run(asyncio.wait_for(two_workers(), WAIT_SECONDS))
 
     assert job_states() == ["todo"]
+
+
+@pytest.mark.parametrize("worker_is", ["beating", "silent"])
+@pytest.mark.usefixtures("story")
+def test_a_job_that_runs_for_too_long_is_queued_again(
+    worker_is: str, readings: Readings, ana: Person
+) -> None:
+    """The database dropped as its worker wrote the end: that worker lives on."""
+    case_id = readings.send(ana, reading_of("inv-12"))
+    ((worker,),) = sql("INSERT INTO procrastinate_workers DEFAULT VALUES RETURNING id")
+    sql("UPDATE procrastinate_jobs SET status = 'doing', worker_id = :id", id=worker)
+
+    recover()
+
+    assert job_states() == ["doing"]  # it started a moment ago
+
+    sql(
+        "UPDATE procrastinate_events SET at = now() - :ago * interval '1 second'"
+        " WHERE type = 'started'",
+        ago=tasks.STUCK_AFTER_SECONDS + 1,
+    )
+    if worker_is == "silent":  # both rules find it, and it is retried once
+        sql(
+            "UPDATE procrastinate_workers"
+            " SET last_heartbeat = now() - interval '31 seconds'"
+        )
+    recover()
+
+    assert job_states() == ["todo"]
+    run_jobs()
+    assert status(case_id) == CaseStatus.waiting_approval
+
+
+def test_a_recovery_that_freezes_loses_its_lock(
+    readings: Readings,
+    ana: Person,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    readings.send(ana, reading_of("inv-12"))
+    sql("DELETE FROM procrastinate_jobs")
+    monkeypatch.setattr(tasks, "RECOVERY_IDLE_SECONDS", 1)
+    real = tasks.app.job_manager.get_stalled_jobs
+    turns: list[None] = []
+
+    async def freeze_the_first(**arguments: Any) -> Any:
+        turns.append(None)
+        if len(turns) == 1:
+            await asyncio.sleep(4)  # it holds the lock past its idle time
+        return await real(**arguments)
+
+    monkeypatch.setattr(tasks.app.job_manager, "get_stalled_jobs", freeze_the_first)
+
+    async def two_workers() -> None:
+        async with tasks.app.open_async():
+            frozen = asyncio.create_task(tasks.recover(0))
+            while not turns:
+                await asyncio.sleep(0.05)
+            await asyncio.sleep(2)
+            await tasks.recover(0)
+            assert job_states() == ["todo"]  # the other one could work
+            await frozen  # wakes on a transaction that has ended
+
+    asyncio.run(asyncio.wait_for(two_workers(), WAIT_SECONDS))
+
+    assert job_states() == ["todo"]
+    assert "lost its lock" in caplog.text
 
 
 @pytest.mark.usefixtures("story")
