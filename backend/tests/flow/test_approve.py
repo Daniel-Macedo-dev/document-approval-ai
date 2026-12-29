@@ -25,6 +25,7 @@ from app.models import WorkCase
 from app.reading import Reading
 from app.schemas.cases import HiddenText
 from app.statuses import CaseStatus, DocumentType, Role
+from tests.checks import make
 from tests.flow.conftest import ErpCalls
 from tests.flow.make import stored_case
 from tests.flow.story import (
@@ -237,6 +238,39 @@ def test_an_approval_is_checked_again_on_the_data_of_now(
     assert case["status"] == "waiting_review"
     assert failed(case) == {"K6": "total_above_tolerance"}
     assert denials(case_id) == ["data_changed"]
+
+
+@pytest.mark.usefixtures("erp")
+def test_an_old_page_does_not_approve_an_amendment_numbered_zero(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    amendment = make.reading_of(
+        {
+            "number": "CT-031",  # approved, and without any amendment
+            "amendment_number": "1",
+            "supplier_cnpj": VALE,
+            "recipient_cnpj": settings.BUYER_CNPJ,
+            "valid_from": "2026-06-01",
+            "lines.1.item": "P-204",
+            "lines.1.unit_price": "120.00",
+        }
+    )
+    case_id = readings.send(ana, amendment, DocumentType.amendment)
+    run_jobs()
+    case = carla.case(case_id)
+    assert (case["status"], failed(case)) == ("waiting_approval", {})
+    # What an earlier reading of the number left: a 0, and every check passed
+    sql("UPDATE extracted_field SET value = '0' WHERE field = 'amendment_number'")
+    case = carla.case(case_id)
+    assert "approve" in case["allowed_actions"]
+
+    assert refused(carla.approve(case_id, case["seen_fingerprint"])) == "data_changed"
+
+    case = carla.case(case_id)
+    assert case["status"] == "waiting_review"
+    assert failed(case) == {"K7": "data_unclear", "K8": "data_unclear"}
+    assert denials(case_id) == ["data_changed"]
+    assert sql("SELECT count(*) FROM decision") == [(0,)]
 
 
 @pytest.mark.usefixtures("erp")

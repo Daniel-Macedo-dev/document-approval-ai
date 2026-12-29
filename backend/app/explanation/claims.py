@@ -14,6 +14,15 @@ _CHUNKS = re.compile(r"[\s()\[\]{}<>\"'“”‘’«»‹›„;!?=+—–―�
 _MARKED = re.compile(r"(-?)(r\$)?[.,:]*(-?)%?(.*)")  # sign, "R$", sign and the rest
 _NUMBER = re.compile(r"([0-9]{1,3}(\.[0-9]{3})+|[0-9]+)(,[0-9]+)?")
 _DAY_FIRST = re.compile(r"([0-9]{1,2})([/.-])([0-9]{1,2})\2([0-9]{4})")
+_DIGITS = r"[0-9]++(?:[.,][0-9]++)*+"
+# A number written in parts, whose digits alone are not its value
+_IN_PARTS = re.compile(
+    rf"(?<![\w.,/])(?<![a-z0-9]-){_DIGITS}"
+    r"(?: [0-9]{3}(?![0-9])(?:[.,][0-9]++)*+"  # "50 000"
+    rf"| ?(?:mil|mi|bi|(?:m|b|tr)ilh(?:ao|oes))\b(?: {_DIGITS})?"  # "2 mil"
+    rf"| virgula(?: {_DIGITS})++| e mei[oa]\b"
+    rf"| (?:reais|real) e {_DIGITS} ?centavos?\b| ?centavos?\b)+"
+)
 
 
 class Kind(StrEnum):
@@ -44,7 +53,8 @@ def as_code(text: str) -> str:
 def claims(text: str) -> Iterator[Claim]:
     plain = words.normalise(text)
     digits = words.to_digits(plain)
-    if words.NEVER_PROVED.search(plain) or words.LEFT_OVER.search(digits):
+    spelled = words.NUMBER_WORD.search(words.FREE_WORDS.sub(" ", digits))
+    if spelled or words.NEVER_PROVED.search(plain) or words.LEFT_OVER.search(digits):
         yield Claim(Kind.number)
     if words.LONE_DATE.search(digits):  # not part of a full date
         yield Claim(Kind.date)
@@ -52,6 +62,11 @@ def claims(text: str) -> Iterator[Claim]:
     for at, chunk in enumerate(chunks):
         if any(c.isnumeric() for c in chunk):
             yield _claim(chunks[at - 1].strip(".,:"), chunk, chunks[at + 1 : at + 3])
+
+
+def proofs(text: str) -> Iterator[Claim]:
+    """What a passage or a text value proves: nothing of a number in parts."""
+    return claims(_IN_PARTS.sub(" _ ", words.normalise(text)))
 
 
 def _claim(before: str, chunk: str, after: list[str]) -> Claim:

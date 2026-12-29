@@ -53,7 +53,7 @@ The parts of the platform agree on these. Code follows them, and a change to the
 
 ### Tables
 
-The models define these tables, except `activity`, which is still planned. Only the upload, the steps up to a person's decision, the decisions and refused calls fill them so far.
+The models define these tables, except `activity` and `transaction`, which come from PostgreSQL-Audit. Only the upload, the steps up to a person's decision, the decisions and refused calls fill the tables of the models so far; database triggers fill `activity` (see "Record of changes").
 
 | Table | Fields |
 |---|---|
@@ -71,7 +71,8 @@ The models define these tables, except `activity`, which is still planned. Only 
 | `model_call` | `run_id`, `step`, `model`, `tokens_in`, `tokens_out`, `cost`, `latency_ms`, `status` |
 | `denied_attempt` | `at`, `person_id`, `action`, `case_id`, `reason` |
 | `sheet_layout` | `supplier_cnpj`, `header_fingerprint`, `columns`, `confirmed_by`, `confirmed_at` |
-| `activity` | created and filled by PostgreSQL-Audit: table, old and new values, person, time |
+| `activity` | filled by database triggers: table, verb, old and changed values, time, `transaction_id` |
+| `transaction` | the author of the changes of one database transaction: `actor_id` |
 
 The ERP is separate, with its own tables: `supplier`, `purchase_order`, `order_line`, `receipt` and `payable`.
 
@@ -116,14 +117,32 @@ The names inside `expected`, `found` and `difference` in K1, K2, K3, K4, K5, K6,
 | K7 | `earlier_documents` | the earlier case: `case_id`, `number`, `received_at`, `status`; or the payable: `payable_id`, `number`, `amount`, `payment_date`; on a pass `earlier_documents`, `number` | |
 | K8 | `pages`; `max_items`; `due_date` (invoice); `contract` (amendment); `valid_from` when the end is before it | `pages_read`; `items`; `due_date` (invoice); `valid_from`, `valid_until`, `payment_term_days` (contract, amendment); `unit_price` of zero or less | `days` |
 
-Two notes on these tables:
+A note on these tables: `cannot_check` never counts as a pass: it always goes to a person. Fictitious tax IDs have invalid check digits so that they cannot belong to a real company. The application will compare them with the ERP and will say that it does not validate the digits.
 
-- The record of changes will come from a library, PostgreSQL-Audit, not from hand-written code. A database permission will let the application add to the record but not change or delete it. The owner of the database still could.
-- `cannot_check` never counts as a pass: it always goes to a person. Fictitious tax IDs have invalid check digits so that they cannot belong to a real company. The application will compare them with the ERP and will say that it does not validate the digits.
+### Record of changes
+
+The database records every change to these tables, also one made outside the application, with PostgreSQL-Audit:
+
+- `work_case`
+- `document`
+- `decision`
+- `policy`
+- `policy_passage`
+- `policy_limit`
+- `contract_term`
+- `sheet_layout`
+- `user`
+
+The limits of the record:
+
+- NOT YET: no change carries an author. That the application names who writes is planned.
+- The password hash is never recorded, so a change of password alone leaves no line.
+- A `TRUNCATE` leaves no line.
+- The application still connects as the owner of the database, so whoever has that access can change or delete the record. A separate database user is planned.
 
 ### API
 
-All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}` and `POST /cases/{id}/decisions` are built. Only a real PDF is taken (anything else is `unsafe_file`), and a sender gets only their own file, `not_found` for the others. The rest answer 501 `not_implemented` to who may call them. Money leaves the API as text with two decimals.
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}` and `POST /cases/{id}/decisions` are built. An upload is checked before it is kept ([Files that are refused](#files-that-are-refused)), and a sender gets only their own file, `not_found` for the others. The rest answer 501 `not_implemented` to who may call them. Money leaves the API as text with two decimals.
 
 | Route | Who | Request | Answer |
 |---|---|---|---|
@@ -158,6 +177,38 @@ A user is answered with `role` and `approval_level` (1, 2 or null). Only an admi
 - **403**, `{"code": ..., "detail": ...}`: a logged-in person may not do this. The person stays logged in.
 
 The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`, `data_changed`, `wrong_status`, `unsafe_file`, `not_found`, `has_history`, `erp_unavailable` and `not_implemented`. The last one comes with 501.
+
+### Files that are refused
+
+The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. Delivery sheets cannot be sent yet, because their checks are not finished: the upload refuses every one as `wrong_type`, without opening it.
+
+A refused file is answered 403 `unsafe_file`. It makes no case and it is not stored. `detail` is one of:
+
+| `detail` | The file |
+|---|---|
+| `too_large` | is over the size limit, or needs too much time or memory to open |
+| `too_many_pages` | has too many pages or tabs |
+| `password_protected` | is locked by a password |
+| `damaged` | cannot be opened |
+| `wrong_type` | is not what it was sent as |
+| `compressed_bomb` | has too many parts, or unpacks to too much |
+| `macros` | holds macros |
+| `bad_name` | has a name that the database cannot hold: a NUL byte, or text that is not UTF-8 |
+
+Before a file is kept, a separate process opens all of it, as the reader will, with a limit of time and of memory. Each server process opens one file at a time. No formula and no macro is ever run.
+
+The limits are settings (see `.env.example`). Each is far above a real document: the largest test PDF has about 21 KB, and the largest test xlsx about 6 KB, about 28 KB unpacked, in 10 parts.
+
+| Setting | Value | Why |
+|---|---|---|
+| `UPLOAD_MAX_BYTES` | 5,000,000 | room for a long document with pictures, without reading a huge file into memory |
+| `UPLOAD_MAX_PAGES` | 30 | pages of a PDF or tabs of a sheet; it bounds the time of a reading |
+| `XLSX_MAX_UNPACKED_BYTES` | 20,000,000 | an xlsx is a ZIP, and a small one can unpack to gigabytes |
+| `XLSX_MAX_PARTS` | 200 | a workbook with 30 tabs stays well under it |
+| `OPENING_SECONDS` | 4 | a refusal is answered in under 5 seconds |
+| `OPENING_MEMORY_MB` | 1024 | enough to open a real document, and a limit for a file made to fill the memory |
+
+A document with dense text can reach the time limit before the page limit, and is then refused as `too_large`.
 
 ### ERP tools
 
@@ -204,5 +255,6 @@ The truth files, the reader and the screens use these field names. The truth fil
 
 - A field of line `n`, from 1, is `lines.<n>.<name>`.
 - A second, different order number or due date on the page is `order_number.2` or `due_date.2`, only where the type has that field.
+- The checks read `amendment_number` from 1 to 999999, in the digits 0 to 9 with spaces around allowed; anything else is `data_unclear`.
 - Values: dates as `YYYY-MM-DD`, money and quantities as text with a point and no thousands mark, CNPJ digits only, the rest as printed. A field that the page does not show is absent.
 - Only for a `delivery_sheet`: each field may have a `cell` (for example `D7`), and the file may have `columns`: the column letter of `item`, `description` and `quantity`, and `header_rows`, the numbers of the header rows. `sheet_layout.columns` holds the same shape.
