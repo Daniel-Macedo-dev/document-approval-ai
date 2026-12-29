@@ -114,10 +114,9 @@ def _in_order(places: dict[str, list[Place]], names: list[str]) -> dict[str, Pla
         chain
         for chain in product(*(places[name] for name in names))
         if chain
-        and all(
-            left.x < right.x and abs(left.y - right.y) <= 0.5 * left.size
-            for left, right in pairwise(chain)
-        )
+        and all(left.x < right.x for left, right in pairwise(chain))
+        and max(p.y for p in chain) - min(p.y for p in chain)
+        <= 0.5 * min(p.size for p in chain)
     )
     best = min(chains, key=lambda c: (c[len(c) // 2].x, -c[0].x, c[-1].x), default=())
     return dict(zip(names, best, strict=False))
@@ -128,10 +127,11 @@ def _columns(places: dict[str, list[Place]]) -> dict[str, Place]:
     names = [name for name in _COLUMNS if places[name]]
     if whole := _in_order(places, names):
         return whole
+    # Order only: a pair on two heights must not leave the third number trusted
     doubted = {
         name
         for pair in combinations(names, 2)
-        if not _in_order(places, list(pair))
+        if not any(a.x < b.x for a in places[pair[0]] for b in places[pair[1]])
         for name in pair
     } or set(names)
     return _in_order(places, [name for name in names if name not in doubted])

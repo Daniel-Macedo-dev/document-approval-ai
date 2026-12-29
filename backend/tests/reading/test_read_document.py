@@ -1076,6 +1076,64 @@ def test_numbers_of_two_heights_are_not_one_row(
             "122,47",
             "line_total",
         ),
+        # The quantity and the line total on two heights, and a "10" that is in
+        # column order
+        (
+            10,
+            [
+                (40, 650, "P-204"),
+                (110, 656, "Flange usinada"),
+                (110, 644, "modelo pesado"),
+                (250, 650, "10"),
+                (300, 656, "36 cx"),
+                (390, 656, "18,9000"),
+                (480, 650, "680,40"),
+                (540, 656, "10"),
+            ],
+            "P-204",
+            "Flange usinada modelo pesado",
+            "10",
+            "680,40",
+            "unit_price",
+        ),
+        # The quantity and the unit price on two heights, and a second total
+        (
+            10,
+            [
+                (40, 650, "P-204"),
+                (110, 656, "Flange usinada"),
+                (110, 644, "modelo pesado"),
+                (250, 650, "10"),
+                (300, 650, "36 cx"),
+                (390, 650, "18,9000"),
+                (480, 650, "680,40"),
+                (530, 650, "122,47"),
+                (570, 656, "10"),
+            ],
+            "P-204",
+            "Flange usinada modelo pesado",
+            "10",
+            "122,47",
+            "line_total",
+        ),
+        # Each neighbour within half a letter height, the first and last not
+        (
+            12,
+            [
+                (110, 656, "Flange"),
+                (110, 644, "pesada"),
+                (300, 656, "36 cx"),
+                (390, 650, "18,90"),
+                (480, 656, "680,40"),
+                (440, 644, "ICMS"),
+                (480, 644, "122,47"),
+            ],
+            None,
+            "Flange pesada",
+            "18,90",
+            "122,47",
+            "line_total",
+        ),
     ],
 )
 def test_a_second_value_in_a_cell_of_a_centred_row_is_unclear(
