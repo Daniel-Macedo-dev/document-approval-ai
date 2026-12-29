@@ -24,6 +24,8 @@ export function QueuePage() {
       (await CasesService.readCases({ query: { page }, timeout: 15000 })).data,
     refetchInterval: 5000,
     retry: false,
+    // With no network the request must fail, not wait in silence
+    networkMode: "always",
   })
 
   // The rows that arrived last stay while another page loads or fails
@@ -40,6 +42,13 @@ export function QueuePage() {
   const [stale, setStale] = useState(false)
   if (failing !== stale && (failing || !isFetching)) setStale(failing)
 
+  // After a failure the page asked for is not the one shown. Setting it again
+  // changes nothing, so the request is sent again
+  const goTo = (to: number) => {
+    if (to === page) refetch()
+    else setPage(to)
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("pageTitle")}</h1>
@@ -53,9 +62,7 @@ export function QueuePage() {
           ) : (
             <QueueTable rows={list.items} />
           )}
-          {list.total > list.page_size && (
-            <Paging list={list} page={page} onPage={setPage} />
-          )}
+          {list.total > list.page_size && <Paging list={list} onPage={goTo} />}
         </>
       ) : failing ? (
         <div role="alert" className="flex flex-col items-start gap-4">
@@ -86,21 +93,20 @@ function Problem({ text }: { text: string }) {
 // The server holds the other pages, so the paging of DataTable does not fit
 function Paging({
   list,
-  page,
   onPage,
 }: {
   list: CaseList
-  page: number
   onPage: (page: number) => void
 }) {
   const { t } = useTranslation()
   const pages = Math.ceil(list.total / list.page_size)
   const before = (list.page - 1) * list.page_size
+  // Counted from the page shown, which may not be the one asked for
   const steps = [
-    [t("pagination.first"), ChevronsLeft, 1, page <= 1],
-    [t("pagination.previous"), ChevronLeft, page - 1, page <= 1],
-    [t("pagination.next"), ChevronRight, page + 1, page >= pages],
-    [t("pagination.last"), ChevronsRight, pages, page >= pages],
+    [t("pagination.first"), ChevronsLeft, 1, list.page <= 1],
+    [t("pagination.previous"), ChevronLeft, list.page - 1, list.page <= 1],
+    [t("pagination.next"), ChevronRight, list.page + 1, list.page >= pages],
+    [t("pagination.last"), ChevronsRight, pages, list.page >= pages],
   ] as const
 
   return (
