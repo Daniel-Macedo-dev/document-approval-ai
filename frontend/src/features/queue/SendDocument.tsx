@@ -23,7 +23,15 @@ import { useWords } from "@/i18n/words"
 import { cn } from "@/lib/utils"
 
 // The one place where a sender gives a document, one file at a time
-export function SendDocument({ onSent }: { onSent: () => void }) {
+export function SendDocument({
+  onSent,
+  onSentInView,
+}: {
+  /** An upload ended well, also after the sender left the screen. */
+  onSent: () => void
+  /** The same, only while this is still on the screen. */
+  onSentInView: () => void
+}) {
   const { t } = useTranslation("home")
   const types = useWords().documentType
   const [type, setType] = useState<DocumentType>()
@@ -39,6 +47,8 @@ export function SendDocument({ onSent }: { onSent: () => void }) {
     // With no network the request must fail, not wait in silence
     networkMode: "always",
   })
+  // What is given to "mutate" does not run once the component is gone
+  const inView = { onSuccess: onSentInView }
   const name = send.variables && (send.variables.file as File).name
   // A refusal has a code. Without one, the server did not answer as it should
   const answer = isAxiosError<Partial<Refusal>>(send.error)
@@ -54,7 +64,7 @@ export function SendDocument({ onSent }: { onSent: () => void }) {
     setExtra(left.map((file) => file.name).join(", ") || undefined)
     if (send.isPending) return
     setUntyped(type ? undefined : first.name)
-    if (type) send.mutate({ file: first, type })
+    if (type) send.mutate({ file: first, type }, inView)
     else send.reset()
   }
   // It stays on while a file is on its way: a zone that is off would let the
@@ -70,7 +80,7 @@ export function SendDocument({ onSent }: { onSent: () => void }) {
     // The button goes away, so the focus must not go with it
     chooser.current?.focus()
     setExtra(undefined)
-    send.mutate({ file: send.variables.file, type })
+    send.mutate({ file: send.variables.file, type }, inView)
   }
 
   return (

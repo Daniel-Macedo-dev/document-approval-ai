@@ -10,6 +10,19 @@ services:
     # Test the production server, not the reloading one
     command: !reset []
 
+  # So that `up --wait` returns only when the ERP listens: the checks of a
+  # document ask it as soon as the document is read
+  erp:
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8000), 2)"]
+      interval: 2s
+      retries: 30
+
+  # The path test waits longer for a real model
+  playwright:
+    environment:
+      MODEL_MODE: ${MODEL_MODE:-}
+
   check:
     profiles: ["check"]
     build:

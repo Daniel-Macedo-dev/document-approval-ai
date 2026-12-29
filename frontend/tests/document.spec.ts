@@ -2,7 +2,8 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
 import type { Case, Reason } from "../src/client"
-import { answers, type Box, paper812, paper819, serve } from "./answers/cases"
+import { answers, paper812, paper819, serve } from "./answers/cases"
+import { expectMarks } from "./utils/marks"
 
 const open = async (page: Page, answer: Case) => {
   await serve(page, answer)
@@ -14,29 +15,6 @@ const open = async (page: Page, answer: Case) => {
 
 // What is selected, as a screen reader hears it
 const selected = (page: Page) => page.locator('[aria-current="true"]')
-
-/** Each mark, its air of 1 px taken off, is at most 2 px from its box. */
-const expectMarks = (page: Page, boxes: Box[]) =>
-  expect(async () => {
-    const marks = page.getByTestId("place-mark")
-    await expect(marks).toHaveCount(boxes.length, { timeout: 1000 })
-    const drawn = (await page
-      .locator('embedpdf-viewer [style*="isolation: isolate"]')
-      .boundingBox({ timeout: 1000 }))!
-    // The papers are A4, in points
-    const across = drawn.width / 595.276
-    const down = drawn.height / 841.89
-    for (const [i, [left, bottom, right, top]] of boxes.entries()) {
-      const mark = (await marks.nth(i).boundingBox())!
-      const off = [
-        mark.x + 1 - (drawn.x + left * across),
-        mark.y + 1 - (drawn.y + (841.89 - top) * down),
-        mark.x + mark.width - 1 - (drawn.x + right * across),
-        mark.y + mark.height - 1 - (drawn.y + (841.89 - bottom) * down),
-      ]
-      expect(Math.max(...off.map(Math.abs))).toBeLessThanOrEqual(2)
-    }
-  }).toPass({ timeout: 30_000 })
 
 test("The blocked invoice opens with the mark on the total, and another value moves it", async ({
   page,
@@ -342,9 +320,11 @@ const sentStatuses = {
   status: `open closed cancelled received reading checking waiting_review
     waiting_approval approved rejected sent_back posting posted`.split(/\s+/),
   order: ["open"],
+  valid_until: ["None"],
 }
 // Separated by commas, as some of these names hold spaces
-const sentMissing = `buyer_cnpj,supplier_cnpj,supplier_name,recipient_cnpj,
+const sentMissing =
+  `check,buyer_cnpj,supplier_cnpj,supplier_name,recipient_cnpj,
   supplier list,supplier,order,order_number,lines,lines.1.item,lines.1.quantity,
   lines.1.unit_price,lines.1.line_total,freight,other_charges,taxes,discount,
   total,counted cases,model,reading,erp,number,amendment_number,delivery of P-204,

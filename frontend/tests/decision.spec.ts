@@ -9,6 +9,7 @@ import {
   serveDecisions,
   toApprove,
 } from "./answers/cases"
+import { queueUrl, row } from "./answers/queue"
 
 const approve = (page: Page) =>
   page.getByRole("button", { name: "Aprovar", exact: true })
@@ -312,6 +313,104 @@ test("Coming back to the tab does not swap the values that wait for approval", a
   await expect(bar(page)).toContainText("Os dados mudaram")
   expect(fingerprints(sent)).toEqual(["seen-1"])
   await expect(bar(page)).toContainText(/6\.000,00/)
+})
+
+test("A case opened again waits for fresh values, and says that they changed", async ({
+  page,
+}) => {
+  const now = { answer: toApprove }
+  await serveDecisions(page, now, (route) => route.abort())
+  const items = [row(1, { id: toApprove.id, number: "000819" })]
+  await page.route(queueUrl, (route) =>
+    route.fulfill({ json: { items, total: 1, page: 1, page_size: 25 } }),
+  )
+  const link = page.getByRole("link", { name: "Nota fiscal 000819" })
+  await page.goto("/")
+  await link.click()
+  await expect(approve(page)).toBeVisible()
+  await page.goBack()
+
+  // The case changed meanwhile, and its new answer is held
+  now.answer = changed
+  const { wait, release } = held()
+  await page.route(`**/api/v1/cases/${toApprove.id}`, async (route) => {
+    await wait
+    await route.fallback()
+  })
+  await link.click()
+  // The values kept from before are shown, and cannot be approved
+  await expect(page.locator("main header")).toContainText(/5\.900,00/)
+  await expect(approve(page)).toHaveCount(0)
+
+  release()
+  await expect(approve(page)).toBeVisible()
+  await expect(bar(page)).toContainText(/6\.000,00/)
+  await expect(bar(page).getByRole("alert")).toContainText("Os dados mudaram")
+})
+
+test("The bar says the data changed only when it did, whatever brought it", async ({
+  page,
+}) => {
+  const now = { answer: toApprove }
+  await serveDecisions(page, now, (route, sent) => {
+    // First the ERP does not answer and nothing changes
+    if (sent.length === 1) {
+      return route.fulfill({
+        status: 403,
+        json: { code: "erp_unavailable", detail: "Invented" },
+      })
+    }
+    // Then no answer at all, and other values
+    now.answer = changed
+    return route.abort()
+  })
+  await open(page, toApprove)
+  const said = bar(page).getByText("Os dados mudaram")
+
+  await approve(page).click()
+  await expect(bar(page)).toContainText("O ERP não respondeu")
+  await expect(approve(page)).toBeVisible()
+  await expect(said).toHaveCount(0)
+
+  await approve(page).click()
+  await expect(bar(page)).toContainText("ficou sem resposta")
+  await expect(said).toBeVisible()
+
+  // Also with no button to offer, on coming back to the tab
+  now.answer = { ...toApprove, allowed_actions: [] }
+  // A full load forgets what was seen. It is over once the number is shown
+  await open(page, toApprove)
+  await expect(bar(page)).toHaveCount(0)
+  now.answer = { ...changed, allowed_actions: [] }
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("visibilitychange"))
+  })
+  await expect(said).toBeVisible()
+})
+
+test("The loads that follow an approval do not take the focus back", async ({
+  page,
+}) => {
+  const now = { answer: toApprove }
+  await serveDecisions(page, now, (route) => {
+    now.answer = approvedAs("approved")
+    return route.fulfill({ json: now.answer })
+  })
+  await open(page, toApprove)
+
+  await approve(page).press("Enter")
+  const note = bar(page).getByRole("status")
+  await expect(note).toBeFocused()
+  // A click on plain text takes the focus off the note
+  await page.getByRole("heading", { level: 1 }).click()
+  await expect(note).not.toBeFocused()
+
+  // Two loads of the posting: the first is on the screen when the second comes
+  const load = () =>
+    page.waitForResponse((response) => response.url().endsWith(toApprove.id))
+  await load()
+  await load()
+  await expect(note).not.toBeFocused()
 })
 
 test("On a phone the decision bar hides nothing that has the focus or is selected", async ({
