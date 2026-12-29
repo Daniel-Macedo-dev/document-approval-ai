@@ -26,11 +26,14 @@ _CHARGES = {
 }
 _LABELS = {label for labels in _CHARGES.values() for label in labels} | {"icms"}
 _AMOUNTS = {*_COLUMNS, *_CHARGES, "total"}  # money and quantities
-# What names a due date or an order number on a page. On a DANFE the number of an
-# instalment names its date
+# What names a due date or an order number on a page, with all that may stand
+# between it and the value. On a DANFE the number of an instalment names its date
 _NAMED_BY = {
-    "due_date": r"\bven[cç]\w*|\bvcto\b|(?<![\w.,/-])00\d\b",
-    "order_number": r"\bpedidos?\b|\bordem de compra\b",
+    "due_date": r"(?:\bven[cç]\w*|\bvcto\b)\W{0,12}(?:em\b\W{0,3})?|(?<![\w.,/-])00\d ",
+    "order_number": (
+        r"(?:\bpedidos?\b(?: de compra| do cliente)?|\bordem de compra\b)"
+        r"\W{0,12}(?:n[ºo.]*\W{1,3})?"
+    ),
 }
 
 Line = dict[str, str | None]
@@ -210,8 +213,8 @@ def _shape(name: str, value: str) -> str:
 def _named(name: str, value: str, text: Text) -> dict[str, tuple[str, Place]]:
     """By key, each value written like this one that the page names as its kind."""
     shape = _shape(name, value)
-    # the label, and then no digit but those of the values listed before
-    label = rf"(?:{_NAMED_BY[name]})\D{{0,25}}?(?:(?:{shape})(?: e | ?[,/;&+] ?))*$"
+    # the label, and then nothing but the values listed before
+    label = rf"(?:{_NAMED_BY[name]})(?:(?:{shape})(?: e | ?[,/;&+] ?))*$"
     found: dict[str, tuple[str, Place]] = {}
     for written in text.written(shape):
         for place in text.find(written):

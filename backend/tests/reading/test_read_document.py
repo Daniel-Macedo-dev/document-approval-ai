@@ -1262,6 +1262,22 @@ def test_a_second_value_that_the_answer_left_out_is_given(
         ),
         ([(40, 560, "Pedido em 15/01/2027, NOTA 9000")], "order_number", False),
         ([(40, 560, "Pedido anterior: 2, nota PO-9000")], "order_number", False),
+        # The number of a series or of a shop is not that of an instalment
+        ([(200, 770, "Serie 001")], "due_date", False),
+        ([(40, 560, "Loja 001 - Saida 18/11/2026")], "due_date", False),
+        # Words that are not of the label stand between it and the value
+        (
+            [(40, 560, "Vencimento: ver boleto"), (250, 560, "Entrega: 20/11/2026")],
+            "due_date",
+            False,
+        ),
+        ([(40, 560, "Pedido atendido pela nota PO-8123")], "order_number", False),
+        ([(40, 560, "Pedidos pelo ramal PO-4512")], "order_number", False),
+        # Words that are
+        ([(40, 560, "Saldo com vencimento em: 15/01/2027")], "due_date", True),
+        ([(40, 560, "Vence em 15/01/2027")], "due_date", True),
+        ([(40, 560, "Pedido do cliente: PO-9000")], "order_number", True),
+        ([(40, 560, "Pedido de compra No. PO-9000")], "order_number", True),
     ],
 )
 def test_only_a_value_that_the_page_names_is_a_second_one(
