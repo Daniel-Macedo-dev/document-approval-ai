@@ -12,5 +12,9 @@ export const passwordField = () =>
     .min(8, { error: () => t("validation.passwordMin") })
     .max(128, { error: () => t("validation.passwordMax") })
 
+// As long as the server takes a name (backend/app/models.py)
+export const fullNameField = () =>
+  z.string().max(255, { error: () => t("validation.maxLength", { max: 255 }) })
+
 export const confirmField = () =>
   z.string().min(1, { error: () => t("validation.confirmRequired") })
