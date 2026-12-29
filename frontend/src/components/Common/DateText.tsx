@@ -1,17 +1,29 @@
 import { useTranslation } from "react-i18next"
 
-// `value` is a calendar date, yyyy-mm-dd: read as UTC so the day never shifts
-export function DateText({ value }: { value: string }) {
-  const { i18n } = useTranslation()
-  const format = new Intl.DateTimeFormat(i18n.language, {
+// `value` is a calendar date, yyyy-mm-dd: read as UTC so the day never shifts.
+// Anything else comes back as it came: a browser would guess at "10/11/2026"
+export function formatDate(value: string, language: string) {
+  const date = new Date(value)
+  const isDate = /^\d{4}-\d{2}-\d{2}$/.test(value)
+  if (!isDate || Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat(language, {
     day: "2-digit",
-    month: i18n.language === "pt-BR" ? "2-digit" : "short",
+    month: language === "pt-BR" ? "2-digit" : "short",
     year: "numeric",
     timeZone: "UTC",
-  })
+  }).format(date)
+}
+
+export function DateText({ value }: { value?: string | null }) {
+  const { t, i18n } = useTranslation()
+  if (!value?.trim()) {
+    return <span className="text-muted-foreground">{t("notInformed")}</span>
+  }
+  const text = formatDate(value, i18n.language)
+  if (text === value) return text
   return (
     <time dateTime={value} className="whitespace-nowrap tabular-nums">
-      {format.format(new Date(value))}
+      {text}
     </time>
   )
 }
