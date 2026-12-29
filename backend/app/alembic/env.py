@@ -2,7 +2,9 @@ import os
 from logging.config import fileConfig
 
 from alembic import context
+from postgresql_audit.base import XID8
 from sqlalchemy import engine_from_config, pool
+from sqlalchemy.dialects.postgresql.base import ischema_names
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -20,9 +22,12 @@ fileConfig(config.config_file_name)
 # target_metadata = None
 
 from app.models import SQLModel  # noqa
+from app import history  # noqa: F401  (adds the tables of the record of changes)
 from app.core.config import settings # noqa
 
 target_metadata = SQLModel.metadata
+# Or the check of the models warns that it cannot read the type
+ischema_names["xid8"] = XID8  # ty: ignore[invalid-assignment]
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
