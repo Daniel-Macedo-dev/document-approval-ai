@@ -17,7 +17,7 @@ from typing import Any, NamedTuple
 from pydantic import BaseModel
 
 from app.reading import Reading
-from app.reading.header import QUANTITY_ROLES, At, Cell, area, role, search
+from app.reading.header import At, Cell, area, counts, search
 from app.reading.values import convert
 from app.schemas.cases import HiddenText, ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
@@ -268,7 +268,7 @@ def _has_quantities(tab: Tab, quantity: int) -> bool:
     """A number in the quantity column, or under any title of a quantity."""
     titles: list[At] = []
     for (row, column), cell in tab.shown.items():
-        if role(cell.text) in QUANTITY_ROLES:
+        if counts(cell.text):
             merged = area(tab.merged, row, column)
             last = merged.max_col if merged else column
             titles += [(row, number) for number in range(column, last + 1)]

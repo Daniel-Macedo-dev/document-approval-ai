@@ -101,6 +101,11 @@ def test_a_sheet_with_no_columns_given_is_read_with_the_proposed_ones(
         (["Código", "Produto", "Faturado", "Quantidade"], ("A", "B", None)),
         (["Código", "Produto", "Qtde entregue", "Qtd recebida"], ("A", "B", None)),
         (["Código", "Ref.", "Descrição"], (None, "C", None)),
+        (["Código", "Descrição", "Saldo restante", "Quantidade"], ("A", "B", None)),
+        (
+            ["Código", "Descrição", "Qtde entregue", "Qtd. entregue 2ª carga"],
+            ("A", "B", None),
+        ),
     ],
 )
 def test_only_a_delivered_quantity_and_an_unrivalled_column_are_proposed(
@@ -126,8 +131,10 @@ def test_a_column_of_order_numbers_is_no_ordered_quantity() -> None:
         ("Qtd. entregue hoje", 60, None),
         ("Qtd. entregue hoje", None, None),
         ("Conferido por", "Pessoa Teste", "C"),
+        ("Entregue hoje", 60, None),
+        ("Entregue hoje", None, None),
     ],
-    ids=["a number", "empty", "names"],
+    ids=["a number", "empty", "names", "delivered", "delivered and empty"],
 )
 def test_a_title_not_understood_may_rival_a_bare_quantity(
     title: str, value: Any, quantity: str | None
@@ -137,6 +144,39 @@ def test_a_title_not_understood_may_rival_a_bare_quantity(
     ).columns
 
     assert found and found.quantity == quantity
+
+
+def under_merged_titles(second: list[str]) -> SheetHeader:
+    """A second row under "Material", three columns wide, and "Quantidade", two."""
+    made = book(
+        ["Material", None, None, "Quantidade"],
+        ["Código", "Descrição", "Un.", *second],
+        ["P-1", "Parafuso", "un", 100, 80],
+    )
+    made.worksheets[0].merge_cells("A1:C1")
+    made.worksheets[0].merge_cells("D1:E1")
+    return read_header(saved(made))
+
+
+def test_a_second_header_row_may_have_a_cell_that_names_nothing() -> None:
+    first = under_merged_titles(["Pedida", "Entregue"])
+    other = under_merged_titles(["Faturada", "Saldo"])
+
+    assert first.columns and first.columns.quantity in ("E", None)
+    assert other.header_fingerprint != first.header_fingerprint
+
+
+def test_no_quantity_under_a_merged_title_whose_second_row_is_not_read() -> None:
+    made = book(
+        ["Código", "Descrição", "Quantidade"],
+        [None, None, "Pedida", "Hoje"],
+        ["P-1", "Tubo", 100, 80],
+    )
+    made.worksheets[0].merge_cells("C1:D1")
+
+    found = read_header(saved(made)).columns
+
+    assert found and found.quantity is None
 
 
 def test_no_header_gives_no_columns_and_a_reading_error() -> None:
@@ -243,6 +283,15 @@ def test_one_named_cell_right_under_the_lines_is_a_line() -> None:
 def test_a_second_tab_with_quantities_in_another_column_is_not_read() -> None:
     made = book(TITLES, ["P-1", "Tubo", 5])
     tab(made, ["Qtde entregue", "Código"], [4, "X-1"])
+
+    reading = reading_of(made)
+
+    assert (reading.pages_received, reading.pages_read) == (2, 1)
+
+
+def test_a_second_tab_with_an_unclear_quantity_title_is_not_counted_as_read() -> None:
+    made = book(TITLES, ["P-1", "Tubo", 5])
+    tab(made, ["Qtd. entregue hoje", "Código", "Descrição"], [40, "P-2", "Luva"])
 
     reading = reading_of(made)
 

@@ -3,6 +3,7 @@
 The columns are a proposal that a person confirms. In doubt, a column stays empty.
 """
 
+import functools
 import hashlib
 import importlib
 import json
@@ -50,6 +51,7 @@ _FILLER = _SKIPPED | set(
     "item itens resumida resumido un und unid cx pc pcs kg".split()
 )
 _WORDS = _CODE | _DESC | _QUANTITY | _DELIVERED | _ORDERED | _FILLER
+_VOCABULARY = sorted(_WORDS)
 QUANTITY_ROLES = {"quantity", "delivered", "ordered"}
 
 # A column with one of these titles that holds order numbers is no ordered quantity
@@ -73,11 +75,12 @@ def _key(text: str) -> str:
     return " ".join(word for word in _words(text) if word not in _SKIPPED)
 
 
+@functools.lru_cache(maxsize=65536)  # bounded: the words come from an uploaded file
 def _known(word: str) -> str:
     """The word of the vocabulary, also for a small typing error in a long one."""
     if word in _WORDS or len(word) < 6:
         return word
-    close = (known for known in sorted(_WORDS) if fuzz.ratio(word, known) >= 90)
+    close = (known for known in _VOCABULARY if fuzz.ratio(word, known) >= 90)
     return next(close, word)
 
 
@@ -97,6 +100,18 @@ def role(title: str) -> str | None:
         if found & words:
             return name
     return None
+
+
+def counts(title: str) -> bool:
+    """Whether a title reads as a quantity, also with an unknown word."""
+    words = {_known(word) for word in _words(title)}
+    return role(title) in QUANTITY_ROLES or bool(words & _QUANTITY)
+
+
+def _names(title: str) -> bool:
+    """Whether a cell under a merged title names a column."""
+    words = {_known(word) for word in _words(title)}
+    return role(title) is not None or bool(words & (_QUANTITY | _DELIVERED | _ORDERED))
 
 
 def area(merged: Any, row: int, column: int) -> Any:
@@ -136,7 +151,7 @@ def _may_count(titles: list[str], values: list[Any]) -> bool:
         and (not isinstance(value, str) or convert("quantity", value) is None)
         for value in values
     )
-    return bool(words & _DELIVERED) and not other
+    return bool(words & (_DELIVERED | _ORDERED)) and not other
 
 
 def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
@@ -161,9 +176,9 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
         if (wide := area(merged, top, column)) and wide.max_col > wide.min_col
     }
     below = rows.get(top + 1, {})
+    grouped = {number for group in groups.values() for number in group}
     two = (
-        bool(groups)
-        and all(role(below.get(n, "")) for group in groups.values() for n in group)
+        sum(_names(below.get(number, "")) for number in grouped) >= 2
         and not any(c.isdigit() for text in below.values() for c in text)
     )
     titles: dict[int, list[str]] = {}
@@ -197,11 +212,22 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
         found is None and _may_count(titles[column], under.get(column, []))
         for column, found in roles_of.items()
     )
+    # a second delivered quantity, under a title with an unknown word
+    again = any(
+        found is None
+        and counts(" ".join(titles[column]))
+        and {_known(w) for t in titles[column] for w in _words(t)} & _DELIVERED
+        for column, found in roles_of.items()
+    )
+    delivered = of("delivered")
+    # beside an ordered or unsure column, a bare "quantity" may be either one
+    counted = delivered or ([] if ordered or unsure else of("quantity"))
+    # with no second row, which column of a merged title holds it is not known
+    blind = not two and any(column in groups for column in counted)
     chosen = {
         "item": codes,
         "description": of("description"),
-        # beside an ordered or unsure column, a bare "quantity" may be either one
-        "quantity": of("delivered") or ([] if ordered or unsure else of("quantity")),
+        "quantity": [] if blind or (delivered and again) else counted,
     }
     letters = {
         key: get_column_letter(found[0]) if len(found) == 1 else None
