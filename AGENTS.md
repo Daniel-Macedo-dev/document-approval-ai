@@ -12,10 +12,12 @@ Run from the repository root. They need only Docker, Git and Bash (Git Bash on W
 | `bash scripts/check.sh e2e` | health route, front page and browser tests |
 | `bash scripts/check.sh client` | the generated client and route tree are up to date |
 | `bash scripts/check.sh data` | the committed test data matches what the generator writes, the same in two runs (it writes the data again when it does not), and the tests in `backend/tests/data` |
+| `bash scripts/check.sh evals` | the saved model answers against the pass lines, with no model and no network, see [docs/EVALUATION.md](docs/EVALUATION.md) |
 | `bash scripts/check.sh secrets` | secrets in the committed history |
 | `bash scripts/check.sh all` | all of the above, stopping at the first failure |
 
 The checks use their own Compose project and remove its containers and volumes at the end.
+To write the test durations that split the backend tests again, run `BACKEND_DURATIONS=1 bash scripts/check.sh backend` and commit `backend/.test_durations`.
 
 `bash scripts/check.sh shots [page]` captures the screens into `shots/` (ignored by Git), at 390 and 1440 px, light and dark. It is not a check and not part of `all`. A new screen adds a line to the list in `frontend/tests/shots.pages.ts`; no task writes its own capture script.
 
@@ -28,7 +30,7 @@ The checks use their own Compose project and remove its containers and volumes a
 | `frontend/src` | React application |
 | `frontend/tests` | Playwright tests |
 | `data/recordings` | recorded model answers and saved vectors, see [docs/DATA.md](docs/DATA.md) |
-| `evals` | commands that measure the reading against the truth files |
+| `evals` | commands that measure the reading against the truth files, and the pass lines |
 | `scripts` | the check script and its helpers |
 | `compose.yml`, `compose.override.yml` | services; the override holds the development settings |
 | `.github/workflows/ci.yml` | continuous integration |
