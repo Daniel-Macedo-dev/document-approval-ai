@@ -8,13 +8,10 @@ from jwt.exceptions import InvalidTokenError
 from pydantic import ValidationError
 from sqlmodel import Session
 
-from app.api.refusal import Refused
 from app.core import security
 from app.core.config import settings
 from app.core.db import engine
 from app.models import TokenPayload, User
-from app.schemas.errors import RefusalCode
-from app.statuses import Role
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_STR}/login/access-token"
@@ -30,7 +27,7 @@ SessionDep = Annotated[Session, Depends(get_db)]
 TokenDep = Annotated[str, Depends(reusable_oauth2)]
 
 
-def _login_problem(detail: str) -> HTTPException:
+def login_problem(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail=detail,
@@ -45,22 +42,14 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:
         )
         token_data = TokenPayload(**payload)
     except InvalidTokenError, ValidationError:
-        raise _login_problem("Could not validate credentials")
+        raise login_problem("Could not validate credentials")
     user = session.get(User, token_data.sub)
     if not user:
         # The account was deleted: refused like any other login that is not valid
-        raise _login_problem("Could not validate credentials")
+        raise login_problem("Could not validate credentials")
     if not user.is_active:
-        raise _login_problem("Inactive user")
+        raise login_problem("Inactive user")
     return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
-
-
-def get_current_administrator(current_user: CurrentUser) -> User:
-    if current_user.role != Role.administrator:
-        raise Refused(
-            RefusalCode.not_allowed, "The user doesn't have enough privileges"
-        )
-    return current_user
