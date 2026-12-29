@@ -9,6 +9,15 @@ x-app-environment: &app-environment
   FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is not set, see .env.example}
   DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
   FRONTEND_HOST: ${FRONTEND_HOST:-http://localhost:5173}
+  # Empty means the default of app/core/config.py
+  ERP_URL: ${ERP_URL:-}
+  ERP_READ_KEY: ${ERP_READ_KEY:-}
+  ERP_WRITE_KEY: ${ERP_WRITE_KEY:-}
+  BUYER_CNPJ: ${BUYER_CNPJ:-}
+  OLLAMA_URL: ${OLLAMA_URL:-}
+  MODEL_NAME: ${MODEL_NAME:-}
+  MODEL_MODE: ${MODEL_MODE:-}
+  FILES_DIR: ${FILES_DIR:-/app/files}
 
 services:
 
@@ -26,6 +35,35 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}
       POSTGRES_DB: app
+    # The checks of the ERP tables need erp-db, and they start only db
+    depends_on:
+      erp-db:
+        condition: service_healthy
+
+  # The ERP's own database server and user: the application's user cannot reach it
+  erp-db:
+    image: pgvector/pgvector:1.0.0-pg18
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U erp -d erp"]
+      interval: 5s
+      retries: 10
+      start_period: 30s
+      timeout: 10s
+    volumes:
+      - erp-db-data:/var/lib/postgresql
+      - ./erp/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    environment:
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: ${ERP_DB_PASSWORD:?ERP_DB_PASSWORD is not set, see .env.example}
+      POSTGRES_DB: erp
+
+  erp:
+    build:
+      context: .
+      dockerfile: erp/Dockerfile
+    depends_on:
+      erp-db:
+        condition: service_healthy
 
   prestart:
     build: *app-build
@@ -44,6 +82,8 @@ services:
       prestart:
         condition: service_completed_successfully
     environment: *app-environment
+    volumes:
+      - app-files:${FILES_DIR:-/app/files}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/utils/health-check/"]
       interval: 5s
@@ -52,3 +92,5 @@ services:
 
 volumes:
   app-db-data:
+  app-files:
+  erp-db-data:
