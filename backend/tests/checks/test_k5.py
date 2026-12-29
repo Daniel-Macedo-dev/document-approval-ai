@@ -1,6 +1,5 @@
 """K5, contract price (docs/RULES.md)."""
 
-import uuid
 from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import Decimal
@@ -23,63 +22,15 @@ from app.statuses import (
 )
 from tests.checks import make
 from tests.checks.labelled import LIMIT_VALUES, PASSAGES
-from tests.checks.make import MISSING, UNCLEAR, VALE, other
-
-OTHER = "22333444000100"
-
-
-def term(
-    number: str = "CT-031",
-    *,
-    amendment: int = 0,
-    item: str | None = "P-204",
-    price: str | None = "118.00",
-    start: str = "2026-01-01",
-    end: str | None = "2026-12-31",
-    days: int | None = 30,
-    clause: str | None = "4.1",
-    supplier: str = VALE,
-) -> ContractTerm:
-    return ContractTerm.model_validate(
-        {
-            "id": uuid.uuid4(),
-            "case_id": uuid.uuid4(),
-            "supplier_cnpj": supplier,
-            "contract_number": number,
-            "amendment_number": amendment,
-            "item": item,
-            "max_price": price,
-            "valid_from": start,
-            "valid_until": end,
-            "payment_term_days": days,
-            "clause": clause,
-            "page": 2,
-        }
-    )
-
-
-def change(
-    amendment: int,
-    start: str,
-    *,
-    number: str = "CT-031",
-    item: str | None = None,
-    price: str | None = None,
-    end: str | None = None,
-    days: int | None = None,
-) -> ContractTerm:
-    """A term of an amendment, which states only what it changes."""
-    return term(
-        number,
-        amendment=amendment,
-        start=start,
-        item=item,
-        price=price,
-        end=end,
-        days=days,
-        clause="1.1",
-    )
-
+from tests.checks.make import (
+    MISSING,
+    OTHER,
+    UNCLEAR,
+    VALE,
+    change,
+    other,
+    term,
+)
 
 CT031 = term()
 
@@ -385,6 +336,66 @@ def test_the_order_of_the_terms_changes_nothing(
     )
 
 
+@pytest.mark.parametrize("amendment", [0, 1], ids=["contract", "amendment"])
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ((2, "4.1"), (3, "4.1")),
+        ((2, "4.1"), (2, "4.2")),
+        ((2, "4.2"), (3, "4.1")),  # the page counts before the clause
+        ((2, "4.1"), (None, "4.1")),
+        ((2, "4.1"), (2, None)),
+    ],
+)
+def test_of_a_repeated_item_the_first_page_and_clause_are_shown(
+    amendment: int, first: tuple[int | None, str], second: tuple[int | None, str | None]
+) -> None:
+    shown = term(amendment=amendment, page=first[0], clause=first[1])
+    hidden = term(amendment=amendment, page=second[0], clause=second[1])
+    base = [CT031] if amendment else []
+
+    outputs = [
+        k5(invoice(terms=[*base, *pair])) for pair in ([shown, hidden], [hidden, shown])
+    ]
+
+    assert outputs[0] == outputs[1]
+    assert outputs[0].findings[0].contract_term_id == shown.id
+
+
+def test_of_a_repeated_item_on_one_page_and_clause_one_term_is_shown() -> None:
+    first, second = term(), term()
+
+    assert k5(invoice(terms=[first, second])) == k5(invoice(terms=[second, first]))
+
+
+def test_the_latest_start_counts_not_the_higher_number() -> None:
+    terms = [
+        term("CT-9", item="P-1", price="10.00", start="2026-03-01", end="2026-09-30"),
+        change(2, "2026-05-01", number="CT-9", item="P-1", price="11.00"),
+        change(1, "2026-08-01", number="CT-9", item="P-1", price="12.00"),
+    ]
+
+    given_facts = invoice(
+        "12.00", terms=terms, issued="2026-09-01", changes={"lines.1.item": "P-1"}
+    )
+
+    assert outcome(given_facts) == PASS
+    assert k5(given_facts).findings[0].expected["unit_price"] == "12.00"
+
+
+def test_an_amendment_may_bring_the_end_forward() -> None:
+    shorter = change(1, "2026-06-01", end="2026-08-31")
+
+    assert outcome(invoice(terms=[CT031, shorter])) == INVALID
+
+
+@pytest.mark.parametrize(("price", "expected"), [("118.50", PASS), ("118.51", ABOVE)])
+def test_the_tolerance_of_the_limits_is_used(price: str, expected: object) -> None:
+    limits = {**LIMIT_VALUES, "UNIT_PRICE_TOLERANCE": Decimal("0.50")}
+
+    assert outcome(invoice(price, limits=limits)) == expected
+
+
 def test_numbers_are_compared_normalised() -> None:
     original = term("CT-031", item="p 0204", end="2026-06-30")
     extension = change(1, "2026-06-01", number="ct031", end="2026-12-31")
@@ -425,6 +436,9 @@ def test_the_contract_of_another_supplier_is_never_used() -> None:
         ("issue_date", MISSING, Reason.data_missing),
         ("issue_date", UNCLEAR, Reason.data_unclear),
         ("issue_date", "17/11/2026", Reason.data_unclear),
+        ("issue_date", "20261117", Reason.data_unclear),
+        ("issue_date", "2026-W47-2", Reason.data_unclear),
+        ("issue_date", "2026-02-30", Reason.data_unclear),
         ("lines.1.item", MISSING, Reason.data_missing),
         ("lines.1.item", UNCLEAR, Reason.data_unclear),
         ("lines.1.item", "--", Reason.data_unclear),

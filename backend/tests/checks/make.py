@@ -6,6 +6,7 @@ from typing import Any
 
 from app.checks import (
     CheckOutput,
+    ContractTerm,
     Facts,
     Order,
     OtherCase,
@@ -19,6 +20,7 @@ from tests.checks.labelled import BUYER, LIMIT_VALUES, PASSAGES, START, passage_
 
 VALE = "00000014000100"
 VALE_NAME = "Metalúrgica Fictícia do Vale Ltda."
+OTHER = "22333444000100"  # another supplier
 UNCLEAR = object()
 MISSING = None
 SUPPLIER = SupplierFacts(cnpj=VALE, name=VALE_NAME, active=True)
@@ -51,20 +53,83 @@ def field(name: str, value: object) -> ReadField:
     )
 
 
-def reading(
-    changes: dict[str, object] | None = None, status: RunStatus = RunStatus.done
+def reading_of(
+    values: dict[str, object],
+    status: RunStatus = RunStatus.done,
+    pages: tuple[int, int] = (1, 1),
 ) -> Reading:
-    """The story fields with the changes: MISSING takes a field away."""
-    values: dict[str, object] = {**FIELDS, **(changes or {})}
+    """A reading with these fields only. `pages` is received and read."""
     return Reading(
         status=status,
-        pages_received=1,
-        pages_read=1,
+        pages_received=pages[0],
+        pages_read=pages[1],
         fields=[field(n, v) for n, v in values.items() if v is not MISSING],
         hidden_text=[],
         model="test",
         prompt_version="test",
         model_calls=[],
+    )
+
+
+def reading(
+    changes: dict[str, object] | None = None, status: RunStatus = RunStatus.done
+) -> Reading:
+    """The story fields with the changes: MISSING takes a field away."""
+    return reading_of({**FIELDS, **(changes or {})}, status)
+
+
+def term(
+    number: str = "CT-031",
+    *,
+    amendment: int = 0,
+    item: str | None = "P-204",
+    price: str | None = "118.00",
+    start: str = "2026-01-01",
+    end: str | None = "2026-12-31",
+    days: int | None = 30,
+    clause: str | None = "4.1",
+    page: int | None = 2,
+    supplier: str = VALE,
+) -> ContractTerm:
+    """A term of an approved contract, the one of the story by default."""
+    return ContractTerm.model_validate(
+        {
+            "id": uuid.uuid4(),
+            "case_id": uuid.uuid4(),
+            "supplier_cnpj": supplier,
+            "contract_number": number,
+            "amendment_number": amendment,
+            "item": item,
+            "max_price": price,
+            "valid_from": start,
+            "valid_until": end,
+            "payment_term_days": days,
+            "clause": clause,
+            "page": page,
+        }
+    )
+
+
+def change(
+    amendment: int,
+    start: str,
+    *,
+    number: str = "CT-031",
+    item: str | None = None,
+    price: str | None = None,
+    end: str | None = None,
+    days: int | None = None,
+) -> ContractTerm:
+    """A term of an amendment, which states only what it changes."""
+    return term(
+        number,
+        amendment=amendment,
+        start=start,
+        item=item,
+        price=price,
+        end=end,
+        days=days,
+        clause="1.1",
     )
 
 
