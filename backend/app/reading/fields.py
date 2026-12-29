@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from itertools import combinations, pairwise, product
+from math import inf
 
 from app.core.config import settings
 from app.reading.answer import InvoiceAnswer
@@ -14,6 +15,7 @@ from app.statuses import DocumentType, FieldState
 from app.truth import FIELD_NAMES
 
 _COLUMNS = ("quantity", "unit_price", "line_total")  # from left to right
+_QUANTITY_HEADS = {"qtd", "qtde", "qde", "quant", "quantidade"}
 _CNPJ = re.compile(r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}")
 # The label words of each charge in a totals block, the preferred one first
 _CHARGES = {
@@ -343,6 +345,30 @@ def _number_between(left: Place, right: Place, words: list[Word]) -> bool:
     )
 
 
+def _under_quantity(place: Place, row: Row, text: Text) -> bool:
+    """Whether the column header over a place is that of the quantity. Also true
+    on a page that shows no such header over the line."""
+
+    def heads(word: Word) -> bool:
+        return re.sub(r"[^a-z]", "", word.text.lower()) in _QUANTITY_HEADS
+
+    over = [
+        word.chars[0].y
+        for word in _near(row.anchor, text.words)
+        if heads(word) and word.chars[0].y > row.anchor.y + 0.5 * row.anchor.size
+    ]
+    if not over:
+        return True
+    level = min(over)  # the header line, each of its words a column of its own
+    line = [
+        [word]
+        for word in text.words
+        if abs(word.chars[0].y - level) <= 0.5 * place.size
+        and not word.text.startswith("(")
+    ]
+    return any(map(heads, _above(place, line, inf)))
+
+
 def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     """The place of each value of a line in its row, without those in doubt."""
     places = {
@@ -369,6 +395,10 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     if row:
         for n in _COLUMNS:
             places[n] = [p for p in places[n] if _beside(p, row.anchor, text)]
+        # A row number, a tax code or a size stands under another header
+        places["quantity"] = [
+            p for p in places["quantity"] if _under_quantity(p, row, text)
+        ]
     misread = quantities and not places["quantity"]
     chosen = _columns(places)
     chosen |= {n: places[n][0] for n in ("item", "description") if places[n]}

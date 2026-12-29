@@ -1416,3 +1416,44 @@ def test_an_amount_after_the_rate_in_its_label_is_found(model: FakeModel) -> Non
     model.reply = answer(discount="9,00")
 
     assert state_of(read(make_pdf(page)), "discount") == [FieldState.found]
+
+
+@pytest.mark.parametrize(
+    ("name", "changes"),
+    [
+        # The CFOP of the line
+        ("inv-02", {"quantity": "5102"}),
+        # A size in a description that the answer did not write as printed
+        ("inv-04", {"description": "Desengraxante de 5 litros", "quantity": "5"}),
+    ],
+)
+def test_a_number_of_another_column_is_no_quantity(
+    model: FakeModel, name: str, changes: dict[str, str]
+) -> None:
+    reply = truth_answer(name)
+    lines: list[dict[str, str]] = reply["lines"]  # type: ignore[assignment]
+    lines[0] |= changes
+    model.reply = reply
+
+    reading = read(dataset.pdf_path(name).read_bytes())
+
+    assert state_of(reading, "lines.1.quantity") == [FieldState.unclear]
+
+
+@pytest.mark.parametrize("row_number", ["1", "2"])
+def test_the_number_of_a_row_is_no_quantity(model: FakeModel, row_number: str) -> None:
+    rows = [
+        (700, ("Item", "Codigo", "Descricao", "Qtde", "Unitario", "Total")),
+        (680, (row_number, "P-204", "Flange", "36", "18,90", "680,40")),
+    ]
+    page: list[Write | Box] = [
+        Write(x, y, cell)
+        for y, cells in rows
+        for x, cell in zip((10, 40, 110, 300, 390, 480), cells, strict=True)
+    ]
+    row = {"item": "P-204", "description": "Flange", "quantity": row_number}
+    model.reply = answer(lines=[row | {"unit_price": "18,90", "line_total": "680,40"}])
+
+    reading = read(make_pdf(page))
+
+    assert line_states(reading, *NUMBERS) == ["unclear", "found", "found"]
