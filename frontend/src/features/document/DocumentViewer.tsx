@@ -73,13 +73,20 @@ export function DocumentViewer({ src, place, theme, locale, onFail }: Props) {
   useEffect(() => {
     if (!viewer || !onFail) return
     return viewer.watch(
-      () => viewer.documents.getActive()?.status,
+      // Only of the file shown now. An opened document's id is its address,
+      // but one that fails to open keeps a passing id ("pending:1") and is
+      // only named after the end of its address
+      () => {
+        const active = viewer.documents.getActive()
+        const shown = active?.id === src || src.endsWith(`/${active?.name}`)
+        return shown ? active?.status : undefined
+      },
       (status) => {
         if (status === "error") onFail()
       },
       { immediate: true },
     )
-  }, [viewer, onFail])
+  }, [viewer, src, onFail])
 
   return (
     <PDFViewer
@@ -227,25 +234,28 @@ function around(rects: Rect[]): Rect {
   }
 }
 
-// Air between the value and the outline, in px
-const AIR = 3
+// The tint goes this far around the value, in px: at the sides, and above and
+// below. Little, least up and down, and no halo around the outline: on a phone
+// the line above is only a few px away
+const AIR = { x: 2, y: 1 }
 
 // Inline styles: the application's CSS does not reach inside the viewer. The
-// outline and its halo are outside the box, and the tint only darkens, so the
-// text stays.
+// 2 px outline is half inside the air. At the sides it ends 3 px from the value
+// and leaves 1 px clear; above and below it starts at the edge of the value and
+// ends 2 px from it. The tint only darkens, so the text stays.
 function createMark(rect: Rect) {
   const mark = document.createElement("div")
   mark.dataset.testid = "place-mark"
   Object.assign(mark.style, {
     position: "absolute",
-    left: `${rect.x - AIR}px`,
-    top: `${rect.y - AIR}px`,
-    width: `${rect.width + 2 * AIR}px`,
-    height: `${rect.height + 2 * AIR}px`,
+    left: `${rect.x - AIR.x}px`,
+    top: `${rect.y - AIR.y}px`,
+    width: `${rect.width + 2 * AIR.x}px`,
+    height: `${rect.height + 2 * AIR.y}px`,
     pointerEvents: "none",
-    outline: "3px solid #c2410c",
+    outline: "2px solid #c2410c",
+    outlineOffset: "-1px",
     borderRadius: "2px",
-    boxShadow: "0 0 0 8px rgb(194 65 12 / 0.25)",
     background: "rgb(250 204 21 / 0.35)",
     mixBlendMode: "multiply",
   })

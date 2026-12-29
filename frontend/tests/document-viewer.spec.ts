@@ -210,7 +210,8 @@ const isOnTop = (page: Page) =>
     })
 
 // The mark has this much air around its box, in px
-const AIR = 3
+const AIR = 2 // at the sides
+const GAP = 1 // above and below
 
 /** Every edge of every mark, less its air, is at most 2 px from its box. */
 const expectMarked = (page: Page, place: Place, level: number) =>
@@ -227,9 +228,9 @@ const expectMarked = (page: Page, place: Place, level: number) =>
       const mark = (await marks(page).nth(i).boundingBox())!
       const off = [
         mark.x + AIR - (drawn.x + left * across),
-        mark.y + AIR - (drawn.y + (PAGE_HEIGHT - top) * down),
+        mark.y + GAP - (drawn.y + (PAGE_HEIGHT - top) * down),
         mark.x + mark.width - AIR - (drawn.x + right * across),
-        mark.y + mark.height - AIR - (drawn.y + (PAGE_HEIGHT - bottom) * down),
+        mark.y + mark.height - GAP - (drawn.y + (PAGE_HEIGHT - bottom) * down),
       ]
       expect(Math.max(...off.map(Math.abs))).toBeLessThanOrEqual(2)
       await expectVisibleStyle(marks(page).nth(i))
