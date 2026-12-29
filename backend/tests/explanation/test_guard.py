@@ -139,7 +139,7 @@ def judge(text: str) -> list[str]:
         "A diferença foi de -R$ 10,00.",
         "A diferença foi de R$ -10,00.",
         "O preço passou do contratado, e uma pessoa precisa decidir.",
-        "A sexta-feira não muda a regra.",
+        "A sexta-feira não fixa a regra.",
         "A nota foi recebida no dia 18 de novembro de 2026.",
         "O contrato pede o vencimento no dia 17/12/2026.",
     ],
