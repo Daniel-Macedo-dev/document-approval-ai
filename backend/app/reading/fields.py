@@ -20,8 +20,8 @@ _QUANTITY_HEADS = {"qtd", "qtde", "qde", "quant", "quantidade"}
 _CNPJ = re.compile(r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)")
 # The label words of each charge in a totals block, the preferred one first
 _CHARGES = {
-    "freight": ("frete",),
-    "discount": ("desconto",),
+    "freight": ("frete", "fretes"),
+    "discount": ("desconto", "descontos"),
     "taxes": ("ipi",),
     "other_charges": ("outras", "seguro"),
 }

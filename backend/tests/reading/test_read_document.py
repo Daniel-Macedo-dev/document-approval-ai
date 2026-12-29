@@ -1460,6 +1460,20 @@ def test_a_label_names_no_amount_beyond_another_cell_of_words(
 
 
 @pytest.mark.parametrize(
+    ("label", "field"), [("Fretes", "freight"), ("Descontos", "discount")]
+)
+def test_a_label_in_the_plural_names_its_charge(
+    model: FakeModel, label: str, field: str
+) -> None:
+    added = cells_at(590, (300, label), (480, "50,00"))
+    model.reply = answer(**{field: "50,00"})
+
+    reading = read(make_pdf([*invoice_page(), *added]))
+
+    assert state_of(reading, field) == [FieldState.found]
+
+
+@pytest.mark.parametrize(
     ("name", "changes"),
     [
         # The CFOP of the line
