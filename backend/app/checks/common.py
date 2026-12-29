@@ -40,6 +40,9 @@ def as_decimal(text: str) -> Decimal | None:
 
 
 def as_date(text: str) -> date | None:
+    """Only YYYY-MM-DD, though Python also reads other ISO forms."""
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
+        return None
     try:
         return date.fromisoformat(text)
     except ValueError:

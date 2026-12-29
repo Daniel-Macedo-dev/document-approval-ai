@@ -368,6 +368,34 @@ def test_of_a_repeated_item_on_one_page_and_clause_one_term_is_shown() -> None:
     assert k5(invoice(terms=[first, second])) == k5(invoice(terms=[second, first]))
 
 
+def test_the_latest_start_counts_not_the_higher_number() -> None:
+    terms = [
+        term("CT-9", item="P-1", price="10.00", start="2026-03-01", end="2026-09-30"),
+        change(2, "2026-05-01", number="CT-9", item="P-1", price="11.00"),
+        change(1, "2026-08-01", number="CT-9", item="P-1", price="12.00"),
+    ]
+
+    given_facts = invoice(
+        "12.00", terms=terms, issued="2026-09-01", changes={"lines.1.item": "P-1"}
+    )
+
+    assert outcome(given_facts) == PASS
+    assert k5(given_facts).findings[0].expected["unit_price"] == "12.00"
+
+
+def test_an_amendment_may_bring_the_end_forward() -> None:
+    shorter = change(1, "2026-06-01", end="2026-08-31")
+
+    assert outcome(invoice(terms=[CT031, shorter])) == INVALID
+
+
+@pytest.mark.parametrize(("price", "expected"), [("118.50", PASS), ("118.51", ABOVE)])
+def test_the_tolerance_of_the_limits_is_used(price: str, expected: object) -> None:
+    limits = {**LIMIT_VALUES, "UNIT_PRICE_TOLERANCE": Decimal("0.50")}
+
+    assert outcome(invoice(price, limits=limits)) == expected
+
+
 def test_numbers_are_compared_normalised() -> None:
     original = term("CT-031", item="p 0204", end="2026-06-30")
     extension = change(1, "2026-06-01", number="ct031", end="2026-12-31")
@@ -408,6 +436,9 @@ def test_the_contract_of_another_supplier_is_never_used() -> None:
         ("issue_date", MISSING, Reason.data_missing),
         ("issue_date", UNCLEAR, Reason.data_unclear),
         ("issue_date", "17/11/2026", Reason.data_unclear),
+        ("issue_date", "20261117", Reason.data_unclear),
+        ("issue_date", "2026-W47-2", Reason.data_unclear),
+        ("issue_date", "2026-02-30", Reason.data_unclear),
         ("lines.1.item", MISSING, Reason.data_missing),
         ("lines.1.item", UNCLEAR, Reason.data_unclear),
         ("lines.1.item", "--", Reason.data_unclear),
