@@ -42,6 +42,9 @@ test("Going back from a document returns to the same page of the queue", async (
   await page.goto("/")
   await page.getByRole("button", { name: "Próxima página" }).click()
   await expect(page).toHaveURL(/\?page=2$/)
+  await expect(
+    page.getByRole("link", { name: "Fila", exact: true }),
+  ).toHaveAttribute("data-status", "active")
 
   // The first document of the second page, by keyboard
   const link = page.getByRole("link", { name: "Nota fiscal 000925" })

@@ -34,7 +34,10 @@ export function TopBar() {
               key={section.to}
               to={section.to}
               // Every address begins with "/": only the queue's own is current
-              activeOptions={{ exact: section.to === "/" }}
+              activeOptions={{
+                exact: section.to === "/",
+                includeSearch: false,
+              }}
               className="flex items-center border-y-2 border-transparent px-2 text-sm text-muted-foreground -outline-offset-4! hover:text-foreground data-[status=active]:border-b-primary data-[status=active]:text-foreground"
             >
               {section.label}
