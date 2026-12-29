@@ -20,10 +20,16 @@ from inspect_ai.scorer import Score, Scorer, Target, mean, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
 from app.core.config import settings
-from app.reading import recordings
+from app.reading import ReadingCall, recordings
+from app.schemas.cases import ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
 
 PASS_LINES = Path(__file__).with_name("pass_lines.json")
+# The documents received: a kind has to measure those of its folder
+ARRIVAL = Path(__file__).parents[1] / "data" / "reference" / "arrival.json"
+# The marks of a pass line. Any other key, such as a misspelled one, is a mistake
+MARKS = {"at_least_percent", "at_least", "at_most", "at_most_percent"}
+LINE_KEYS = MARKS | {"title", "measured", "of"}  # of goes with at_least
 STATUSES = (RunStatus.done, RunStatus.model_error, RunStatus.reading_error)
 # The status of a call whose answer was saved. Any other status is a problem
 SAVED_ANSWER = (
@@ -50,7 +56,10 @@ def invoices() -> list[str]:
 
 
 def measure_invoice(name: str) -> Outcome:
-    truth, fields, calls, problems = {}, [], [], []
+    truth: measure_reading.Expected = {}
+    fields: list[ReadField] = []
+    calls: list[ReadingCall] = []
+    problems: list[str] = []
     try:
         kind, truth = measure_reading.truth_of(name)
         if kind != DocumentType.invoice:
@@ -76,23 +85,24 @@ def measure_invoice(name: str) -> Outcome:
         except Exception as error:
             problems.append(f"could not be read ({type(error).__name__})")
     if problems:  # nothing of it counts as right, all of it counts as unclear
-        names = {*truth, *(f.name for f in fields)}
-        got = dict.fromkeys(names, (FieldState.unclear, None, None))
+        got: measure_reading.Got = {}
+        for key in {*truth, *(f.name for f in fields)}:
+            got[key] = (FieldState.unclear, None, None)
         score, calls = measure_reading.score(got, truth, done=False), []
     latency = sum(c.latency_ms for c in calls) if calls else None
     return Outcome(score, latency, problems)
 
 
-# One more kind of document, or of answer, is one entry here (its names and how one
-# is measured) and its lines in pass_lines.json
-KINDS = {"invoice": (invoices, measure_invoice)}
+# One more kind of document, or of answer, is one entry here (its names, how one is
+# measured and its folder in arrival.json) and its lines in pass_lines.json
+KINDS = {"invoice": (invoices, measure_invoice, "invoices/")}
 
 
 @solver
 def keep() -> Solver:
     """Asks no model: the scorer does all the work."""
 
-    async def solve(state: TaskState, _generate: Generate) -> TaskState:
+    async def solve(state: TaskState, generate: Generate) -> TaskState:  # noqa: ARG001
         return state
 
     return solve
@@ -100,7 +110,7 @@ def keep() -> Solver:
 
 @scorer(metrics=[mean()])
 def compare(outcomes: dict[str, Outcome]) -> Scorer:
-    async def score(state: TaskState, _target: Target) -> Score:
+    async def score(state: TaskState, target: Target) -> Score:  # noqa: ARG001
         kind, name = state.metadata["kind"], state.metadata["name"]
 
         def measure() -> Outcome:
@@ -126,7 +136,30 @@ def seconds(times: list[int], percentile: int) -> str | None:
     return f"{value // 1000}.{value % 1000:03d}"
 
 
-def judge(key: str, line: dict, outcomes: dict[str, Outcome]) -> dict[str, Any]:
+def status_of(line: dict[str, Any], right: int, of: int) -> str:
+    """Compared as whole numbers, so a count is never rounded up to a mark."""
+    wrong = of - right
+    met = (
+        of >= max(1, line.get("of", 0))
+        and right >= line.get("at_least", 0)
+        and right * 100 >= line.get("at_least_percent", 0) * of
+        and wrong <= line.get("at_most", of)
+        and wrong * 100 <= line.get("at_most_percent", 100) * of
+    )
+    if not met:
+        return "missed"
+    return "met" if MARKS & line.keys() else "published"
+
+
+def judge(
+    key: str,
+    line: dict[str, Any],
+    outcomes: dict[str, Outcome],
+    incomplete: bool = False,
+) -> dict[str, Any]:
+    unknown = sorted(line.keys() - LINE_KEYS)
+    if unknown:  # a misspelled mark must not leave its line with no mark
+        return {"status": "missed", "unknown_keys": unknown}
     if not line["measured"]:
         return {"status": "not measured"}
     if key == "silent_values":
@@ -149,8 +182,8 @@ def judge(key: str, line: dict, outcomes: dict[str, Outcome]) -> dict[str, Any]:
     misses = {name: wrong for name, (_, wrong) in found.items() if wrong}
     of = sum(count for count, _ in found.values())
     right = of - sum(map(len, misses.values()))
-    status = "met" if "at_least_percent" in line else "published"
-    if not of or right * 100 < line.get("at_least_percent", 0) * of:
+    status = status_of(line, right, of)
+    if incomplete and status == "met":  # never met about less than it should measure
         status = "missed"
     # Cut, never rounded up to a mark
     percent = f"{right * 100 // of}.{right * 1000 // of % 10}" if of else None
@@ -158,15 +191,48 @@ def judge(key: str, line: dict, outcomes: dict[str, Outcome]) -> dict[str, Any]:
     return counted | {"percent": percent, "misses": misses}
 
 
-def report(documents: dict, outcomes: dict[str, Outcome]) -> dict[str, Any]:
-    result = json.loads(PASS_LINES.read_bytes())  # the result has the same shape
+def miscounted(block: dict[str, Any], folder: str, names: list[str]) -> str | None:
+    """Why the documents are not those the pass lines ask for, naming them."""
+    arrived = [row["document"] for row in json.loads(ARRIVAL.read_bytes())]
+    listed = {e.removeprefix(folder) for e in arrived if e.startswith(folder)}
+    extra = sorted(set(names) - listed)
+    wanted = block.get("documents", "no number")
+    if len(names) == wanted and not extra:
+        return None
+    missing = sorted(listed - set(names))
+    return (
+        f"{len(names)} documents, the pass lines say {wanted}"
+        f" (missing: {', '.join(missing) or 'none'};"
+        f" not in arrival.json: {', '.join(extra) or 'none'})"
+    )
+
+
+def report(
+    documents: dict[str, list[str]], outcomes: dict[str, Outcome]
+) -> dict[str, Any]:
+    # The result has the same shape as the pass lines
+    result: dict[str, Any] = json.loads(PASS_LINES.read_bytes())
+    problems = {key: o.problems for key, o in outcomes.items() if o.problems}
+    problems |= {k: ["no documents"] for k, n in documents.items() if not n}
+    for kind, (_, _, folder) in KINDS.items():
+        block = result["kinds"].get(kind)
+        wrong = (
+            "not in the pass lines"
+            if block is None
+            else miscounted(block, folder, documents[kind])
+        )
+        if wrong:
+            problems.setdefault(kind, []).append(wrong)
+    incomplete = {key.split("/")[0] for key in problems}  # kinds with a problem
     for kind, block in result["kinds"].items():
         found = {n: outcomes[f"{kind}/{n}"] for n in documents.get(kind, [])}
-        block["lines"] = {k: judge(k, v, found) for k, v in block["lines"].items()}
+        short = kind in incomplete
+        block["lines"] = {
+            k: judge(k, v, found, short) for k, v in block["lines"].items()
+        }
     result["lines"] = {k: judge(k, v, {}) for k, v in result["lines"].items()}
     result["documents"] = documents
-    result["problems"] = {key: o.problems for key, o in outcomes.items() if o.problems}
-    result["problems"] |= {k: ["no documents"] for k, n in documents.items() if not n}
+    result["problems"] = problems
     return result
 
 
@@ -178,6 +244,8 @@ def summarize(result: dict[str, Any]) -> int:
         for key, line in lines.items():
             missed = missed or line["status"] == "missed"
             counts = f" {line['right']}/{line['of']}" if "of" in line else ""
+            if "unknown_keys" in line:
+                counts = f", unknown keys: {', '.join(line['unknown_keys'])}"
             if "count" in line:
                 counts = f" {line['count']}"
             if "median" in line:
@@ -205,7 +273,7 @@ def main(argv: list[str]) -> int:
 
     settings.MODEL_MODE = "recorded"
     recordings.recording = False
-    documents = {kind: names() for kind, (names, _) in KINDS.items()}
+    documents = {kind: names() for kind, (names, _, _) in KINDS.items()}
     samples = [
         Sample(input=name, id=f"{kind}/{name}", metadata={"kind": kind, "name": name})
         for kind, names in documents.items()
