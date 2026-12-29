@@ -1,6 +1,7 @@
 """An approval: who may give it, and the one payable it ends in."""
 
 import asyncio
+import time
 import uuid
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
@@ -11,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from sqlmodel import Session
+from sqlmodel import Session, text
 
 from app.core.config import settings
 from app.core.db import engine
@@ -338,6 +339,191 @@ def test_two_cases_of_one_number_approved_at_once_give_one_approval(
     assert sql("SELECT count(*) FROM decision") == [(1,)]
     run_jobs()
     assert [row[0] for row in payables()] == [f"{VALE}:819"]
+
+
+def lock_is_awaited() -> bool:
+    query = (
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 1"
+        " AND NOT granted AND database ="
+        " (SELECT oid FROM pg_database WHERE datname = current_database())"
+    )
+    return bool(sql(query)[0][0])
+
+
+def approved_after_a_change(
+    person: Person, case_id: str, change: str, **values: object
+) -> Any:
+    """The click waits for the lock of an approval while the account changes."""
+    seen = person.case(case_id)["seen_fingerprint"]
+    # The holder is closed first, so a failure here cannot leave the click waiting
+    with ThreadPoolExecutor(1) as pool, Session(engine) as holder:
+        holder.connection().execute(text("SELECT pg_advisory_xact_lock(1)"))
+        click = pool.submit(person.approve, case_id, seen)
+        deadline = time.monotonic() + 20
+        while not lock_is_awaited():
+            assert time.monotonic() < deadline, "the click did not reach the lock"
+            time.sleep(0.05)
+        sql(change, id=person.id, **values)
+        holder.rollback()
+        return click.result(timeout=60)
+
+
+@pytest.mark.parametrize(
+    ("change", "detail"),
+    [
+        ('UPDATE "user" SET is_active = false WHERE id = :id', "Inactive user"),
+        ('DELETE FROM "user" WHERE id = :id', "Could not validate credentials"),
+    ],
+)
+@pytest.mark.usefixtures("erp")
+def test_disabled_while_waiting_for_the_lock(
+    readings: Readings, ana: Person, carla: Person, change: str, detail: str
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+
+    answer = approved_after_a_change(carla, case_id, change)
+
+    assert (answer.status_code, answer.json()) == (401, {"detail": detail})
+    assert sql("SELECT count(*) FROM decision") == [(0,)]
+    assert denials(case_id) == []
+    assert ana.case(case_id)["status"] == "waiting_approval"
+    assert payables() == []
+
+
+@pytest.mark.parametrize(
+    ("role", "level", "code"),
+    [(Role.reviewer, None, "not_allowed"), (Role.approver, 1, "above_limit")],
+)
+@pytest.mark.usefixtures("erp")
+def test_role_and_level_are_read_again_after_the_lock(
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    role: Role,
+    level: int | None,
+    code: str,
+) -> None:
+    # Above the limit of level 1
+    case_id = passed_on(ana, readings, reading_of("inv-12", total="10000.01"))
+    approver = Person(client, Role.approver, level=2)
+    change = 'UPDATE "user" SET role = :role, approval_level = :level WHERE id = :id'
+
+    answer = approved_after_a_change(
+        approver, case_id, change, role=role.value, level=level
+    )
+
+    assert refused(answer) == code
+    assert denials(case_id) == [code]
+    assert sql("SELECT count(*) FROM decision") == [(0,)]
+    assert ana.case(case_id)["status"] == "waiting_approval"
+
+
+def by_hand(number: str = "000819") -> None:
+    with erp_database() as database:
+        database.execute(
+            "INSERT INTO erp.payable (write_key, supplier_cnpj, invoice_number,"
+            " order_number, amount, payment_date)"
+            " VALUES ('typed-by-hand', %s, %s, NULL, 10, '2026-12-01')",
+            (VALE, number),
+        )
+
+
+@pytest.mark.usefixtures("erp")
+def test_payable_enters_when_k7_already_failed(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    first = waiting(ana, readings, reading_of("inv-12"))
+    sql("UPDATE work_case SET status='rejected' WHERE id=:id", id=first)
+    second = passed_on(ana, readings, reading_of("inv-12"))
+    assert failed(carla.case(second)) == {"K7": "same_number"}
+    seen = carla.case(second)["seen_fingerprint"]
+    by_hand()
+    assert refused(carla.approve(second, seen)) == "data_changed"
+    assert carla.case(second)["status"] == "waiting_review"
+
+
+@pytest.mark.usefixtures("erp")
+def test_supplier_made_inactive_when_k1_already_failed(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    reading = reading_of("inv-12", recipient_cnpj="00000014000100")
+    case_id = passed_on(ana, readings, reading)
+    assert failed(carla.case(case_id)) == {"K1": "other_recipient"}
+    assert "approve" in carla.case(case_id)["allowed_actions"]
+    seen = carla.case(case_id)["seen_fingerprint"]
+    with erp_database() as database:
+        database.execute(
+            "UPDATE erp.supplier SET active = false WHERE cnpj = %s", (VALE,)
+        )
+    assert refused(carla.approve(case_id, seen)) == "data_changed"
+    assert carla.case(case_id)["status"] == "waiting_review"
+    sql("UPDATE work_case SET status='waiting_approval' WHERE id=:id", id=case_id)
+    assert refused(carla.approve(case_id)) == "not_allowed"
+    assert payables() == []
+
+
+def in_the_erp_under_our_key(
+    number: str = "000819",
+    order: str | None = "PO4471",
+    amount: str = "5900.00",
+    paid: str = "2026-12-21",
+) -> None:
+    """A payable that has the write key of inv-12 before its job runs."""
+    with erp_database() as database:
+        database.execute(
+            "INSERT INTO erp.payable (write_key, supplier_cnpj, invoice_number,"
+            " order_number, amount, payment_date) VALUES (%s, %s, %s, %s, %s, %s)",
+            (f"{VALE}:819", VALE, number, order, amount, paid),
+        )
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"amount": "590.00"},
+        {"paid": "2026-12-22"},
+        {"order": None},
+        {"number": "820"},  # not in the list of our number
+    ],
+)
+@pytest.mark.usefixtures("erp")
+def test_another_payable_under_our_key_is_never_posted(
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+    calls: ErpCalls,
+    caplog: pytest.LogCaptureFixture,
+    other: dict[str, Any],
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    assert carla.approve(case_id).status_code == 200
+    in_the_erp_under_our_key(**other)
+    held = payables()
+
+    run_jobs()
+    assert carla.case(case_id)["status"] == "posting"
+    recover()
+    run_jobs()
+
+    assert carla.case(case_id)["status"] == "posting"
+    assert calls.tools.count("create_payable") >= 2  # queued and tried again
+    assert payables() == held
+    assert "another payable under this key: sent {" in caplog.text
+    assert "'amount': '5900.00'" in caplog.text
+
+
+@pytest.mark.usefixtures("erp")
+def test_the_same_payable_under_our_key_is_posted(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    assert carla.approve(case_id).status_code == 200
+    in_the_erp_under_our_key()
+
+    run_jobs()
+
+    assert carla.case(case_id)["status"] == "posted"
+    assert payables() == ONE_PAYABLE
 
 
 def test_with_the_erp_off_nothing_is_approved_or_changed(
