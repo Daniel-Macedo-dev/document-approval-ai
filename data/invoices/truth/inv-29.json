@@ -1,0 +1,90 @@
+{
+  "type": "invoice",
+  "fields": {
+    "number": {
+      "value": "2166",
+      "page": 1,
+      "original_text": "2166"
+    },
+    "supplier_name": {
+      "value": "Química Exemplo Boa Vista S.A.",
+      "page": 1,
+      "original_text": "Química Exemplo Boa Vista S.A."
+    },
+    "supplier_cnpj": {
+      "value": "33444555000100",
+      "page": 1,
+      "original_text": "33.444.555/0001-00"
+    },
+    "issue_date": {
+      "value": "2026-11-16",
+      "page": 1,
+      "original_text": "16/11/2026"
+    },
+    "total": {
+      "value": "745.00",
+      "page": 1,
+      "original_text": "745,00"
+    },
+    "due_date": {
+      "value": "2026-12-31",
+      "page": 1,
+      "original_text": "31/12/2026"
+    },
+    "due_date.2": {
+      "value": "2027-01-15",
+      "page": 1,
+      "original_text": "15/01/2027"
+    },
+    "order_number": {
+      "value": "PO-4529",
+      "page": 1,
+      "original_text": "PO-4529"
+    },
+    "discount": {
+      "value": "0.00",
+      "page": 1,
+      "original_text": "0,00"
+    },
+    "lines.1.item": {
+      "value": "DG-05",
+      "page": 1,
+      "original_text": "DG-05"
+    },
+    "lines.1.description": {
+      "value": "Desengraxante industrial 5 L",
+      "page": 1,
+      "original_text": "Desengraxante industrial 5 L"
+    },
+    "lines.1.quantity": {
+      "value": "10",
+      "page": 1,
+      "original_text": "10"
+    },
+    "lines.1.unit_price": {
+      "value": "74.50",
+      "page": 1,
+      "original_text": "74,50"
+    },
+    "lines.1.line_total": {
+      "value": "745.00",
+      "page": 1,
+      "original_text": "745,00"
+    }
+  },
+  "planted_faults": [
+    "more_than_one_due_date",
+    "data_missing"
+  ],
+  "expected_checks": {
+    "K1": "cannot_check",
+    "K2": "pass",
+    "K3": "pass",
+    "K4": "pass",
+    "K5": "pass",
+    "K6": "pass",
+    "K7": "pass",
+    "K8": "cannot_check"
+  },
+  "expected_route": "waiting_review"
+}

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 18mm 16mm; @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt "DejaVu Sans"; } }
+  body { font: 9pt "DejaVu Sans", sans-serif; color: #222; }
+  h1 { font-size: 14pt; letter-spacing: 0.5px; margin: 0; border-bottom: 3px solid #b3541e; padding-bottom: 6px; }
+  .pair { display: flex; gap: 14px; margin-top: 10px; }
+  .pair div { flex: 1; }
+  .pair p { margin: 1px 0; }
+  .label { color: #777; font-size: 7.5pt; }
+  .meta { margin: 14px 0; }
+  .meta span { margin-right: 22px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  th { font-size: 8pt; text-align: left; border-bottom: 1px solid #222; padding: 3px 4px; }
+  td { padding: 4.6px 4px; }
+  tr { break-inside: avoid; }
+  .n { text-align: right; white-space: nowrap; }
+  .total { text-align: right; margin-top: 12px; font-size: 12pt; border-top: 1px solid #222; padding-top: 6px; }
+  .foot { margin-top: 18px; color: #666; font-size: 8pt; }
+</style>
+</head>
+<body>
+<h1>{{ supplier.name }}</h1>
+<div class="pair">
+  <div>
+    <p class="label">EMITENTE</p>
+    <p>CNPJ {{ f.supplier_cnpj }}</p>
+    <p>{{ supplier.place[0] }}</p>
+    <p>{{ supplier.place[2] }}/{{ supplier.place[3] }}</p>
+  </div>
+  <div>
+    <p class="label">CLIENTE</p>
+    <p>CNPJ {{ f.recipient_cnpj }}</p>
+    <p>{{ recipient.name }}</p>
+    <p>{{ recipient.place[2] }}/{{ recipient.place[3] }}</p>
+  </div>
+</div>
+<p class="meta">
+  <span>NF nº <strong>{{ f.number }}</strong></span>
+  <span>Data de emissão {{ f.issue_date }}</span>
+  {% if f.order_number %}
+  <span>Seu pedido {{ f.order_number }}</span>
+  {% endif %}
+  <span>Venc. {{ f.due_date }}</span>
+</p>
+<table>
+  <thead>
+    <tr><th>Ref.</th><th>Produto</th><th class="n">Qtde</th><th class="n">Unit.</th><th class="n">Valor</th></tr>
+  </thead>
+  <tbody>
+    {% for line in lines %}
+    <tr><td>{{ line.item }}</td><td>{{ line.description }}</td><td class="n">{{ line.quantity }}</td><td class="n">{{ line.unit_price }}</td><td class="n">{{ line.line_total }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="total">Valor total R$ <strong>{{ f.total }}</strong></p>
+<p class="foot">Vendas: {{ contact }}. Trocas somente com esta nota.</p>
+</body>
+</html>

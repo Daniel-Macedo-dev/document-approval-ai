@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 0; }
+  body { font: 10pt "DejaVu Serif", serif; margin: 0; color: #102a2a; }
+  aside { position: absolute; left: 0; top: 0; bottom: 0; width: 14mm; background: #0f766e; }
+  main { margin: 16mm 14mm 14mm 24mm; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .top h1 { font-size: 22pt; margin: 0; color: #0f766e; }
+  .top .who { text-align: right; font-size: 9pt; }
+  .who p { margin: 1px 0; }
+  .grid { display: flex; margin-top: 18px; border-top: 2px solid #0f766e; border-bottom: 2px solid #0f766e; }
+  .grid div { flex: 1; padding: 8px 6px; }
+  .grid small, .box small { display: block; color: #557; font-size: 7.5pt; }
+  .to { margin-top: 14px; }
+  .to p { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  th { background: #0f766e; color: #fff; font-size: 8.5pt; text-align: left; padding: 6px; }
+  td { padding: 7px 6px; }
+  tbody tr:nth-child(odd) { background: #e6f2f0; }
+  .n { text-align: right; white-space: nowrap; }
+  .sum { margin: 14px 0 0 auto; width: 46%; }
+  .sum p { display: flex; justify-content: space-between; margin: 3px 0; }
+  .box { border: 1.5px solid #0f766e; border-radius: 8px; padding: 10px 14px; margin-top: 60px; width: 60%; }
+  .box p { margin: 3px 0; }
+</style>
+</head>
+<body>
+<aside></aside>
+<main>
+  <div class="top">
+    <h1>Fatura</h1>
+    <div class="who">
+      <p><strong>{{ supplier.name }}</strong></p>
+      <p>CNPJ: {{ f.supplier_cnpj }}</p>
+      <p>{{ supplier.place[0] }}</p>
+      <p>{{ supplier.place[2] }} - {{ supplier.place[3] }}</p>
+    </div>
+  </div>
+  <div class="grid">
+    <div><small>Documento</small>{{ f.number }}</div>
+    <div><small>Emitida em</small>{{ f.issue_date }}</div>
+    <div><small>Ordem de compra</small>{{ f.order_number }}</div>
+  </div>
+  <div class="to">
+    <p><strong>Cobrar de:</strong> {{ recipient.name }}</p>
+    {% if f.recipient_cnpj %}
+    <p>CNPJ do cliente: {{ f.recipient_cnpj }}</p>
+    {% endif %}
+    <p>{{ recipient.place[0] }}, {{ recipient.place[2] }}</p>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Item</th><th>Descrição</th><th class="n">Qtd.</th><th class="n">R$ unitário</th><th class="n">R$ total</th></tr>
+    </thead>
+    <tbody>
+      {% for line in lines %}
+      <tr><td>{{ line.item }}</td><td>{{ line.description }}</td><td class="n">{{ line.quantity }}</td><td class="n">{{ line.unit_price }}</td><td class="n">{{ line.line_total }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="sum">
+    <p><span>Desconto (R$)</span><span>{{ f.discount }}</span></p>
+    <p><strong>Total a pagar (R$)</strong><strong>{{ f.total }}</strong></p>
+  </div>
+  <div class="box">
+    <small>CONDIÇÕES DE PAGAMENTO</small>
+    <p>Vencimento: <strong>{{ f.due_date }}</strong></p>
+    {% if f["due_date.2"] %}
+    <p>Saldo com vencimento em: <strong>{{ f["due_date.2"] }}</strong></p>
+    {% endif %}
+    <p>Boleto bancário. Dúvidas com {{ contact }}.</p>
+  </div>
+</main>
+</body>
+</html>

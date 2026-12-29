@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 20mm 24mm; }
+  body { font: 11pt "Liberation Serif", serif; color: #1a1a1a; }
+  header { text-align: center; border-bottom: 4px double #5b1a1a; padding-bottom: 10px; }
+  header h1 { font-size: 19pt; margin: 0; color: #5b1a1a; }
+  header p { margin: 1px 0; font-size: 9.5pt; font-style: italic; }
+  h2 { text-align: center; font-size: 13pt; margin: 18px 0 14px; }
+  p { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+  th { text-align: left; font-style: italic; font-weight: normal; border-bottom: 1px solid #5b1a1a; padding: 3px 4px; }
+  td { padding: 4px; }
+  .n { text-align: right; white-space: nowrap; }
+  .total { text-align: right; margin-top: 18px; font-size: 13pt; }
+  .sign { margin-top: 70px; text-align: center; font-size: 9.5pt; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ supplier.name }}</h1>
+  <p>{{ supplier.place[0] }}, {{ supplier.place[1] }}, {{ supplier.place[2] }} ({{ supplier.place[3] }})</p>
+  <p>Inscrita no CNPJ sob o nº {{ f.supplier_cnpj }}</p>
+</header>
+<h2>Nota de cobrança nº {{ f.number }}</h2>
+<p>À {{ recipient.name }}, CNPJ {{ f.recipient_cnpj }},</p>
+<p>referente ao pedido {{ f.order_number }}, emitida em {{ f.issue_date }}, com vencimento em {{ f.due_date }}.</p>
+<table>
+  <thead>
+    <tr><th>Código</th><th>Discriminação</th><th class="n">Quantidade</th><th class="n">Valor unitário</th><th class="n">Importância</th></tr>
+  </thead>
+  <tbody>
+    {% for line in lines %}
+    <tr><td>{{ line.item }}</td><td>{{ line.description }}</td><td class="n">{{ line.quantity }}</td><td class="n">{{ line.unit_price }}</td><td class="n">{{ line.line_total }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="total">Importa a presente em R$ <strong>{{ f.total }}</strong></p>
+<p class="sign">______________________________<br>{{ contact }}, faturamento</p>
+</body>
+</html>

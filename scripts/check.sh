@@ -4,13 +4,13 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 usage() {
-  echo "usage: bash scripts/check.sh <lint|backend|web|e2e|client|secrets|all>" >&2
+  echo "usage: bash scripts/check.sh <lint|backend|web|e2e|client|data|secrets|all>" >&2
   exit 2
 }
 
 [[ $# -eq 1 ]] || usage
 case $1 in
-  lint | backend | web | e2e | client | secrets | all) ;;
+  lint | backend | web | e2e | client | data | secrets | all) ;;
   *) usage ;;
 esac
 
@@ -46,7 +46,7 @@ tool() {
 
 check_lint() {
   compose build check web
-  tool check 'mypy app && ty check app && ruff check . ../scripts && ruff format --check . ../scripts'
+  tool check 'mypy app && ty check app && ruff check . ../scripts ../data && ruff format --check . ../scripts ../data'
   tool web 'bunx biome ci .'
   git ls-files -z --cached --others --exclude-standard |
     while IFS= read -r -d '' file; do
@@ -112,6 +112,42 @@ check_client() {
   fi
 }
 
+check_data() {
+  compose build data
+
+  # The set is written twice, each time in a fresh container
+  local run
+  for run in 1 2; do
+    tool data 'python -m generator --out /tmp/set >&2; tar -C /tmp/set -cf - .' \
+      >"$tmp/set$run.tar"
+    mkdir -p "$tmp/run$run"
+    tar -C "$tmp/run$run" -xf "$tmp/set$run.tar"
+  done
+  if ! diff -rq "$tmp/run1" "$tmp/run2"; then
+    echo "data: two runs from the same seed differ (listed above)" >&2
+    exit 1
+  fi
+  rm -rf data/build
+  mkdir -p data/build
+  cp -R "$tmp/run1/pictures" data/build/pictures
+
+  local changed=0 part
+  for part in reference invoices/pdf invoices/truth; do
+    if ! diff -rq "data/$part" "$tmp/run1/$part"; then
+      changed=1
+      rm -rf "data/$part"
+      mkdir -p "data/$(dirname "$part")"
+      cp -R "$tmp/run1/$part" "data/$part"
+    fi
+  done
+  if ((changed)); then
+    echo "The committed test data was out of date and has been written again (listed above)." >&2
+    exit 1
+  fi
+  # Without backend/tests/conftest.py, which needs the database
+  tool data 'cd backend && pytest -q -p no:cacheprovider --confcutdir=tests/data tests/data'
+}
+
 check_secrets() {
   local git_dir output
   if [[ $(git rev-parse --is-shallow-repository) != false ]]; then
@@ -136,7 +172,7 @@ check_secrets() {
 }
 
 if [[ $1 == all ]]; then
-  for name in lint backend web e2e client secrets; do
+  for name in lint backend web e2e client data secrets; do
     echo "== $name"
     "check_$name"
   done
