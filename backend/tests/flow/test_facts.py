@@ -10,7 +10,7 @@ from sqlmodel import Session
 
 from app.checks import BUILT, Order, OtherCase, OtherLine, Receipt, SupplierFacts
 from app.core.db import engine
-from app.flow.store import run_checks
+from app.flow.store import record_checks, run_checks
 from app.models import (
     ContractTerm,
     Document,
@@ -21,7 +21,7 @@ from app.models import (
     WorkCase,
 )
 from app.reading import Reading
-from app.statuses import CHECKS, CaseStatus, DocumentType
+from app.statuses import CHECKS, CaseStatus, CheckOutcome, DocumentType, Rule
 from tests.checks.labelled import BUYER, LIMIT_VALUES, PASSAGES
 from tests.checks.make import MISSING, UNCLEAR, VALE, VALE_NAME, reading
 from tests.flow.conftest import ErpCalls
@@ -384,6 +384,85 @@ def test_the_other_cases_carry_their_type_number_and_amendment(
         ),
         unread.id: expected(unread, supplier_cnpj=None),
     }
+
+
+def numbered_sheet(number: str, quantity: str, supplier_cnpj: object) -> Reading:
+    return reading(
+        {
+            "number": number,
+            "supplier_cnpj": supplier_cnpj,
+            "total": MISSING,
+            "lines.1.quantity": quantity,
+            "lines.1.unit_price": MISSING,
+            "lines.1.line_total": MISSING,
+        }
+    )
+
+
+# A sheet that shows no CNPJ identifies its supplier by the name alone
+BY_CNPJ_OR_NAME = pytest.mark.parametrize(
+    "supplier_cnpj", [VALE, MISSING], ids=["with-cnpj", "name-only"]
+)
+
+
+@BY_CNPJ_OR_NAME
+@pytest.mark.parametrize(
+    ("rule", "number", "quantity"),
+    [(Rule.K4, "ENT-2", "30"), (Rule.K7, "ENT-1", "10")],  # 30 + 30 is above 50
+)
+@pytest.mark.usefixtures("erp")
+def test_a_sheet_checked_with_the_erp_off_still_counts(
+    session: Session,
+    sender: uuid.UUID,
+    calls: ErpCalls,
+    supplier_cnpj: object,
+    rule: Rule,
+    number: str,
+    quantity: str,
+) -> None:
+    first = stored_case(
+        session,
+        sender,
+        numbered_sheet("ENT-1", quantity, supplier_cnpj),
+        type=DocumentType.delivery_sheet,
+        status=CaseStatus.checking,
+    )
+    calls.fails_at = 1
+    unanswered = gathered(session, first)
+    record_checks(session, first, unanswered, run_checks(unanswered))
+    session.commit()
+    assert first.status == CaseStatus.waiting_review
+    calls.fails_at = None
+    second = stored_case(
+        session,
+        sender,
+        numbered_sheet(number, quantity, supplier_cnpj),
+        type=DocumentType.delivery_sheet,
+    )
+
+    outputs = run_checks(gathered(session, second))
+
+    assert outputs[rule].result == CheckOutcome.fail
+
+
+@BY_CNPJ_OR_NAME
+@pytest.mark.usefixtures("erp")
+def test_a_sheet_still_in_checking_is_already_a_duplicate(
+    session: Session, sender: uuid.UUID, supplier_cnpj: object
+) -> None:
+    read = numbered_sheet("ENT-1", "10", supplier_cnpj)
+    stored_case(
+        session,
+        sender,
+        read,
+        type=DocumentType.delivery_sheet,
+        status=CaseStatus.checking,
+    )
+    second = stored_case(session, sender, read, type=DocumentType.delivery_sheet)
+
+    outputs = run_checks(gathered(session, second))
+
+    assert outputs[Rule.K7].result == CheckOutcome.fail
 
 
 def test_the_other_cases_are_not_queried_one_by_one(

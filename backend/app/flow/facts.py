@@ -76,8 +76,17 @@ async def _payables(reading: Reading, supplier: str) -> list[checks.Payable]:
 
 
 def _other_case(
-    case: WorkCase, document: Document, reading: Reading
+    case: WorkCase,
+    document: Document,
+    reading: Reading,
+    known: list[checks.SupplierFacts],
 ) -> checks.OtherCase:
+    """`known` holds the supplier of the case whose facts are being gathered."""
+    # Not copied yet, or not identified: what the page shows
+    cnpj = case.supplier_cnpj or read(reading, "supplier_cnpj", as_cnpj)[0]
+    if not cnpj:  # a delivery sheet may show the name alone
+        named = supplier_of_case(reading, document.type, known, settings.BUYER_CNPJ)
+        cnpj = named.cnpj if named else None
     numbers = (
         read(reading, name, str)[0] for name in ("order_number", "order_number.2")
     )
@@ -87,8 +96,7 @@ def _other_case(
         status=case.status,
         received_at=document.received_at,
         fingerprint=document.fingerprint,
-        # Not copied yet, or not identified: what the page shows
-        supplier_cnpj=case.supplier_cnpj or read(reading, "supplier_cnpj", as_cnpj)[0],
+        supplier_cnpj=cnpj,
         number=document.number,
         amendment_number=read(reading, "amendment_number", _amendment)[0],
         order_numbers=[number for number in numbers if number],
@@ -103,7 +111,9 @@ def _other_case(
     )
 
 
-def _other_cases(session: Session, case: WorkCase) -> list[checks.OtherCase]:
+def _other_cases(
+    session: Session, case: WorkCase, supplier: checks.SupplierFacts | None
+) -> list[checks.OtherCase]:
     # One query for all of them, so a case and its fields are of the same moment
     rows = session.exec(
         select(WorkCase, Document, ExtractedField)
@@ -119,8 +129,9 @@ def _other_cases(session: Session, case: WorkCase) -> list[checks.OtherCase]:
         fields = others.setdefault(other.id, (other, document, []))[2]
         if field:  # None for a case that was not read
             fields.append(field)
+    known = [supplier] if supplier else []
     return [
-        _other_case(other, document, as_reading(document, None, fields))
+        _other_case(other, document, as_reading(document, None, fields), known)
         for other, document, fields in others.values()
     ]
 
@@ -198,7 +209,7 @@ async def gather(session: Session, case: WorkCase) -> checks.Facts:
         order=order,
         receipts=receipts,
         payables=payables,
-        other_cases=_other_cases(session, case),
+        other_cases=_other_cases(session, case, supplier),
         contract_terms=_contract_terms(session, cnpj),
         # One row for each code: the value in force
         limits={x.code: x.value for x in session.exec(select(PolicyLimit))},
