@@ -52,7 +52,8 @@ async def main() -> None:
     reading.read_document = read_document
     erp.call = call
     async with tasks.app.open_async():
-        await tasks.app.run_worker_async()
+        # The job rows stay, so that a test can see how often a job ran
+        await tasks.app.run_worker_async(delete_jobs="never")
 
 
 if __name__ == "__main__":
