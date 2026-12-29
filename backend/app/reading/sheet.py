@@ -123,10 +123,15 @@ def _table(tabs: list[Tab], columns: SheetColumns) -> list[Tab]:
     visible = [tab for tab in tabs if tab.visible]
     found = [(tab, search(tab.shown, tab.merged)) for tab in visible]
     rows = columns.header_rows
+    full = [(tab, own) for tab, own in found if titled(tab, all)]
+    known = [tab for tab, own in full if own.header_rows == rows]
     tiers = (
         [tab for tab, own in found if own.columns == columns],
-        [tab for tab, own in found if own.header_rows == rows and titled(tab, all)],
-        [tab for tab in visible if titled(tab, all)],
+        # where the named columns hold a table, also under titles code does not know
+        [tab for tab in known if _holds(tab, columns)],
+        [tab for tab, _ in full if _holds(tab, columns)],
+        known,
+        [tab for tab, _ in full],
         [tab for tab in visible if titled(tab, any)],
     )
     if not (fit := next((tier for tier in tiers if tier), None)):
@@ -155,6 +160,17 @@ def _quantity(cell: Cell) -> Decimal | None:
 def _has_number(cell: Cell) -> bool:
     numeric = cell.unsaved or isinstance(cell.value, int | float)
     return numeric or _quantity(cell) is not None
+
+
+def _holds(tab: Tab, columns: SheetColumns) -> bool:
+    """Whether the named columns hold lines under the header rows."""
+    end = max(columns.header_rows)
+    below = [(column, cell) for (row, column), cell in tab.shown.items() if row > end]
+    if columns.quantity:
+        quantity = _index(columns.quantity)
+        return any(column == quantity and _has_number(cell) for column, cell in below)
+    names = [name for name in (columns.item, columns.description) if name]
+    return {_index(name) for name in names} <= {column for column, _ in below}
 
 
 def _starts_total(text: str) -> bool:

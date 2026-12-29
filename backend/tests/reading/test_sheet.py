@@ -542,6 +542,36 @@ def test_with_no_tab_titled_in_every_column_the_first_with_a_title_is_read() -> 
     assert (reading.pages_received, reading.pages_read) == (2, 1)
 
 
+def untitled_table_and_notes() -> Workbook:
+    """A table under titles code does not know, then notes under titles it knows."""
+    made = openpyxl.Workbook()
+    made.worksheets[0].append(["Part#", "Peça", "Envio"])
+    made.worksheets[0].append(["P-1", "Tubo", 5])
+    notes = made.create_sheet("Notas")
+    notes.append(["Item", "Material", "Obs."])
+    notes.append(["P-9", "Luva", "conferir"])
+    return made
+
+
+def test_the_tab_where_the_columns_hold_a_table_is_read_whatever_its_titles() -> None:
+    made = untitled_table_and_notes()
+
+    reading = reading_of(made, columns())
+
+    assert column(reading, "quantity") == [("C2", "5")]
+    assert {f.page for f in reading.fields} == {1}
+    assert (reading.pages_received, reading.pages_read) == (2, 2)
+
+
+def test_the_same_bytes_read_twice_give_the_same_reading() -> None:
+    content = saved(untitled_table_and_notes())
+
+    first = reading_of(content, columns())
+    second = reading_of(content, columns())
+
+    assert first == second
+
+
 def test_with_one_name_column_a_merged_note_is_not_a_line() -> None:
     made = book(
         [None, "Tubo", 5],
