@@ -204,3 +204,4 @@ def test_no_login_bad_input_and_not_found_record_nothing(
     assert r.json()["code"] == "not_found"
 
     assert db.exec(count).one() == before
+    db.rollback()  # an open transaction of the shared session would hold its locks

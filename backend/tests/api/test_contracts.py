@@ -27,8 +27,9 @@ ROUTES = [
     for path, methods in app.openapi()["paths"].items()
     for method in methods
 ]
-# Built: what they answer is tested in tests/flow
+# Built: what they answer is tested in tests/flow and tests/api/routes
 BUILT_ROUTES = {
+    ("get", f"{API}/policy-limits"),
     ("post", f"{API}/documents"),
     ("get", f"{API}/documents/{{id}}/file"),
     ("get", f"{API}/cases"),
@@ -50,7 +51,6 @@ SAMPLES: dict[tuple[str, str], dict[str, Any]] = {
         }
     },
     ("get", f"{API}/metrics"): {},
-    ("get", f"{API}/policy-limits"): {},
     ("put", f"{API}/policy-limits"): {
         "json": {"code": "QUANTITY_TOLERANCE", "value": "1", "sentence": "1 unidade"}
     },
@@ -60,7 +60,6 @@ CALLERS: dict[tuple[str, str], tuple[Role, ...]] = {
     ("get", f"{API}/cases/{{id}}/history"): tuple(Role),
     ("put", f"{API}/cases/{{id}}/sheet-columns"): (Role.reviewer,),
     ("get", f"{API}/metrics"): (Role.reviewer, Role.approver, Role.administrator),
-    ("get", f"{API}/policy-limits"): (Role.administrator,),
     ("put", f"{API}/policy-limits"): (Role.administrator,),
 }
 
