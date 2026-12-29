@@ -1,4 +1,4 @@
-"""What reading a document gives. The reader itself is not built yet."""
+"""What reading a document gives. Only invoices are read so far."""
 
 from typing import Literal
 
@@ -30,9 +30,13 @@ class Reading(BaseModel):
     model_calls: list[ReadingCall]
 
 
-async def read_document(content: bytes, type: DocumentType) -> Reading:  # noqa: ARG001
+async def read_document(content: bytes, type: DocumentType) -> Reading:
     """Reads the fields of a document from the bytes of its file.
 
     Raises nothing for a bad document: the status of the reading says it.
     """
-    raise NotImplementedError
+    if type != DocumentType.invoice:
+        raise NotImplementedError
+    from app.reading.invoice import read_invoice  # it needs the types above
+
+    return await read_invoice(content)

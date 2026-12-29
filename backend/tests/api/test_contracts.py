@@ -174,4 +174,4 @@ def test_the_reader_and_the_checks_are_only_types() -> None:
     with pytest.raises(ValueError, match="findings"):
         checks.CheckOutput(result=CheckOutcome.pass_, findings=[])
     with pytest.raises(NotImplementedError):
-        asyncio.run(reading.read_document(b"", DocumentType.invoice))
+        asyncio.run(reading.read_document(b"", DocumentType.contract))
