@@ -2,6 +2,7 @@
   "kinds": {
     "invoice": {
       "measured": true,
+      "documents": 30,
       "lines": {
         "critical_fields": {
           "title": "Critical fields exactly right: supplier, order, number, total, date, contract price, validity",

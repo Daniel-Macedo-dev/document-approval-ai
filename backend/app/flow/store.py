@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, select, update
 
 from app.checks import BUILT, CheckOutput, Facts
 from app.checks.common import as_decimal, as_number, read
@@ -124,20 +124,30 @@ def run_checks(facts: Facts) -> dict[Rule, CheckOutput]:
 def save_checks(
     session: Session, run_id: uuid.UUID, outputs: dict[Rule, CheckOutput]
 ) -> None:
-    """The only writer of check results."""
+    """The only writer of check results. A change drops the run's explanation."""
     for rule, output in outputs.items():
         if output.result != CheckOutcome.pass_:
             if any(finding.reason is None for finding in output.findings):
                 raise ValueError(f"{rule}: a {output.result} needs its reason")
+    # The step that explains holds this lock too, so it cannot store a text of
+    # the results that are replaced here
+    owner = select(Run.case_id).where(Run.id == run_id)
+    lock = select(WorkCase.id).where(col(WorkCase.id).in_(owner)).with_for_update()
+    session.exec(lock).all()
     stored = session.exec(select(CheckResult).where(CheckResult.run_id == run_id))
     rows = {row.rule: row for row in stored}
+    changed = False
     for rule, output in outputs.items():
         row = rows.get(rule) or CheckResult(
             run_id=run_id, rule=rule, result=output.result, findings=[]
         )
+        findings = [f.model_dump(mode="json") for f in output.findings]
+        changed |= (row.result, row.findings) != (output.result, findings)
         row.result = output.result
-        row.findings = [f.model_dump(mode="json") for f in output.findings]
+        row.findings = findings
         session.add(row)
+    if changed:  # not through a loaded run, which may be older than the lock
+        session.exec(update(Run).where(col(Run.id) == run_id).values(explanation=None))
 
 
 def record_checks(

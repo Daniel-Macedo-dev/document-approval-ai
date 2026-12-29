@@ -10,6 +10,7 @@ from sqlmodel import Session, select, text
 
 from app.checks import BUILT, CheckOutput, Facts
 from app.decisions.rules import TURNS_DOWN, refusal, visible
+from app.decisions.terms import add_terms
 from app.flow.facts import gather
 from app.flow.store import not_run, record_checks
 from app.flow.view import case_view
@@ -142,7 +143,7 @@ def decide(
             )
         )
     else:
-        assert case
+        assert case and document
         session.add(
             Decision(
                 case_id=case.id,
@@ -153,5 +154,7 @@ def decide(
             )
         )
         change_status(session, case, DECIDED[body.action])
+        if body.action == Action.approve:  # in the same transaction: once
+            add_terms(session, case, document)
     session.commit()
     return code

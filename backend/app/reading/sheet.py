@@ -17,7 +17,17 @@ from typing import Any, NamedTuple
 from pydantic import BaseModel
 
 from app.reading import Reading
-from app.reading.header import At, Cell, area, counts, search
+from app.reading.header import (
+    _MONEY,
+    _OTHER,
+    At,
+    Cell,
+    _known,
+    _words,
+    area,
+    counts,
+    search,
+)
 from app.reading.values import convert
 from app.schemas.cases import HiddenText, ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
@@ -110,6 +120,22 @@ def _titled(tab: Tab, row: int, column: int) -> bool:
     return at in tab.filled
 
 
+def _may_deliver(tab: Tab, columns: SheetColumns) -> bool:
+    """Whether the tab may still be a table of deliveries."""
+    names = {_index(name) for name in (columns.item, columns.description) if name}
+    end = max(columns.header_rows)
+    if not any(row > end and column in names for row, column in tab.shown):
+        return False
+    quantity = _index(columns.quantity or "")
+    for row in columns.header_rows:
+        merged = area(tab.merged, row, quantity)
+        at = (merged.min_row, merged.min_col) if merged else (row, quantity)
+        if (cell := tab.shown.get(at)) and not counts(cell.text):
+            if (_OTHER - _MONEY) & {_known(word) for word in _words(cell.text)}:
+                return False  # its title is no count, such as a note
+    return True
+
+
 def _table(tabs: list[Tab], columns: SheetColumns) -> list[Tab]:
     """The visible tabs that fit the columns best: the first of them is read."""
     letters = [letter for key in _KEYS if (letter := getattr(columns, key))]
@@ -123,14 +149,23 @@ def _table(tabs: list[Tab], columns: SheetColumns) -> list[Tab]:
     visible = [tab for tab in tabs if tab.visible]
     found = [(tab, search(tab.shown, tab.merged)) for tab in visible]
     rows = columns.header_rows
+    full = [(tab, own) for tab, own in found if titled(tab, all)]
+    known = [tab for tab, own in full if own.header_rows == rows]
     tiers = (
         [tab for tab, own in found if own.columns == columns],
-        [tab for tab, own in found if own.header_rows == rows and titled(tab, all)],
-        [tab for tab in visible if titled(tab, all)],
+        # where the named columns hold a table, also under titles code does not know
+        [tab for tab in known if _holds(tab, columns)],
+        [tab for tab, _ in full if _holds(tab, columns)],
+        known,
+        [tab for tab, _ in full],
         [tab for tab in visible if titled(tab, any)],
     )
     if not (fit := next((tier for tier in tiers if tier), None)):
         raise ColumnNotFound("no visible tab has a title in the named columns and rows")
+    if not tiers[0] and fit in tiers[1:3]:  # chosen for what it holds: keep rivals
+        fit = fit + [
+            tab for tab, _ in full if tab not in fit and _may_deliver(tab, columns)
+        ]
     table = fit[0]
     last = max(column for _, column in table.filled)
     if absent := [letter for letter in letters if _index(letter) > last]:
@@ -155,6 +190,17 @@ def _quantity(cell: Cell) -> Decimal | None:
 def _has_number(cell: Cell) -> bool:
     numeric = cell.unsaved or isinstance(cell.value, int | float)
     return numeric or _quantity(cell) is not None
+
+
+def _holds(tab: Tab, columns: SheetColumns) -> bool:
+    """Whether the named columns hold lines under the header rows."""
+    end = max(columns.header_rows)
+    below = [(column, cell) for (row, column), cell in tab.shown.items() if row > end]
+    if columns.quantity:
+        quantity = _index(columns.quantity)
+        return any(column == quantity and _has_number(cell) for column, cell in below)
+    names = [name for name in (columns.item, columns.description) if name]
+    return {_index(name) for name in names} <= {column for column, _ in below}
 
 
 def _starts_total(text: str) -> bool:

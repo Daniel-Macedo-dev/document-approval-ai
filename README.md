@@ -33,7 +33,7 @@ The application is being built. Today it takes **invoices in PDF** through that 
 
 ## Not built yet
 
-- Reading contracts, amendments and delivery sheets. A PDF sent as one of these is taken, and after about a minute goes to review with every check marked as not made. Delivery sheets are spreadsheets, and a spreadsheet cannot be uploaded.
+- Reading contracts, amendments and delivery sheets. A PDF sent as a contract or amendment is taken, and after about a minute goes to review with every check marked as not made. A delivery sheet is not taken: the upload refuses any file sent as one, a PDF too.
 - Screen buttons to reject, send back and pass to an approver.
 - The history of a case, the numbers page and the editing of policy limits.
 - A written explanation of each case, and a screen for searching the policies.
@@ -88,7 +88,7 @@ Every check runs in Docker. On Windows you need only Docker and Git Bash.
 bash scripts/check.sh all
 ```
 
-To run one check, replace `all` with `lint`, `backend`, `flow`, `web`, `e2e`, `client`, `data` or `secrets`. `bash scripts/check.sh shots` saves pictures of the screens; it is not part of `all`.
+To run one check, replace `all` with `lint`, `backend`, `flow`, `web`, `e2e`, `client`, `data`, `evals` or `secrets`. `bash scripts/check.sh shots` saves pictures of the screens; it is not part of `all`.
 
 ## Origin and licence
 
