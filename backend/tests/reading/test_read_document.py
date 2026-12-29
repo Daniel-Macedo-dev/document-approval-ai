@@ -1027,3 +1027,30 @@ def test_numbers_of_two_heights_are_not_one_row(
     reading = read(make_pdf(page))
 
     assert line_states(reading, *doubted) == [FieldState.unclear] * len(doubted)
+
+
+@pytest.mark.parametrize("second_row", [False, True])
+def test_the_next_line_starts_under_the_lowest_line_of_the_one_before(
+    model: FakeModel, second_row: bool
+) -> None:
+    page = [
+        Write(40, 656, "P-204"),
+        Write(40, 644, "XL"),
+        Write(110, 644, "Flange usinada"),
+        *cells_at(644, *ROW),
+    ]
+    if second_row:
+        page += [Write(110, 620, "Flange usinada"), *cells_at(620, *ROW)]
+    first = {"item": "P-204 XL", "description": "Flange usinada", **RIGHT}
+    model.reply = answer(lines=[first, first | {"item": None}])
+
+    reading = read(make_pdf(page))
+
+    assert line_states(reading, "item", "description", *NUMBERS) == ["found"] * 5
+    second = state_of(reading, *(f"lines.2.{n}" for n in ("description", *NUMBERS)))
+    assert second == ["found" if second_row else "unclear"] * 4
+    if second_row:
+        for number, y in ((1, 644), (2, 620)):
+            for name in NUMBERS:
+                _, bottom = corner(reading, f"lines.{number}.{name}")
+                assert bottom == pytest.approx(y, abs=3), (number, name)

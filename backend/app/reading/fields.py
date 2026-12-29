@@ -77,7 +77,9 @@ def _rows(text: Text, lines: list[Line]) -> list[Row | None]:
             for name in ("item", "description")
             for p in found[name]
             # further down the document than the line before
-            if last is None or (p.page, -p.y) > (last.page, 0.5 * last.size - last.y)
+            if last is None
+            or (p.page, -p.y)
+            > (last.page, 0.5 * last.size - text.lowest_baseline(last))
         ]
         anchor = min(
             starts,
