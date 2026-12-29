@@ -64,6 +64,8 @@ services:
     depends_on:
       erp-db:
         condition: service_healthy
+    environment:
+      ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?ERP_DB_PASSWORD is not set, see .env.example}
 
   prestart:
     build: *app-build

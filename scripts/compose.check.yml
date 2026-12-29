@@ -26,6 +26,8 @@ services:
       FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER is not set, see .env.example}
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is not set, see .env.example}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
+      # The ERP tests start the ERP server here
+      ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?ERP_DB_PASSWORD is not set, see .env.example}
 
   data:
     profiles: ["check"]
