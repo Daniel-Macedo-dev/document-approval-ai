@@ -123,7 +123,7 @@ With `MODEL_MODE=recorded`, the invoice reader takes each answer of the model fr
 
 A question with no recording is a `model_error` and reaches no model. The key of a file holds the question, the model name and its options, not the address of the server.
 
-The production app image does not copy `data/recordings` yet.
+The production app image copies `data/recordings`.
 
 ## Data of the policy search
 
@@ -155,11 +155,39 @@ A limit of closeness was tried first and removed: the closeness of questions wit
 
 `answer_question` gives the passage with the sentence that answers, or "not found". The local model (`MODEL_NAME`) sees only the question and the five passages, and returns a quote or `null`. Code accepts the quote only if it has at least three words and stands word for word in one of the five passages, without cutting a word or a number; only spaces and line ends may differ. The passage is the closest one that holds it. A refused quote is "not found", and the result keeps its text.
 
-This proves that the sentence is in the policies, not that it answers the question.
+The proof by code shows that the quoted sentence is in the passage, not that it answers the question.
 
 A model that is off or too slow, or an answer that cannot be used, means "not available", never "not found". In live mode, so does a quote that is not found while a passage in force has no vector.
 
 This design came after the first measure of the 40, so the 40 are no longer unseen questions. A third list, `new`, with 12 questions, was committed before the first prompt.
+
+### The result of the answers
+
+The prompt was chosen on the `calibration` list only. The first version, `policy-1`, was kept, and no other version was tried. There, 10 of 11 answerable questions quote a right passage and 10 of 11 unanswerable ones say "not found". The wrong ones: T09 gets POL-03 2.2 and C05 gets POL-07 2.2.
+
+After that, the command ran once on `questions` and once on `new`:
+
+| Outcome | The 40 | `new` (12) |
+|---|---|---|
+| With an answer: a right passage quoted | 28 of 32 | 5 of 6 |
+| A wrong passage quoted | 2 | 0 |
+| A quote that is not in the text, refused by code | 1 | 0 |
+| With an answer: "not found", which is wrong | 2 | 1 |
+| With no answer: "not found", which is right | 8 of 8 | 6 of 6 |
+| Not available | 0 | 0 |
+
+- A wrong passage: P02 got POL-01 3.1 and P11 got POL-07 3.2.
+- The refused quote: for N02 the model returned the word "null" as the quote. It counts as "not found", so it is also one of the 8.
+- A wrong "not found": P05 and P19 among the 40, and V01 in `new`.
+
+| Mark over the 40 | Result |
+|---|---|
+| 29 of the 32 with an answer quote a right passage | **Missed** by one: 28 |
+| 7 of the 8 with no answer say "not found" | Met: 8 |
+
+P11 and P19 have no right passage among the five closest, so 30 of 32 was the most that could be reached.
+
+A question took 0.4 to 1.0 seconds on the video card once the model was loaded; the call that loaded it took 15 seconds. The machine was also running containers of another project, so these times are not comparable with other measures.
 
 ### The model of the vectors
 
@@ -171,7 +199,7 @@ The name of the model that made the stored vectors is kept as the comment of the
 
 With `MODEL_MODE=recorded`, no model is called. The vectors of the passages and of the questions come from this file, and the answers of the model from `data/recordings/`. So a first start loads the saved vectors. A passage whose text or model is not the one of a saved vector is logged and stays without a vector, and then the search is not available. A question with no saved vector or no recorded answer is not available either.
 
-The measure of the search (`backend/tests/policies/test_measure.py`) and a replay of the answers (`measure_answers.py`) read this file, so they need no model.
+The measure of the search (`backend/tests/policies/test_measure.py`) and a replay of the answers (`measure_answers.py`) read this file, so they need no model. `test_answer_marks.py` replays `questions` and `new` and fails when a result above changes; the missed mark is an expected failure.
 
 Record the file again after a change to a passage, a question, a prompt or the model. Run this from `backend/`, in the backend's Python environment, with a database and a running Ollama that has the models. `--record-vectors` makes the vectors of every passage and of the three lists, and `--record` saves the answers of the model:
 
