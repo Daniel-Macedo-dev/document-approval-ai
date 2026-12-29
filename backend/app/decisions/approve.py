@@ -9,9 +9,9 @@ from typing import Any
 from sqlmodel import Session, select, text
 
 from app.checks import BUILT, CheckOutput, Facts
-from app.decisions.rules import refusal, visible
+from app.decisions.rules import TURNS_DOWN, refusal, visible
 from app.flow.facts import gather
-from app.flow.store import NOT_RUN, not_run, record_checks
+from app.flow.store import not_run, record_checks
 from app.flow.view import case_view
 from app.models import CheckResult, Decision, DeniedAttempt, Document, User, WorkCase
 from app.schemas.cases import DecisionCreate
@@ -24,6 +24,7 @@ DECIDED = {
     Action.approve: CaseStatus.approved,
     Action.reject: CaseStatus.rejected,
     Action.send_back: CaseStatus.sent_back,
+    Action.pass_to_approver: CaseStatus.waiting_approval,
 }
 
 
@@ -45,11 +46,9 @@ def _same_as_seen(
         rule: _compared(o.result, [f.model_dump(mode="json") for f in o.findings])
         for rule, o in outputs.items()
     }
-    if broken:  # then only what was run, both times, can be compared
-        never = {row.rule for row in stored if row.findings[0]["found"] == NOT_RUN}
-        for rule in broken | never:
-            seen.pop(rule, None)
-            now.pop(rule, None)
+    for rule in broken:  # it cannot be compared; all that runs now is
+        seen.pop(rule, None)
+        now.pop(rule, None)
     return seen == now
 
 
@@ -77,22 +76,31 @@ def _data_of_now(
     """Runs the checks again. A change is saved, and the person must look again.
 
     What cannot be run does not keep a person from turning the case down, but
-    nothing is approved without it.
+    nothing is approved or passed on without it. A change that cannot be saved
+    lets no decision pass.
     """
-    without_it = RefusalCode.not_allowed if action == Action.approve else None
+    without_it = None if action in TURNS_DOWN else RefusalCode.not_allowed
+    # After an error of the database, a savepoint leaves the transaction usable,
+    # with its lock, so that the decision or the refusal can still be written
     try:
-        facts = asyncio.run(gather(session, case))
+        with session.begin_nested():
+            facts = asyncio.run(gather(session, case))
+            if not facts.erp_answered:
+                return RefusalCode.erp_unavailable
+            outputs, broken = _run_what_can(session, facts)
+            same = _same_as_seen(session, case, outputs, broken)
     except Exception:
-        logger.exception("Case %s: its data cannot be gathered", case.id)
+        logger.exception("Case %s: it cannot be checked again", case.id)
         return without_it
-    if not facts.erp_answered:
-        return RefusalCode.erp_unavailable
-    outputs, broken = _run_what_can(session, facts)
     # Equal results are not written again: that would route the case again, and
     # send back one that a reviewer passed on
-    if _same_as_seen(session, case, outputs, broken):
+    if same:
         return without_it if broken else None
-    record_checks(session, case, facts, outputs)
+    try:
+        with session.begin_nested():
+            record_checks(session, case, facts, outputs)
+    except Exception:
+        logger.exception("Case %s: its new results cannot be saved", case.id)
     return RefusalCode.data_changed
 
 

@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"00960\",\n  \"supplier_name\": \"Ferramentas Inventadas Pedra Alta Ltda.\",\n  \"supplier_cnpj\": \"66.777.888/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"18/11/2026\",\n  \"due_dates\": [\n    \"18/12/2026\"\n  ],\n  \"order_numbers\": [\n    \"PO-4530\"\n  ],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"392,00\",\n  \"lines\": [\n    {\n      \"item\": \"FR-08\",\n      \"description\": \"Fresa de topo 8 mm\",\n      \"quantity\": \"4\",\n      \"unit_price\": \"62,00\",\n      \"line_total\": \"248,00\"\n    },\n    {\n      \"item\": \"AL-12\",\n      \"description\": \"Alicate de bico 6 pol.\",\n      \"quantity\": \"12\",\n      \"unit_price\": \"12,00\",\n      \"line_total\": \"144,00\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T18:18:27.7733542Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 3579605700,
+        "load_duration": 4004100,
+        "prompt_eval_count": 773,
+        "prompt_eval_duration": 260250000,
+        "eval_count": 336,
+        "eval_duration": 3253650000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"00960\",\n  \"supplier_name\": \"Ferramentas Inventadas Pedra Alta Ltda.\",\n  \"supplier_cnpj\": \"66.777.888/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"18/11/2026\",\n  \"due_dates\": [\n    \"18/12/2026\"\n  ],\n  \"order_numbers\": [\n    \"PO-4530\"\n  ],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"392,00\",\n  \"lines\": [\n    {\n      \"item\": \"FR-08\",\n      \"description\": \"Fresa de topo 8 mm\",\n      \"quantity\": \"4\",\n      \"unit_price\": \"62,00\",\n      \"line_total\": \"248,00\"\n    },\n    {\n      \"item\": \"AL-12\",\n      \"description\": \"Alicate de bico 6 pol.\",\n      \"quantity\": \"12\",\n      \"unit_price\": \"12,00\",\n      \"line_total\": \"144,00\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T18:18:27.7733542Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 3579605700,
+            "load_duration": 4004100,
+            "prompt_eval_count": 773,
+            "prompt_eval_duration": 260250000,
+            "eval_count": 336,
+            "eval_duration": 3253650000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c306-5e38-7450-abe0-b06eb3a0c89b-0",
+          "usage_metadata": {
+            "input_tokens": 773,
+            "output_tokens": 336,
+            "total_tokens": 1109
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

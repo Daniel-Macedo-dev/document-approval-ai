@@ -87,15 +87,22 @@ def waiting(sender: Person, readings: Readings, reading: Reading) -> str:
 
 
 def pass_on(case_id: str) -> None:
-    """What a reviewer will do: that action is not built yet."""
+    """Moves the case as a reviewer would, but without the rules of passing on, so
+    that also a case that could not be passed on reaches an approver.
+    """
     query = "UPDATE work_case SET status = 'waiting_approval' WHERE id = :id"
     sql(query, id=case_id)
 
 
-def passed_on(sender: Person, readings: Readings, reading: Reading) -> str:
+def for_review(sender: Person, readings: Readings, reading: Reading) -> str:
     case_id = readings.send(sender, reading)
     run_jobs()
     assert sender.case(case_id)["status"] == "waiting_review"
+    return case_id
+
+
+def passed_on(sender: Person, readings: Readings, reading: Reading) -> str:
+    case_id = for_review(sender, readings, reading)
     pass_on(case_id)
     return case_id
 
@@ -168,7 +175,7 @@ def test_the_story_ends_in_one_payable(
 
 
 @pytest.mark.usefixtures("erp")
-def test_a_sender_decides_nothing_and_passing_on_is_not_built(
+def test_a_sender_decides_nothing_and_an_approver_passes_nothing_on(
     client: TestClient, readings: Readings, ana: Person, carla: Person
 ) -> None:
     case_id = waiting(ana, readings, reading_of("inv-12"))
@@ -177,8 +184,7 @@ def test_a_sender_decides_nothing_and_passing_on_is_not_built(
     # Refused by the role, before anybody looks for the case
     assert refused(other.approve(case_id, "seen")) == "not_allowed"
     assert denials(case_id) == ["not_allowed"]
-    r = carla.approve(case_id, action="pass_to_approver")
-    assert (r.status_code, r.json()["code"]) == (501, "not_implemented")
+    assert refused(carla.approve(case_id, action="pass_to_approver")) == "not_allowed"
     assert refused(carla.approve(str(uuid.uuid4()), "seen")) == "not_found"
 
 

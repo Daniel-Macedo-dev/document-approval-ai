@@ -37,7 +37,7 @@ REFUSED = {
     RefusalCode.not_allowed: "You cannot take this decision on this case.",
     RefusalCode.wrong_status: "This case is not waiting for this decision.",
     RefusalCode.own_document: "Nobody approves a document they sent.",
-    RefusalCode.above_limit: "The total is above your approval limit.",
+    RefusalCode.above_limit: "The total is above the approval limit.",
     RefusalCode.data_changed: "The data changed. Look at the case again.",
     RefusalCode.erp_unavailable: "The ERP does not answer. Try again later.",
 }
@@ -111,8 +111,6 @@ def decide_case(
     """
     Record a decision about a case.
     """
-    if body.action == Action.pass_to_approver:
-        not_built()
     if body.action != Action.approve and not (body.reason or "").strip():
         # Not in the schema: whether it is needed depends on the action
         raise RequestValidationError(

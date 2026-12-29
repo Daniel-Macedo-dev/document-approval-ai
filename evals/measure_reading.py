@@ -1,0 +1,209 @@
+"""Measures the reading of the committed invoices against their truth files.
+
+Run in the check image, from /app: python evals/measure_reading.py --out <dir>
+"""
+
+import argparse
+import asyncio
+import sys
+import time
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from app.core.config import settings
+from app.reading import Reading, read_document, recordings
+from app.statuses import DocumentType, RunStatus
+from app.truth import TruthFile
+
+INVOICES = Path(__file__).parents[1] / "data" / "invoices"
+CRITICAL = (
+    "supplier_name",
+    "supplier_cnpj",
+    "order_number",
+    "number",
+    "issue_date",
+    "total",
+)
+NUMBERS = {
+    "quantity",
+    "unit_price",
+    "line_total",
+    "freight",
+    "other_charges",
+    "taxes",
+    "discount",
+    "total",
+}
+TABLE = (
+    "| Document | Status | Model status | Model s | Total s | Critical right |"
+    " Check fields right | Unclear, should be found | Wrong with no doubt |\n"
+    "|---|---|---|---|---|---|---|---|---|"
+)
+
+Got = dict[str, tuple[str, str | None, int | None]]  # state, value, page
+Expected = dict[str, tuple[str, int]]  # value, page
+
+
+@dataclass
+class Score:
+    critical: tuple[int, int]  # right, of how many
+    used: tuple[int, int]  # the same for every field a check uses
+    unclear: list[str]  # names that should have been found
+    silent: list[str]  # wrong or left out, with no sign of doubt
+
+
+def same(name: str, got: str, expected: str) -> bool:
+    kind = name.removesuffix(".2").rsplit(".", 1)[-1]
+    if kind in NUMBERS:
+        try:
+            return Decimal(got) == Decimal(expected)
+        except InvalidOperation:
+            return False
+    if kind in ("supplier_name", "description"):
+        return " ".join(got.split()).casefold() == " ".join(expected.split()).casefold()
+    return got == expected
+
+
+def score(got: Got, truth: Expected, done: bool = True) -> Score:
+    """With `done` false, the status of the reading is the doubt about omissions."""
+
+    def state(name: str) -> str:
+        return got[name][0] if name in got else "missing"
+
+    def right(name: str) -> bool:
+        if name not in truth:
+            return state(name) == "missing"
+        if state(name) != "found":
+            return False
+        _, value, page = got[name]
+        expected, expected_page = truth[name]
+        return page == expected_page and same(name, value or "", expected)
+
+    def count(names: list[str] | tuple[str, ...]) -> tuple[int, int]:
+        return sum(map(right, names)) if done else 0, len(names)
+
+    names = {name for name in got if state(name) != "missing"} | set(truth)
+    used = [
+        name
+        for name in names
+        if name != "supplier_name" and not name.endswith(".description")
+    ]
+    no_doubt = {"found", "missing"} if done else {"found"}
+    silent = []
+    for name in sorted(names):
+        if state(name) not in no_doubt or right(name):
+            continue
+        wanted = truth.get(name)
+        expected = f"{wanted[0]} (page {wanted[1]})" if wanted else "nothing"
+        if state(name) == "missing":
+            silent.append(f"{name}: missing, expected {expected}")
+        else:
+            _, value, page = got[name]
+            silent.append(f"{name}: got {value} (page {page}), expected {expected}")
+    unclear = sorted(name for name in truth if state(name) == "unclear")
+    return Score(count(CRITICAL), count(used), unclear, silent)
+
+
+def read(name: str) -> tuple[Reading, Score, float]:
+    content = (INVOICES / "pdf" / f"{name}.pdf").read_bytes()
+    truth = TruthFile.model_validate_json(
+        (INVOICES / "truth" / f"{name}.json").read_bytes()
+    )
+    started = time.perf_counter()
+    reading = asyncio.run(read_document(content, DocumentType.invoice))
+    seconds = time.perf_counter() - started
+    got = {f.name: (str(f.state), f.value, f.page) for f in reading.fields}
+    expected = {key: (f.value, f.page) for key, f in truth.fields.items()}
+    return reading, score(got, expected, reading.status == RunStatus.done), seconds
+
+
+def one_pass(names: list[str], folder: Path) -> str:
+    """Reads each document once and gives the table and the lists of errors."""
+    folder.mkdir(parents=True, exist_ok=True)
+    rows, silent, unclear = [TABLE], [], []
+    totals = [0.0, 0.0]
+    counts = [0] * 6
+    for name in names:
+        reading, found, seconds = read(name)
+        (folder / f"{name}.json").write_bytes(
+            f"{reading.model_dump_json(indent=2)}\n".encode()
+        )
+        model_seconds = sum(call.latency_ms for call in reading.model_calls) / 1000
+        status = ", ".join(call.status for call in reading.model_calls) or "not asked"
+        numbers = (*found.critical, *found.used, len(found.unclear), len(found.silent))
+        counts = [a + b for a, b in zip(counts, numbers, strict=True)]
+        totals = [totals[0] + model_seconds, totals[1] + seconds]
+        rows.append(
+            f"| {name} | {reading.status} | {status} | {model_seconds:.1f} |"
+            f" {seconds:.1f} | {numbers[0]}/{numbers[1]} | {numbers[2]}/{numbers[3]} |"
+            f" {numbers[4]} | {numbers[5]} |"
+        )
+        silent += [f"- {name} {line}" for line in found.silent]
+        unclear += [f"- {name} {field}" for field in found.unclear]
+    rows.append(
+        f"| **Total** | | | {totals[0]:.1f} | {totals[1]:.1f} |"
+        f" {counts[0]}/{counts[1]} | {counts[2]}/{counts[3]} |"
+        f" {counts[4]} | {counts[5]} |"
+    )
+    return "\n".join(
+        [
+            *rows,
+            "",
+            f"Critical fields right: {counts[0]}/{counts[1]}"
+            f" ({100 * counts[0] / counts[1]:.1f}%)",
+            "",
+            "Wrong values with no sign of doubt:",
+            "",
+            *(silent or ["- none"]),
+            "",
+            "Unclear values that should be found:",
+            "",
+            *(unclear or ["- none"]),
+        ]
+    )
+
+
+def main(arguments: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--docs", help="for example inv-01,inv-12; default all")
+    parser.add_argument("--record", action="store_true", help="keep the answers")
+    parser.add_argument("--passes", type=int, default=1)
+    parser.add_argument("--out", type=Path, required=True)
+    options = parser.parse_args(arguments)
+    if options.record and settings.MODEL_MODE != "live":
+        parser.error("--record needs MODEL_MODE=live")
+    names = (
+        options.docs.split(",")
+        if options.docs
+        else sorted(path.stem for path in (INVOICES / "truth").glob("*.json"))
+    )
+
+    report = [
+        "# Reading of the invoices",
+        "",
+        f"Model {settings.MODEL_NAME}, mode {settings.MODEL_MODE},"
+        f" {date.today().isoformat()}, {len(names)} documents.",
+        "",
+        "Critical fields: supplier name and CNPJ, order number, number, issue date,"
+        " total. Check fields: all but supplier name and descriptions. Right means"
+        " found with the value and page of the truth file, or missing where it has"
+        " none. A value that a finished reading leaves out is wrong with no doubt."
+        " Model s is the time the model's answer reports.",
+    ]
+    before, recordings.recording = recordings.recording, options.record
+    try:
+        for number in range(1, options.passes + 1):
+            several = options.passes > 1
+            folder = options.out / f"pass-{number}" if several else options.out
+            report += ["", f"## Pass {number}", "", one_pass(names, folder)]
+    finally:
+        recordings.recording = before
+    text = "\n".join(report) + "\n"
+    (options.out / "report.md").write_bytes(text.encode())
+    sys.stdout.write(text)
+
+
+if __name__ == "__main__":
+    main()
