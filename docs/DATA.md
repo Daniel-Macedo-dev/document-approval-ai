@@ -107,6 +107,8 @@ The documents in the order they are received: all contracts and amendments, then
 
 K8 of a delivery sheet has no `fail` in the rules: more than 40 item lines is `cannot_check`.
 
+The lines of a sheet are read by code from the named `columns` (`backend/app/reading/sheet.py`), with no model. A column or a header row that the sheet does not have is refused. The lines are the rows after the last header row, without total rows, empty rows, footer labels and notes. A row with no quantity is a line only if no blank row comes before it in the table. A formula is never run: its saved result is read, and without one the value is `unclear`.
+
 ## Reproducibility
 
 The same sources and seed give equal truth files, page text, page pictures and also equal PDF and workbook bytes: the creation date of the DANFE is fixed, WeasyPrint writes no date and gets a fixed identifier, the dates inside a workbook are fixed after saving, and Faker (names of contact people) is seeded per document. This holds for one built image. A newer base image or system package (Pango, HarfBuzz, fonts) can change the bytes or the pictures; `check.sh data` then reports the committed set as out of date, and the difference has to be looked at before it is committed.
