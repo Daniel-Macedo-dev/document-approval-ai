@@ -172,6 +172,33 @@ def test_the_command_makes_the_vectors(
     assert missing(session) == 0
 
 
+def test_the_command_says_that_the_vectors_made_before_a_stop_are_kept(
+    database: Engine,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.policies import __main__ as command
+
+    before = missing(session)
+    answers = iter([MADE])
+
+    def embed(_prompt: str) -> list[float]:
+        if made := next(answers, None):
+            return made
+        raise ConnectionError("refused")
+
+    monkeypatch.setattr(settings, "MODEL_MODE", "live")
+    monkeypatch.setattr(command, "engine", database)
+    monkeypatch.setattr(policies, "embed_with_model", embed)
+
+    command.main()
+
+    assert missing(session) == before - 1
+    assert "those already made are kept" in caplog.text
+    assert "No policy vectors were made" not in caplog.text
+
+
 def test_the_command_ends_well_with_the_model_off(
     session: Session,
     scratch_url: str,
