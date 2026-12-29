@@ -1,4 +1,8 @@
-"""What reading a document gives. Only invoices are read so far."""
+"""What reading a document gives.
+
+Invoices are read, and of a contract its number and parties so far. Amendments are
+not read yet.
+"""
 
 from typing import Literal
 
@@ -35,8 +39,12 @@ async def read_document(content: bytes, type: DocumentType) -> Reading:
 
     Raises nothing for a bad document: the status of the reading says it.
     """
-    if type != DocumentType.invoice:
-        raise NotImplementedError
-    from app.reading.invoice import read_invoice  # it needs the types above
+    # Imported here, as both readers need the types above
+    from app.reading.contract import read_contract
+    from app.reading.invoice import read_invoice
 
-    return await read_invoice(content)
+    if type == DocumentType.invoice:
+        return await read_invoice(content)
+    if type == DocumentType.contract:
+        return await read_contract(content)
+    raise NotImplementedError

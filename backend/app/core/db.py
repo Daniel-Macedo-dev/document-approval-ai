@@ -2,7 +2,10 @@ import logging
 
 from sqlmodel import Session, create_engine, select
 
-from app import crud
+from app import (
+    crud,
+    history,  # noqa: F401  (every session then records its author)
+)
 from app.core.config import settings
 from app.models import User, UserCreate
 from app.statuses import Role

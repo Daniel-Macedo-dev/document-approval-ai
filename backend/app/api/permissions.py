@@ -5,9 +5,11 @@ from contextlib import suppress
 from typing import NoReturn
 
 from fastapi import Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security.utils import get_authorization_scheme_param
 
-from app.api.deps import SessionDep, get_current_user, login_problem
+from app import history
+from app.api.deps import SessionDep, login_problem, read_user
 from app.api.refusal import Refused
 from app.core.config import settings
 from app.models import DeniedAttempt, User, WorkCase
@@ -77,7 +79,23 @@ def refuse(session: SessionDep, request: Request, person: User) -> NoReturn:
     raise Refused(RefusalCode.not_allowed, "The user doesn't have enough privileges")
 
 
-def check_permission(request: Request, session: SessionDep) -> None:
+def _admit(
+    session: SessionDep, request: Request, token: str, roles: frozenset[Role]
+) -> str:
+    """The id of who asks, or the refusal. One turn of the thread pool for both:
+    waiting for a second one while holding a connection can block every request."""
+    person = read_user(session, token)
+    person_id = str(person.id)
+    if person.role not in roles:
+        history.actor.set(person_id)
+        refuse(session, request, person)
+    return person_id
+
+
+async def check_permission(request: Request, session: SessionDep) -> None:
+    # A pipelined request can start with a copy of the context of the one before
+    # it: nobody is the author until this request's login is read
+    history.actor.set("platform")
     roles = PERMISSIONS.get(_route_of(request), frozenset())
     if roles is None:  # PUBLIC
         return
@@ -86,6 +104,5 @@ def check_permission(request: Request, session: SessionDep) -> None:
     scheme, token = get_authorization_scheme_param(header)
     if scheme.lower() != "bearer" or not token:
         raise login_problem("Not authenticated")
-    person = get_current_user(session, token)
-    if person.role not in roles:
-        refuse(session, request, person)
+    person_id = await run_in_threadpool(_admit, session, request, token, roles)
+    history.actor.set(person_id)  # the thread had a copy of the context
