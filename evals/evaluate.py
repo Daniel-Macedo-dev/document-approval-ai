@@ -178,7 +178,14 @@ def summarize(result: dict[str, Any]) -> int:
         for key, line in lines.items():
             missed = missed or line["status"] == "missed"
             counts = f" {line['right']}/{line['of']}" if "of" in line else ""
+            if "count" in line:
+                counts = f" {line['count']}"
+            if "median" in line:
+                counts = f" median {line['median']}, slowest 5% "
+                counts += f"{line['slowest_5_percent']}"
             sys.stdout.write(f"{prefix}{key}: {line['status']}{counts}\n")
+            for name, value in line.get("values", {}).items():
+                sys.stdout.write(f"silent {prefix}{name}: {value['value']}\n")
             for name, fields in line.get("misses", {}).items():
                 sys.stdout.write(f"miss {prefix}{name} {key}: {', '.join(fields)}\n")
     for name, found in sorted(result["problems"].items()):

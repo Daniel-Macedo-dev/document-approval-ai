@@ -148,11 +148,14 @@ def test_an_unknown_field_state_counts_as_unclear(
 
 
 def test_the_committed_invoices_meet_the_measured_lines(
-    evaluate: ModuleType, tmp_path: Path
+    evaluate: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     code, result = run(evaluate, tmp_path)
 
     assert code == 0
+    printed = capsys.readouterr().out
+    assert "invoice silent_values: published 0\n" in printed
+    assert "invoice seconds: published median " in printed
     assert len(result["documents"]["invoice"]) == 30
     invoice = result["kinds"]["invoice"]["lines"]
     assert invoice["critical_fields"]["status"] == "met"
