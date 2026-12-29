@@ -53,12 +53,12 @@
     "planted_faults_sent_as_consistent": {
       "title": "Documents with a planted fault sent on as consistent",
       "at_most": 0,
-      "measured": false
+      "measured": true
     },
     "good_documents_sent_to_a_person": {
       "title": "Good documents sent to a person without need",
       "at_most_percent": 20,
-      "measured": false
+      "measured": true
     },
     "policy_right_passage": {
       "title": "Policy questions by quoted answer: right passage",
