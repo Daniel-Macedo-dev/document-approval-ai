@@ -103,6 +103,15 @@ A check result holds one finding also on `pass`, so that the screen can show the
 | K8 | `due_too_early`, `end_before_start`, `price_not_above_zero`, `negative_term` |
 | any, on `cannot_check` | `data_missing`, `data_unclear`, `erp_unavailable`, `model_error`, `order_not_valid` (K2 is not `pass`), `no_supplier`, `no_delivery_record`, `no_contract_price`, `contracts_disagree`, `more_than_one_due_date`, `pages_not_read`, `too_many_items`, `no_approved_contract` |
 
+The names inside `expected`, `found` and `difference` in K1, K3, K4 and K7. On `cannot_check`, `found` is `missing` (what is not known) and `difference` is empty. The reason code carries words such as "inactive" or "same file".
+
+| Check | `expected` | `found` | `difference` |
+|---|---|---|---|
+| K1 | `supplier` (`active`); `recipient_cnpj` | `supplier_cnpj`, `supplier_name`, `status`; `recipient_cnpj` | |
+| K3 | `line` and `line_total`, or `total` | `line_total`, `total`, or the negative field | `amount` |
+| K4 | `item`, `up_to`, `ordered`, `delivered` (invoice, when fully known), `already_counted`; `items` on a pass of several | `item`, `quantity`, `sum`; `line` and `quantity` of zero or less; `items` | `units` |
+| K7 | `earlier_documents` | the earlier case: `case_id`, `number`, `received_at`, `status`; or the payable: `payable_id`, `number`, `amount`, `payment_date`; on a pass `earlier_documents`, `number` | |
+
 Two notes on these tables:
 
 - The record of changes will come from a library, PostgreSQL-Audit, not from hand-written code. A database permission will let the application add to the record but not change or delete it. The owner of the database still could.

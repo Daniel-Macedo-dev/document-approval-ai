@@ -171,7 +171,6 @@ def test_the_reader_and_the_checks_are_only_types() -> None:
     from app import checks, reading
     from app.statuses import CheckOutcome, DocumentType
 
-    assert checks.BUILT == {}
     with pytest.raises(ValueError, match="findings"):
         checks.CheckOutput(result=CheckOutcome.pass_, findings=[])
     with pytest.raises(NotImplementedError):
