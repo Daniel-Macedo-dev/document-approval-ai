@@ -6,7 +6,7 @@ Run from the repository root. They need only Docker, Git and Bash (Git Bash on W
 
 | Command | What it checks |
 |---|---|
-| `bash scripts/check.sh lint` | ruff, mypy, ty, Biome and the text checks |
+| `bash scripts/check.sh lint` | ruff, mypy, ty, Biome, the translations and the text checks |
 | `bash scripts/check.sh backend` | migrations on an empty database, `alembic check`, pytest with at least 90% coverage |
 | `bash scripts/check.sh web` | TypeScript and the production build |
 | `bash scripts/check.sh e2e` | health route, front page and browser tests |
@@ -16,6 +16,8 @@ Run from the repository root. They need only Docker, Git and Bash (Git Bash on W
 | `bash scripts/check.sh all` | all of the above, stopping at the first failure |
 
 The checks use their own Compose project and remove its containers and volumes at the end.
+
+`bash scripts/check.sh shots [page]` captures the screens into `shots/` (ignored by Git), at 390 and 1440 px, light and dark. It is not a check and not part of `all`. A new screen adds a line to the list in `frontend/tests/shots.pages.ts`; no task writes its own capture script.
 
 ## Layout
 
@@ -39,6 +41,7 @@ The checks use their own Compose project and remove its containers and volumes a
 - A change to a database model needs a migration.
 - Never add `.env` to Git. A new setting goes into `.env.example` with an invented development value.
 - Money is decimal: never use `float`.
+- Every text on screen lives in `frontend/src/i18n/locales`, in Portuguese and in English.
 - Use fictitious data only. No real company or person.
 - Keep the skills in `.agents/skills/` in step with the locked package versions. They are real copies, not links: after an upgrade, refresh them with library-skills 0.0.23 and `--copy`.
 
@@ -46,3 +49,4 @@ The checks use their own Compose project and remove its containers and volumes a
 
 - [docs/WORKING_PAGE.md](docs/WORKING_PAGE.md): the planned product, its rules and shared contracts.
 - [docs/TOOLS.md](docs/TOOLS.md): tools in use, planned, later and rejected.
+- [docs/DESIGN.md](docs/DESIGN.md): the look of the screens, its tokens and what we do not do.
