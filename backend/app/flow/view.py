@@ -31,6 +31,7 @@ from app.schemas.cases import (
     CasePayable,
     CaseRow,
     CaseRun,
+    Explanation,
     FailedCheck,
     FindingContract,
     Passage,
@@ -40,14 +41,15 @@ from app.statuses import CaseStatus, Finding, Reason, Rule
 
 logger = logging.getLogger(__name__)
 # Not part of what was seen: they depend on the person or on the ERP answering
-NOT_SEEN = {"seen_fingerprint", "allowed_actions", "supplier_name", "payable"}
+NOT_SEEN = {
+    "seen_fingerprint",
+    "allowed_actions",
+    "supplier_name",
+    "payable",
+    "explanation",  # it may be stored after the page was opened
+}
 # The sections of K7 that tell the status of the earlier case, and their plain ones
 WITHOUT_STATUS = {"3.1": "2.1", "3.2": "2.2"}
-
-
-def _checks(session: Session, run_id: uuid.UUID | None) -> list[CheckResult]:
-    query = select(CheckResult).where(CheckResult.run_id == run_id)
-    return list(session.exec(query.order_by(col(CheckResult.rule))))
 
 
 def _finding(session: Session, stored: dict[str, object]) -> CaseFinding:
@@ -74,6 +76,19 @@ def _finding(session: Session, stored: dict[str, object]) -> CaseFinding:
         ),
         contract=contract,
     )
+
+
+def case_checks(session: Session, run_id: uuid.UUID | None) -> list[CaseCheck]:
+    """The checks of a run as the screen shows them, K1 to K8."""
+    query = select(CheckResult).where(CheckResult.run_id == run_id)
+    return [
+        CaseCheck(
+            rule=row.rule,
+            result=row.result,
+            findings=[_finding(session, f) for f in row.findings],
+        )
+        for row in session.exec(query.order_by(col(CheckResult.rule)))
+    ]
 
 
 def _by_number(reason: str | None, found: Mapping[str, object]) -> bool:
@@ -130,16 +145,11 @@ def case_view(session: Session, case: WorkCase, user: User) -> Case:
         total=case.total,
         document=CaseDocument.model_validate(document, from_attributes=True),
         fields=reading.fields,
-        checks=[
-            CaseCheck(
-                rule=row.rule,
-                result=row.result,
-                findings=[_finding(session, f) for f in row.findings],
-            )
-            for row in _checks(session, case.current_run_id)
-        ],
+        checks=case_checks(session, case.current_run_id),
         hidden_text=reading.hidden_text,
-        explanation=None,
+        explanation=Explanation.model_validate(run.explanation)
+        if run and run.explanation
+        else None,
         run=CaseRun.model_validate(run, from_attributes=True) if run else None,
         payable=None,
         sheet_columns=None,
