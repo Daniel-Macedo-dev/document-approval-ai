@@ -8,6 +8,7 @@ import {
   superuserToken,
   switchOffUser,
 } from "./utils/adminApi.ts"
+import { baseURL } from "./utils/baseUrl.ts"
 import { randomEmail, randomPassword } from "./utils/random.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -283,7 +284,7 @@ test("A deleted user is sent to /login", async ({ page }) => {
 
 const setSuperuser = async (userId: string, isSuperuser: boolean) => {
   await UsersService.updateUser({
-    baseURL: process.env.PLAYWRIGHT_BASE_URL,
+    baseURL,
     auth: await superuserToken(),
     path: { user_id: userId },
     body: { is_superuser: isSuperuser },

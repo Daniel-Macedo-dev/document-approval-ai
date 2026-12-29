@@ -1,7 +1,6 @@
 import { LoginService, UsersService } from "../../src/client"
 import { firstSuperuser, firstSuperuserPassword } from "../config.ts"
-
-const baseURL = process.env.PLAYWRIGHT_BASE_URL
+import { baseURL } from "./baseUrl.ts"
 
 export const superuserToken = async () => {
   const { data } = await LoginService.loginAccessToken({

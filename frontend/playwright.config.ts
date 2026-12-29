@@ -1,7 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import 'dotenv/config'
-
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5173'
+import { baseURL } from './tests/utils/baseUrl.ts'
 
 /**
  * Read environment variables from file.
