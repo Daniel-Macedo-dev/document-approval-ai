@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"000451\",\n  \"supplier_name\": \"Elétrica Fictícia Rio Claro ME\",\n  \"supplier_cnpj\": \"55.666.777/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"14/10/2026\",\n  \"due_dates\": [\"04/11/2026\"],\n  \"order_numbers\": [\"PO-4599\"],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"2.721,30\",\n  \"lines\": [\n    {\n      \"item\": \"CB-25\",\n      \"description\": \"Cabo flexível 2,5 mm², rolo\",\n      \"quantity\": \"12\",\n      \"unit_price\": \"189,90\",\n      \"line_total\": \"2.278,80\"\n    },\n    {\n      \"item\": \"DJ-20\",\n      \"description\": \"Disjuntor monopolar 20 A\",\n      \"quantity\": \"30\",\n      \"unit_price\": \"14,75\",\n      \"line_total\": \"442,50\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T03:46:52.8124328Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 3951797100,
+        "load_duration": 4000300,
+        "prompt_eval_count": 799,
+        "prompt_eval_duration": 260142000,
+        "eval_count": 339,
+        "eval_duration": 3661750000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"000451\",\n  \"supplier_name\": \"Elétrica Fictícia Rio Claro ME\",\n  \"supplier_cnpj\": \"55.666.777/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"issue_date\": \"14/10/2026\",\n  \"due_dates\": [\"04/11/2026\"],\n  \"order_numbers\": [\"PO-4599\"],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"2.721,30\",\n  \"lines\": [\n    {\n      \"item\": \"CB-25\",\n      \"description\": \"Cabo flexível 2,5 mm², rolo\",\n      \"quantity\": \"12\",\n      \"unit_price\": \"189,90\",\n      \"line_total\": \"2.278,80\"\n    },\n    {\n      \"item\": \"DJ-20\",\n      \"description\": \"Disjuntor monopolar 20 A\",\n      \"quantity\": \"30\",\n      \"unit_price\": \"14,75\",\n      \"line_total\": \"442,50\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T03:46:52.8124328Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 3951797100,
+            "load_duration": 4000300,
+            "prompt_eval_count": 799,
+            "prompt_eval_duration": 260142000,
+            "eval_count": 339,
+            "eval_duration": 3661750000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2bfe8-6797-71a4-932a-11339a3783c6-0",
+          "usage_metadata": {
+            "input_tokens": 799,
+            "output_tokens": 339,
+            "total_tokens": 1138
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
