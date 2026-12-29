@@ -749,16 +749,24 @@ def test_a_wrapped_description_that_took_the_quantity_cell_is_doubted(
     assert line_states(reading, "description", *NUMBERS) == ["unclear"] * 3 + [total]
 
 
-@pytest.mark.parametrize("quantity_y", [680, 674, 656])
+@pytest.mark.parametrize(
+    ("quantity_y", "numbers"),
+    [
+        (680, FieldState.found),
+        # More than half a letter height off its money: doubt, so a person looks
+        (674, FieldState.unclear),
+        (656, FieldState.found),
+    ],
+)
 def test_a_wrapped_description_alone_is_found(
-    model: FakeModel, quantity_y: float
+    model: FakeModel, quantity_y: float, numbers: FieldState
 ) -> None:
     model.reply = answer(lines=line(1)[:1])
 
     reading = read(wrapped_row(quantity_y, (390, "18,9000"), (480, "680,40")))
 
     assert line_states(reading, "description", "unit_price", "line_total") == (
-        [FieldState.found] * 3
+        [FieldState.found] + [numbers] * 2
     )
 
 
@@ -1027,6 +1035,71 @@ def test_numbers_of_two_heights_are_not_one_row(
     reading = read(make_pdf(page))
 
     assert line_states(reading, *doubted) == [FieldState.unclear] * len(doubted)
+
+
+# A second value in the cell of the unit price or of the line total, on a row
+# whose numbers are centred between the two lines of its description
+@pytest.mark.parametrize(
+    ("size", "cells", "item", "description", "price", "total", "doubted"),
+    [
+        (
+            10,
+            [
+                (40, 650, "P-204"),
+                (110, 656, "Flange usinada"),
+                (110, 644, "modelo pesado"),
+                (300, 650, "36 cx"),
+                (390, 656, "18,9000"),
+                (390, 644, "122,47"),
+                (480, 650, "680,40"),
+            ],
+            "P-204",
+            "Flange usinada modelo pesado",
+            "122,47",
+            "680,40",
+            "unit_price",
+        ),
+        (
+            8,
+            [
+                (110, 656, "Flange"),
+                (110, 644, "pesada"),
+                (300, 656, "36 cx"),
+                (390, 650, "18,90"),
+                (480, 656, "680,40"),
+                (440, 644, "ICMS"),
+                (480, 644, "122,47"),
+            ],
+            None,
+            "Flange pesada",
+            "18,90",
+            "122,47",
+            "line_total",
+        ),
+    ],
+)
+def test_a_second_value_in_a_cell_of_a_centred_row_is_unclear(
+    model: FakeModel,
+    size: float,
+    cells: list[tuple[float, float, str]],
+    item: str | None,
+    description: str,
+    price: str,
+    total: str,
+    doubted: str,
+) -> None:
+    row = {
+        "item": item,
+        "description": description,
+        "quantity": "36 cx",
+        "unit_price": price,
+        "line_total": total,
+    }
+    model.reply = answer(lines=[row])
+
+    reading = read(make_pdf([Write(x, y, words, size) for x, y, words in cells]))
+
+    assert line_states(reading, doubted) == [FieldState.unclear]
 
 
 @pytest.mark.parametrize("second_row", [False, True])

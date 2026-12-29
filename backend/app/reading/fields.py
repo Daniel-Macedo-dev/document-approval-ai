@@ -115,7 +115,7 @@ def _in_order(places: dict[str, list[Place]], names: list[str]) -> dict[str, Pla
         for chain in product(*(places[name] for name in names))
         if chain
         and all(
-            left.x < right.x and abs(left.y - right.y) <= 0.8 * left.size
+            left.x < right.x and abs(left.y - right.y) <= 0.5 * left.size
             for left, right in pairwise(chain)
         )
     )
