@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 16mm; }
+  body { font: 9.5pt "DejaVu Sans Mono", monospace; color: #2b1d0e; }
+  .frame { border: 2px dashed #8a5a2b; padding: 14px; }
+  h1 { font-size: 12pt; margin: 0 0 4px; }
+  p { margin: 2px 0; }
+  .title { border-top: 2px dashed #8a5a2b; border-bottom: 2px dashed #8a5a2b; margin: 12px 0; padding: 8px 0; font-size: 13pt; font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { border-bottom: 1px dotted #8a5a2b; padding: 6px 3px; text-align: left; }
+  .n { text-align: right; white-space: nowrap; }
+  .total { background: #f3e6d5; padding: 10px; margin-top: 16px; font-size: 13pt; display: flex; justify-content: space-between; }
+  .foot { margin-top: 30px; font-size: 8pt; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <h1>{{ supplier.name }}</h1>
+  <p>{{ supplier.place[0] }} - {{ supplier.place[1] }}</p>
+  <p>{{ supplier.place[2] }}/{{ supplier.place[3] }}</p>
+  <p>C.N.P.J. {{ f.supplier_cnpj }}</p>
+  <div class="title">NOTA DE VENDA No. {{ f.number }}</div>
+  <p>Data ........: {{ f.issue_date }}</p>
+  <p>Vencimento ..: {{ f.due_date }}</p>
+  <p>Pedido ......: {{ f.order_number }}</p>
+  <p>Comprador ...: {{ recipient.name }}</p>
+  <p>C.N.P.J. ....: {{ f.recipient_cnpj }}</p>
+  <table>
+    <thead>
+      <tr><th>CODIGO</th><th>DESCRICAO</th><th class="n">QTDE</th><th class="n">UNIT</th><th class="n">TOTAL</th></tr>
+    </thead>
+    <tbody>
+      {% for line in lines %}
+      <tr><td>{{ line.item }}</td><td>{{ line.description }}</td><td class="n">{{ line.quantity }}</td><td class="n">{{ line.unit_price }}</td><td class="n">{{ line.line_total }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="total"><span>TOTAL GERAL R$</span><span>{{ f.total }}</span></div>
+  <p class="foot">Separado por {{ contact }}. Conferir volumes na entrega.</p>
+</div>
+</body>
+</html>

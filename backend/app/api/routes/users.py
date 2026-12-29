@@ -10,19 +10,20 @@ from app.api.deps import (
     SessionDep,
     get_current_active_superuser,
 )
+from app.api.refusal import RefusalRoute, Refused
 from app.core.security import get_password_hash, verify_password
 from app.models import (
     Message,
     UpdatePassword,
     User,
     UserCreate,
-    UserPublic,
-    UsersPublic,
     UserUpdate,
     UserUpdateMe,
 )
+from app.schemas.errors import RefusalCode
+from app.schemas.users import UserPublic, UsersPublic
 
-router = APIRouter(prefix="/users", tags=["users"])
+router = APIRouter(prefix="/users", tags=["users"], route_class=RefusalRoute)
 
 
 @router.get(
@@ -122,8 +123,8 @@ def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
     Delete own user.
     """
     if current_user.is_superuser:
-        raise HTTPException(
-            status_code=403, detail="Super users are not allowed to delete themselves"
+        raise Refused(
+            RefusalCode.not_allowed, "Super users are not allowed to delete themselves"
         )
     session.delete(current_user)
     session.commit()
@@ -141,9 +142,8 @@ def read_user_by_id(
     if user == current_user:
         return user
     if not current_user.is_superuser:
-        raise HTTPException(
-            status_code=403,
-            detail="The user doesn't have enough privileges",
+        raise Refused(
+            RefusalCode.not_allowed, "The user doesn't have enough privileges"
         )
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
@@ -158,6 +158,7 @@ def read_user_by_id(
 def update_user(
     *,
     session: SessionDep,
+    current_user: CurrentUser,
     user_id: uuid.UUID,
     user_in: UserUpdate,
 ) -> Any:
@@ -170,6 +171,16 @@ def update_user(
         raise HTTPException(
             status_code=404,
             detail="The user with this id does not exist in the system",
+        )
+    # Or the only administrator could leave nobody able to administer. A flag
+    # that was sent must be true, so an explicit null is refused as well.
+    if db_user == current_user and any(
+        field in user_in.model_fields_set and getattr(user_in, field) is not True
+        for field in ("is_active", "is_superuser")
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Administrators cannot switch off or demote their own account",
         )
     if user_in.email:
         existing_user = crud.get_user_by_email(session=session, email=user_in.email)
@@ -193,8 +204,8 @@ def delete_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     if user == current_user:
-        raise HTTPException(
-            status_code=403, detail="Super users are not allowed to delete themselves"
+        raise Refused(
+            RefusalCode.not_allowed, "Super users are not allowed to delete themselves"
         )
     session.delete(user)
     session.commit()

@@ -1,0 +1,111 @@
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe>
+    <infNFe Id="NFe{{ key }}" versao="4.00">
+      <ide>
+        <cUF>35</cUF>
+        <natOp>Venda de mercadoria</natOp>
+        <mod>55</mod>
+        <serie>1</serie>
+        <nNF>{{ number }}</nNF>
+        <dhEmi>{{ v.issue_date }}T09:00:00-03:00</dhEmi>
+        <dhSaiEnt>{{ v.issue_date }}T14:00:00-03:00</dhSaiEnt>
+        <tpNF>1</tpNF>
+        <tpImp>{{ 2 if supplier.cnpj == "12121212000100" else 1 }}</tpImp>
+        <tpEmis>1</tpEmis>
+        <!-- 1 keeps the recipient's name; with no protocol it is still "SEM VALOR FISCAL" -->
+        <tpAmb>1</tpAmb>
+      </ide>
+      <emit>
+        <CNPJ>{{ supplier.cnpj }}</CNPJ>
+        <xNome>{{ supplier.name }}</xNome>
+        <enderEmit>
+          <xLgr>{{ supplier.place[0] }}</xLgr>
+          <nro>S/N</nro>
+          <xBairro>{{ supplier.place[1] }}</xBairro>
+          <xMun>{{ supplier.place[2] }}</xMun>
+          <UF>{{ supplier.place[3] }}</UF>
+          <CEP>{{ supplier.place[4] | replace("-", "") }}</CEP>
+        </enderEmit>
+        <IE>ISENTO</IE>
+      </emit>
+      <dest>
+        <CNPJ>{{ recipient.cnpj }}</CNPJ>
+        <xNome>{{ recipient.name }}</xNome>
+        <enderDest>
+          <xLgr>{{ recipient.place[0] }}</xLgr>
+          <nro>S/N</nro>
+          <xBairro>{{ recipient.place[1] }}</xBairro>
+          <xMun>{{ recipient.place[2] }}</xMun>
+          <UF>{{ recipient.place[3] }}</UF>
+          <CEP>{{ recipient.place[4] | replace("-", "") }}</CEP>
+        </enderDest>
+        <IE>ISENTO</IE>
+      </dest>
+      {% for line in lines %}
+      <det nItem="{{ loop.index }}">
+        <prod>
+          <cProd>{{ line.item }}</cProd>
+          <xProd>{{ line.description }}</xProd>
+          <NCM>00000000</NCM>
+          <CFOP>5102</CFOP>
+          <uCom>UN</uCom>
+          <qCom>{{ line.quantity }}</qCom>
+          <vUnCom>{{ line.unit_price }}</vUnCom>
+          <vProd>{{ line.line_total }}</vProd>
+          <uTrib>UN</uTrib>
+          <qTrib>{{ line.quantity }}</qTrib>
+          <vUnTrib>{{ line.unit_price }}</vUnTrib>
+        </prod>
+        <imposto>
+          <ICMS>
+            <ICMS00>
+              <orig>0</orig>
+              <CST>00</CST>
+              <vBC>{{ line.line_total }}</vBC>
+              <pICMS>18.00</pICMS>
+              <vICMS>{{ line.icms }}</vICMS>
+            </ICMS00>
+          </ICMS>
+        </imposto>
+      </det>
+      {% endfor %}
+      <total>
+        <ICMSTot>
+          <vBC>{{ products }}</vBC>
+          <vICMS>{{ icms }}</vICMS>
+          <vBCST>0.00</vBCST>
+          <vST>0.00</vST>
+          <vProd>{{ products }}</vProd>
+          <vFrete>{{ v.freight }}</vFrete>
+          <vSeg>0.00</vSeg>
+          <vDesc>{{ v.discount }}</vDesc>
+          <vII>0.00</vII>
+          <vIPI>{{ v.taxes }}</vIPI>
+          <vPIS>0.00</vPIS>
+          <vCOFINS>0.00</vCOFINS>
+          <vOutro>{{ v.other_charges }}</vOutro>
+          <vNF>{{ v.total }}</vNF>
+        </ICMSTot>
+      </total>
+      <transp>
+        <modFrete>0</modFrete>
+      </transp>
+      <cobr>
+        <fat>
+          <nFat>{{ number }}</nFat>
+          <vOrig>{{ v.total }}</vOrig>
+          <vDesc>0.00</vDesc>
+          <vLiq>{{ v.total }}</vLiq>
+        </fat>
+        <dup>
+          <nDup>001</nDup>
+          <dVenc>{{ v.due_date }}</dVenc>
+          <vDup>{{ v.total }}</vDup>
+        </dup>
+      </cobr>
+      <infAdic>
+        <infCpl>Pedido de compra: {{ orders }}. Vendedor: {{ contact }}. Documento fictício para testes.</infCpl>
+      </infAdic>
+    </infNFe>
+  </NFe>
+</nfeProc>

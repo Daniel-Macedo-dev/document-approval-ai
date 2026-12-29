@@ -1,0 +1,141 @@
+{
+  "$defs": {
+    "CheckOutcome": {
+      "enum": ["pass", "fail", "cannot_check"],
+      "title": "CheckOutcome",
+      "type": "string"
+    },
+    "DocumentType": {
+      "enum": ["invoice", "contract", "amendment", "delivery_sheet"],
+      "title": "DocumentType",
+      "type": "string"
+    },
+    "Rule": {
+      "enum": ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"],
+      "title": "Rule",
+      "type": "string"
+    },
+    "SheetColumns": {
+      "additionalProperties": false,
+      "description": "Where the lines of a sheet are.",
+      "properties": {
+        "item": {
+          "pattern": "^[A-Z]+$",
+          "title": "Item",
+          "type": "string"
+        },
+        "description": {
+          "pattern": "^[A-Z]+$",
+          "title": "Description",
+          "type": "string"
+        },
+        "quantity": {
+          "pattern": "^[A-Z]+$",
+          "title": "Quantity",
+          "type": "string"
+        },
+        "header_rows": {
+          "items": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Header Rows",
+          "type": "array"
+        }
+      },
+      "required": ["item", "description", "quantity", "header_rows"],
+      "title": "SheetColumns",
+      "type": "object"
+    },
+    "TruthField": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "original_text": {
+          "title": "Original Text",
+          "type": "string"
+        },
+        "cell": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]+[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cell"
+        }
+      },
+      "required": ["value", "page", "original_text"],
+      "title": "TruthField",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "$ref": "#/$defs/DocumentType"
+    },
+    "fields": {
+      "additionalProperties": {
+        "$ref": "#/$defs/TruthField"
+      },
+      "title": "Fields",
+      "type": "object"
+    },
+    "columns": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SheetColumns"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "planted_faults": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Planted Faults",
+      "type": "array"
+    },
+    "expected_checks": {
+      "additionalProperties": {
+        "$ref": "#/$defs/CheckOutcome"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Rule"
+      },
+      "title": "Expected Checks",
+      "type": "object"
+    },
+    "expected_route": {
+      "enum": ["waiting_approval", "waiting_review"],
+      "title": "Expected Route",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "fields",
+    "planted_faults",
+    "expected_checks",
+    "expected_route"
+  ],
+  "title": "TruthFile",
+  "type": "object"
+}

@@ -120,7 +120,10 @@ def test_get_existing_user_permissions_error(
         headers=normal_user_token_headers,
     )
     assert r.status_code == 403
-    assert r.json() == {"detail": "The user doesn't have enough privileges"}
+    assert r.json() == {
+        "code": "not_allowed",
+        "detail": "The user doesn't have enough privileges",
+    }
 
 
 def test_get_non_existing_user_permissions_error(
@@ -134,7 +137,10 @@ def test_get_non_existing_user_permissions_error(
         headers=normal_user_token_headers,
     )
     assert r.status_code == 403
-    assert r.json() == {"detail": "The user doesn't have enough privileges"}
+    assert r.json() == {
+        "code": "not_allowed",
+        "detail": "The user doesn't have enough privileges",
+    }
 
 
 def test_create_user_existing_username(

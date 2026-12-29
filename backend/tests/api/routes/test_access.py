@@ -3,12 +3,14 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import jwt
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, func, select
 
+from app import crud
 from app.core import security
 from app.core.config import settings
-from app.models import User
+from app.models import User, UserCreate
 from tests.utils.user import user_authentication_headers
 from tests.utils.utils import (
     get_superuser_token_headers,
@@ -50,7 +52,7 @@ def test_login_older_than_eight_hours_is_refused(client: TestClient) -> None:
 
     r = client.get(f"{settings.API_V1_STR}/users/me", headers=headers)
 
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
 def test_fresh_login_expires_in_eight_hours(client: TestClient) -> None:
@@ -80,7 +82,7 @@ def test_deleted_user_is_refused_like_a_bad_token(
     assert r.status_code == 200
 
     refused = client.get(f"{settings.API_V1_STR}/users/me", headers=headers)
-    assert refused.status_code == 403
+    assert refused.status_code == 401
     assert refused.json() == {"detail": "Could not validate credentials"}
 
 
@@ -106,5 +108,58 @@ def test_switched_off_user_is_refused_on_next_call(
     assert r.status_code == 200
 
     refused = client.get(me, headers=headers)
-    assert refused.status_code == 400
+    assert refused.status_code == 401
     assert refused.json() == {"detail": "Inactive user"}
+
+
+def create_administrator(
+    client: TestClient, db: Session
+) -> tuple[User, dict[str, str]]:
+    email = random_email()
+    password = random_lower_string()
+    user_in = UserCreate(email=email, password=password, is_superuser=True)
+    user = crud.create_user(session=db, user_create=user_in)
+    headers = user_authentication_headers(client=client, email=email, password=password)
+    return user, headers
+
+
+@pytest.mark.parametrize("value", [False, None])
+@pytest.mark.parametrize("field", ["is_active", "is_superuser"])
+def test_administrator_cannot_switch_off_or_demote_own_account(
+    client: TestClient, db: Session, field: str, value: bool | None
+) -> None:
+    admin, headers = create_administrator(client, db)
+
+    r = client.patch(
+        f"{settings.API_V1_STR}/users/{admin.id}",
+        headers=headers,
+        json={"full_name": "Changed Name", field: value},
+    )
+
+    assert r.status_code == 400
+    assert r.json() == {
+        "detail": "Administrators cannot switch off or demote their own account"
+    }
+    db.refresh(admin)
+    assert admin.is_active is True
+    assert admin.is_superuser is True
+    assert admin.full_name is None
+
+
+@pytest.mark.parametrize("flags", [{}, {"is_active": True, "is_superuser": True}])
+def test_administrator_can_still_edit_own_account(
+    client: TestClient, db: Session, flags: dict[str, bool]
+) -> None:
+    admin, headers = create_administrator(client, db)
+
+    r = client.patch(
+        f"{settings.API_V1_STR}/users/{admin.id}",
+        headers=headers,
+        json={"full_name": "Changed Name", **flags},
+    )
+
+    assert r.status_code == 200
+    db.refresh(admin)
+    assert admin.full_name == "Changed Name"
+    assert admin.is_active is True
+    assert admin.is_superuser is True
