@@ -53,6 +53,13 @@ def lines(reading: Reading) -> list[tuple[str | None, str | None]]:
     return [(f.cell, f.value) for f in reading.fields]
 
 
+def merged_header(rows: list[list[Any]], *ranges: str) -> SheetHeader:
+    made = book(*rows)
+    for cells in ranges:
+        made.worksheets[0].merge_cells(cells)
+    return read_header(saved(made))
+
+
 def test_the_15_sheets_give_no_wrong_column_without_a_sign_of_doubt() -> None:
     wrong: list[str] = []
     letters = header_rows = 0
@@ -457,3 +464,251 @@ def test_a_header_printed_again_is_not_a_line() -> None:
 
     cells = [f.cell for f in reading.fields if f.name.endswith(".item")]
     assert cells == ["A2", "A4"]
+
+
+@pytest.mark.parametrize("gap", [[[]], []], ids=["a blank row", "touching"])
+def test_a_block_of_titles_over_the_table_is_not_its_header(
+    gap: list[list[Any]],
+) -> None:
+    def after_the_block(titles: list[str]) -> SheetHeader:
+        block = [["Ref.", "Pedido", "Nota fiscal"], ["X-1", "PO-4471", "123"]]
+        return header_of(*block, *gap, titles, ["P-1", "Tubo", 5])
+
+    header = after_the_block(TITLES)
+    changed = after_the_block(["Código", "Descrição", "Quantidade entregue"])
+    alone = header_of(TITLES, ["P-1", "Tubo", 5])
+
+    assert header.columns
+    found = header.columns
+    assert (found.item, found.description, found.quantity) == ("A", "B", "C")
+    assert found.header_rows == [3 + len(gap)]
+    assert header.header_fingerprint == alone.header_fingerprint
+    assert changed.header_fingerprint not in ("", header.header_fingerprint)
+
+
+def test_when_the_header_row_is_not_sure_no_column_is_proposed() -> None:
+    block: list[list[Any]] = [["Ref.", "Pedido", "Quantidade"], ["X-1", "PO-4471", 9]]
+    made = book(*block, [], TITLES, ["P-1", "Tubo", 5])
+    tab(made, ["Item", "Material"], ["P-2", "Luva"])  # no quantity: not instead
+
+    header = read_header(saved(made))
+
+    assert (header.columns, header.header_fingerprint) == (None, "")
+
+
+@pytest.mark.parametrize(
+    ("count_title", "quantities"),
+    [("Qtde enviada", [5, 7]), ("Caixas", [5, 7]), ("Qtde enviada", [5])],
+    ids=["a quantity word", "an unknown word", "one line"],
+)
+def test_two_tables_on_one_tab_give_no_column_and_no_line(
+    count_title: str, quantities: list[int]
+) -> None:
+    first = [[f"P-{n}", "Tubo", count] for n, count in enumerate(quantities, start=1)]
+    made = book(
+        ["Código", "Descrição", count_title],
+        *first,
+        [],
+        ["Itens faltantes"],
+        ["Código", "Descrição", "Quantidade"],
+        ["P-9", "Luva", 2],
+    )
+
+    header = read_header(saved(made))
+    reading = reading_of(made)
+
+    assert (header.columns, header.header_fingerprint) == (None, "")
+    assert (reading.status, reading.fields) == (RunStatus.reading_error, [])
+
+
+@pytest.mark.parametrize(
+    ("third_title", "second"),
+    [
+        ("Expedido", [["Produto", "Volumes"], ["Pallet", 3]]),
+        ("Saldo", [["Código", "Descrição", "Quantidade"], ["P-9", "Luva", 2]]),
+    ],
+    ids=["a shorter second table", "a second table of the same names"],
+)
+def test_a_first_table_of_one_line_is_not_a_block_of_titles(
+    third_title: str, second: list[list[Any]]
+) -> None:
+    first = [["Código", "Descrição", third_title], ["P-1", "Tubo", 5]]
+    made = book(*first, [], *second)
+
+    header = read_header(saved(made))
+    reading = reading_of(made)
+
+    assert (header.columns, header.header_fingerprint) == (None, "")
+    assert (reading.status, reading.fields) == (RunStatus.reading_error, [])
+
+
+def test_a_header_printed_again_is_no_doubt() -> None:
+    block = ["Ref.", "Pedido", "Nota fiscal"]
+    line = ["P-1", "Tubo", 5]
+
+    found = header_of(block, [], TITLES, line, [], TITLES, line).columns
+
+    assert found and (found.quantity, found.header_rows) == ("C", [3])
+
+
+@pytest.mark.parametrize(
+    ("rows", "ranges"),
+    [
+        (
+            [
+                [None, None, "Pedido", None],
+                ["Código", "Descrição", "Quantidade", "Valor"],
+                ["P-1", "Tubo", 5, 7],
+            ],
+            ["C1:D1"],
+        ),
+        (
+            [
+                ["Material", None, "Valor", None],
+                ["Código", "Descrição", "Pedido", "Entregue"],
+                ["P-1", "Tubo", 500, 400],
+            ],
+            ["A1:B1", "C1:D1"],
+        ),
+        (
+            [
+                ["Material", None, "Peso", None],
+                ["Código", "Descrição", "Pedido", "Entregue"],
+                ["P-1", "Tubo", 50, 40],
+            ],
+            ["A1:B1", "C1:D1"],
+        ),
+        (
+            [
+                [None, None, "Valor"],
+                ["Código", "Descrição", "Quantidade"],
+                ["P-1", "Tubo", 5],
+            ],
+            [],
+        ),
+        (
+            [
+                ["Código", "Descrição", "Qtde"],
+                [None, None, "Pedida"],
+                ["P-1", "Tubo", 5],
+            ],
+            [],
+        ),
+        (
+            [
+                ["Produto", None, "Marca", "Qtde entregue", None],
+                ["Código", "Descrição", "Total", "Entregue", None],
+                ["P-1", "Tubo", 5, 5, 5],
+            ],
+            ["A1:B1", "D1:E1"],
+        ),
+    ],
+    ids=["merged group", "value", "weight", "not merged", "second title", "split"],
+)
+def test_no_quantity_under_or_over_a_title_of_another_thing(
+    rows: list[list[Any]], ranges: list[str]
+) -> None:
+    found = merged_header(rows, *ranges).columns
+
+    assert found and found.quantity is None
+
+
+@pytest.mark.parametrize(
+    ("titles", "second", "ranges"),
+    [
+        (
+            ["Material", None, "Lote", "Lote", "Qtde"],
+            ["Código", "Descrição", None, "Enviada", None],
+            ["A1:B1", "C1:C2", "E1:E2"],
+        ),
+        (
+            ["Material", None, "Qtde enviada", "Qtde", "Quantidade recebida"],
+            [None, None, None, "Entregue", None],
+            ["A1:B1", "C1:C2", "E1:E2"],
+        ),
+        (
+            ["Código", "Descrição", "Volumes", "Lote"],
+            [None, None, None, "Total"],
+            [],
+        ),
+    ],
+    ids=["beside a second row", "a second delivered", "one header row"],
+)
+def test_no_quantity_beside_a_second_title_that_counts(
+    titles: list[Any], second: list[Any], ranges: list[str]
+) -> None:
+    data = [
+        ["P-1", "Tubo", *[5] * (len(titles) - 2)],
+        ["P-2", "Luva", *[7] * (len(titles) - 2)],
+    ]
+
+    found = merged_header([titles, second, *data], *ranges).columns
+
+    assert found and found.quantity is None
+
+
+def test_no_quantity_when_a_merged_title_also_says_received() -> None:
+    header = merged_header(
+        [
+            ["Qtde", None, "Código", "Descrição", None, "Recebido"],
+            [None, "Recebida", None, None, None, "Recebida"],
+            [10, 8, "P-1", "Tubo", None, 8],
+            [20, 15, "P-2", "Luva", None, 15],
+        ],
+        "A1:B1",
+        "C1:C2",
+        "D1:E2",
+    )
+
+    found = header.columns
+    assert found and found.quantity is None
+
+
+@pytest.mark.parametrize(
+    ("quantity", "other", "second"),
+    [("Entregue", "Lote", "Enviada"), ("Quantidade", "Peso", "Total")],
+)
+def test_the_quantity_stays_beside_a_second_title_that_is_no_rival(
+    quantity: str, other: str, second: str
+) -> None:
+    found = header_of(
+        ["Código", "Descrição", quantity, other],
+        [None, None, None, second],
+        ["P-1", "Tubo", 5, 5],
+        ["P-2", "Luva", 7, 7],
+    ).columns
+
+    assert found and found.quantity == "C"
+
+
+@pytest.mark.parametrize(
+    ("title", "ranges"),
+    [
+        ([None, None, "Quantidade"], []),
+        (["Romaneio de material"], ["A1:C1"]),
+    ],
+    ids=["a title of quantity", "a title of the sheet"],
+)
+def test_a_title_over_the_header_may_leave_the_quantity(
+    title: list[Any], ranges: list[str]
+) -> None:
+    rows = [title, ["Código", "Descrição", "Entregue"], ["P-1", "Tubo", 5]]
+
+    found = merged_header(rows, *ranges).columns
+
+    assert found and found.quantity == "C"
+
+
+def test_the_code_column_under_a_merged_title_is_not_the_description() -> None:
+    header = merged_header(
+        [
+            ["Material", None, "Quantidade"],
+            ["Codigo", "Descricao tecnica", None],
+            ["P-1", "Tubo", 5],
+        ],
+        "A1:B1",
+        "C1:C2",
+    )
+
+    found = header.columns
+    assert found and (found.description, found.quantity) == (None, "C")
