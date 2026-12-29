@@ -187,11 +187,16 @@ def test_d_a_long_step_is_not_started_twice(workers: Workers, ana: Person) -> No
 
     has_status(case_id, "waiting_approval")
     assert workers.reached("read") == 1
-    jobs = sql(
-        "SELECT status::text, attempts FROM procrastinate_jobs"
-        " WHERE task_name = 'process_case'"
-    )
-    assert jobs == [("succeeded", 1)]
+
+    def jobs() -> list[tuple[Any, ...]]:
+        return sql(
+            "SELECT status::text, attempts FROM procrastinate_jobs"
+            " WHERE task_name = 'process_case'"
+        )
+
+    # The job ends a moment after the case has its route
+    wait_until(lambda: all(job[0] != "doing" for job in jobs()), "the job to end")
+    assert jobs() == [("succeeded", 1)]
 
 
 def test_e_a_second_set_up_changes_nothing(
