@@ -6,7 +6,8 @@ from app.reading import Reading
 from app.reading.answer import _Strict, ask
 from app.reading.fields import _CNPJ, _clean, _field
 from app.reading.invoice import read_pdf
-from app.reading.search import Place, Text
+from app.reading.pdf import normalize
+from app.reading.search import Text
 from app.schemas.cases import ReadField
 from app.statuses import DocumentType, FieldState
 from app.truth import FIELD_NAMES
@@ -59,61 +60,94 @@ class ContractAnswer(_Strict):
     lines: list[ContractLineAnswer]
 
 
-# The label of a party, and its CNPJ with no other label between them
-_PARTY_CNPJ = r"\b{}:[^:\f]{{0,200}}?\bC\.?N\.?P\.?J"
-_AFTER_CNPJ = r"[^\d:\f]{0,20}(?::[ \t\n]*)?"
-# The printed form that puts each value in its place: what names it, and what may
-# stand between that and the value. A field without one is not read yet
-_FORMS = {
-    "number": (r"(?i:\bcontrato\s+de\s+fornecimento\s+n[º°])", r"\.?[ \t\n]*"),
-    "supplier_name": (r"\bCONTRATADA:", r"[ \t\n]*"),
-    "supplier_cnpj": (_PARTY_CNPJ.format("CONTRATADA"), _AFTER_CNPJ),
-    "recipient_cnpj": (_PARTY_CNPJ.format("CONTRATANTE"), _AFTER_CNPJ),
-}
 # The only two writings of a CNPJ that are accepted
 _WRITTEN = re.compile(r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}|\d{14}")
-# What may follow a whole name: without this, its first words would pass for it
-_NAME_END = re.compile(r"[ \t\n]*(?:[,;]|CNPJ\b|\f|$)")
-# What makes the text after a label a value: a line to sign and a list are none
-_VALUE = {"number": r"(?=[^\s_]*\d)", "supplier_name": r"(?=[A-ZÀ-Þ0-9])"}
+_CNPJ_WORD = r"(?i:c\.?n\.?p\.?j)"
+# A CNPJ named at all, and one with a number, however it is written
+_NAMED = re.compile(rf"{_CNPJ_WORD}|{_CNPJ.pattern}")
+_NUMBERED = re.compile(rf"{_CNPJ_WORD}[^\d_]{{0,15}}\d|{_CNPJ.pattern}")
+# A sentence ends at a point and a new one, which the word CNPJ does not start
+_STOP = r"\.\s+(?!CNPJ)[A-ZÀ-Þ]"
+_LABEL = r"(?i:\b(?:{})\b)[^:\n\f]{{0,30}}:"  # of a party, in any spelling
+_NEXT = _LABEL.format("contratada|contratante")
+# The one form of a party, "LABEL: <name>, CNPJ <number>", in one sentence and before
+# any address. A line break may stand for the comma, and for any space
+_PARTY = re.compile(
+    r"\s*(?P<name>(?=[A-ZÀ-Þ0-9])"
+    rf"(?:(?!{_STOP}|(?i:com\s+sede)|{_CNPJ_WORD}|:)[\s\S]){{1,200}}?)"
+    rf"\s*[,\n\f]\s*CNPJ\s+(?P<cnpj>{_WRITTEN.pattern})(?![^\W_]|[.,/-]\d| \d)"
+)
+# The one form of the title, alone on its line
+_TITLE = re.compile(
+    r"(?<![^\n\f\t])(?i:contrato[ \t]+de[ \t]+fornecimento[ \t]+n[º°])\.?[ \t]*"
+    r"(?P<number>(?=[^\s_]*\d)[^\s_]+)(?=[\n\f]|$)"
+)
+# Its label in any spelling, before a number or a line to fill in
+_TITLE_LABEL = re.compile(
+    r"(?i:\bcontrato(?:\s+de\s+fornecimento\s+|\b[^:\n\f]{0,30}?\b)"
+    r"n(?:\.?[º°]|o\b|\.))\.?\s*(?=(?P<number>[^\s_]*\d)|_)"
+)
+# Of a field: each value in its one form with where it starts, the other writings
+# that put it in doubt, and whether the page names it at all
+type _Shown = tuple[list[tuple[str, int]], list[str], bool]
 
 
-def _shows_another(name: str, printed: str, text: Text) -> bool:
-    """Whether the form of the field shows, anywhere, a value that is not this one."""
-    label, gap = _FORMS[name]
+def _title(text: str) -> _Shown:
+    titles = list(_TITLE.finditer(text))
+    starts = {title.start() for title in titles}
+    labels = list(_TITLE_LABEL.finditer(text))
+    others = [m[0] for m in labels if m["number"] and m.start() not in starts]
+    return [(t["number"], t.start("number")) for t in titles], others, bool(labels)
+
+
+def _party(role: str, text: str) -> tuple[_Shown, _Shown]:
+    """What the label of a party shows of its name, and of its CNPJ."""
+    names: list[tuple[str, int]] = []
+    cnpjs: list[tuple[str, int]] = []
+    others: list[tuple[str, bool]] = []  # each with whether it is about the CNPJ
+    labelled = named = False
+    sentence_after = rf"(?=(?P<sentence>(?:(?!{_STOP}|{_NEXT})[\s\S])*))"
+    for label in re.finditer(_LABEL.format(role) + sentence_after, text):
+        exact, sentence = label[0] == f"{role}:", label["sentence"]
+        labelled |= exact
+        named |= exact and bool(_NAMED.search(sentence))
+        if exact and (party := _PARTY.match(text, label.end())):
+            names.append((party["name"], party.start("name")))
+            cnpjs.append((party["cnpj"], party.start("cnpj")))
+        # A line to sign and the heading of a list are no value
+        elif re.match(r"\s*[A-ZÀ-Þ0-9]", sentence) or _NUMBERED.search(sentence):
+            others.append((sentence, not exact or bool(_NAMED.search(sentence))))
+    # A party written with its CNPJ and also without it leaves the CNPJ in doubt
+    about_cnpj = [sentence for sentence, about in others if about or cnpjs]
+    name = names, [sentence for sentence, _ in others], labelled
+    return name, (cnpjs, about_cnpj, named)
+
+
+def _key(name: str, value: str) -> str:
+    """The same for two writings of one value."""
     if name.endswith("_cnpj"):
-        before = re.compile(f"{label}{gap}$")
-        digits = re.sub(r"\D", "", printed)
-        return any(
-            re.sub(r"\D", "", found[0]) != digits
-            and before.search(text.text, 0, found.start())
-            for found in _CNPJ.finditer(text.text)
-        )
-    same = {
-        place.span[0]
-        for place in text.find(printed)
-        # A name written again may also end its line
-        if name != "supplier_name"
-        or _NAME_END.match(text.text, place.span[1])
-        or text.text.startswith(("\t", "\n"), place.span[1])
-    }
-    shown = re.finditer(label + gap + _VALUE[name], text.text)
-    return any(found.end() not in same for found in shown)
+        return re.sub(r"\D", "", value)
+    return " ".join(normalize(value).split())
 
 
-def _place(name: str, printed: str, text: Text) -> Place | None:
-    """The first place of the value where the form of its field puts it."""
+def _read(name: str, printed: str | None, shown: _Shown, text: Text) -> ReadField:
+    """Found only when the one form shows this value and nothing puts it in doubt."""
+    values, others, named = shown
+    if printed is None:  # missing only where the page shows nothing of it
+        if values or others or named:
+            return _no_value(name)
+        return _field(name, None, None)
+    key = _key(name, printed)
+    if any(_key(name, value) != key for value, _ in values):
+        return _no_value(name)
     if name.endswith("_cnpj") and not _WRITTEN.fullmatch(printed):
-        return None
-    label, gap = _FORMS[name]
-    before = re.compile(f"{label}{gap}$")
-    for place in text.find(printed):
-        start, end = place.span
-        if before.search(text.text, 0, start) and (
-            name != "supplier_name" or _NAME_END.match(text.text, end)
-        ):
-            return place
-    return None
+        # Copied as the page writes it: in doubt, and kept, as on an invoice
+        copied = len(key) == 14 and any(printed in other for other in others)
+        return _field(name, printed, None) if copied else _no_value(name)
+    starts = {start for _, start in values}
+    places = [] if others else text.find(printed)
+    place = next((p for p in places if p.span[0] in starts), None)
+    return _field(name, printed, place) if place else _no_value(name)
 
 
 def _no_value(name: str) -> ReadField:
@@ -129,22 +163,22 @@ def _no_value(name: str) -> ReadField:
 
 
 def _locate(answer: ContractAnswer, text: Text) -> list[ReadField]:
+    supplier_name, supplier_cnpj = _party("CONTRATADA", text.text)
+    shown = {
+        "number": _title(text.text),
+        "supplier_name": supplier_name,
+        "supplier_cnpj": supplier_cnpj,
+        "recipient_cnpj": _party("CONTRATANTE", text.text)[1],
+    }
     fields = []
     for name in FIELD_NAMES[DocumentType.contract].header:
-        if name not in _FORMS:  # in doubt, whatever the model says
+        if name not in shown:  # not read yet: in doubt, whatever the model says
             fields.append(_no_value(name))
             continue
         printed = _clean(getattr(answer, name))
         if printed and printed.casefold() == "null":  # a JSON null written as text
             printed = None
-        # Two values under one label: which of them counts is not known
-        if printed is not None and _shows_another(name, printed, text):
-            fields.append(_no_value(name))
-            continue
-        place = None if printed is None else _place(name, printed, text)
-        # No value from the model for what the page shows is a doubt, not an absence
-        doubted = printed is None and bool(re.search(_FORMS[name][0], text.text))
-        fields.append(_field(name, printed, place, doubted))
+        fields.append(_read(name, printed, shown[name], text))
     return fields
 
 
