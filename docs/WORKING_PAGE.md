@@ -103,13 +103,15 @@ A check result holds one finding also on `pass`, so that the screen can show the
 | K8 | `due_too_early`, `end_before_start`, `price_not_above_zero`, `negative_term` |
 | any, on `cannot_check` | `data_missing`, `data_unclear`, `erp_unavailable`, `model_error`, `order_not_valid` (K2 is not `pass`), `no_supplier`, `no_delivery_record`, `no_contract_price`, `contracts_disagree`, `more_than_one_due_date`, `pages_not_read`, `too_many_items`, `no_approved_contract` |
 
-The names inside `expected`, `found` and `difference` in K1, K3, K4 and K7. On `cannot_check`, `found` is `missing` (what is not known) and `difference` is empty. The reason code carries words such as "inactive" or "same file".
+The names inside `expected`, `found` and `difference` in K1, K2, K3, K4, K6 and K7. On `cannot_check`, `found` is `missing` (what is not known) and `difference` is empty. The reason code carries words such as "inactive" or "same file".
 
 | Check | `expected` | `found` | `difference` |
 |---|---|---|---|
 | K1 | `supplier` (`active`); `recipient_cnpj` | `supplier_cnpj`, `supplier_name`, `status`; `recipient_cnpj` | |
+| K2 | `order` (`open`); `supplier_cnpj` | `order_number`, `order_number_2`; the order's `supplier_cnpj` and `status` | |
 | K3 | `line` and `line_total`, or `total` | `line_total`, `total`, or the negative field | `amount` |
 | K4 | `item`, `up_to`, `ordered`, `delivered` (invoice, when fully known), `already_counted`; `items` on a pass of several | `item`, `quantity`, `sum`; `line` and `quantity` of zero or less; `items` | `units` |
+| K6 | `order_total`, `maximum` | `charged` | `amount`; `percent` (not when the order total is zero) |
 | K7 | `earlier_documents` | the earlier case: `case_id`, `number`, `received_at`, `status`; or the payable: `payable_id`, `number`, `amount`, `payment_date`; on a pass `earlier_documents`, `number` | |
 
 Two notes on these tables:
@@ -167,6 +169,7 @@ A `write_key` that already exists returns the same payable with `created` false,
 
 - `app.reading.read_document(content, type)` gives a `Reading`: `status` (`done`, `model_error`, `reading_error`), pages received and read, fields, hidden text, model, prompt version and model calls. It raises nothing for a bad document: the status says it.
 - A check is a function `(Facts) -> CheckOutput` with no database and no network, one file each (`k1.py` to `k8.py`) in `app/checks`, and one line in `BUILT`. `Facts` holds the data of RULES.md Part 2. `CheckOutput` has the result and at least one finding.
+- K1, K2, K3, K4, K6 and K7 are written. K5 and K8 are still missing.
 
 ### Settings
 
