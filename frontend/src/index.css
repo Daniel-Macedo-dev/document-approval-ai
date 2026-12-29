@@ -115,6 +115,12 @@
   letter-spacing: normal;
 }
 
+/* In dark, the neutral that fills a destructive button is as grey as a field
+   label: an error is written as strong as any text */
+.dark :is(.text-destructive, [data-slot="form-label"][data-error="true"]) {
+  color: var(--foreground);
+}
+
 /* Errors have no colour of their own: an icon marks them */
 [data-slot="form-message"] {
   display: flex;
