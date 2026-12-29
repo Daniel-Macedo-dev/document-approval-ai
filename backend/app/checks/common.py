@@ -40,6 +40,9 @@ def as_decimal(text: str) -> Decimal | None:
 
 
 def as_date(text: str) -> date | None:
+    """Only YYYY-MM-DD, though Python also reads other ISO forms."""
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
+        return None
     try:
         return date.fromisoformat(text)
     except ValueError:
@@ -115,6 +118,7 @@ class Report:
         found: Values | None = None,
         difference: Values | None = None,
         contract_term_id: uuid.UUID | None = None,
+        policy: str | None = None,  # when the rule is in another policy
     ) -> None:
         self.findings.append(
             Finding(
@@ -123,16 +127,21 @@ class Report:
                 found=found or {},
                 difference=difference or {},
                 fields=list(fields),
-                passage_id=self.facts.passages[(self.policy, section)],
+                passage_id=self.facts.passages[(policy or self.policy, section)],
                 contract_term_id=contract_term_id,
             )
         )
 
     def unknown(
-        self, section: str, reason: Reason, data: str, fields: Sequence[str] = ()
+        self,
+        section: str,
+        reason: Reason,
+        data: str,
+        fields: Sequence[str] = (),
+        policy: str | None = None,
     ) -> None:
         """A cannot_check: `data` says what is not known."""
-        self.add(section, reason, fields, found={"missing": data})
+        self.add(section, reason, fields, found={"missing": data}, policy=policy)
 
     def output(
         self,
