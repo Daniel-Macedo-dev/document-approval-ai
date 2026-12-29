@@ -31,13 +31,18 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
-import { confirmField, emailField, passwordField } from "@/i18n/validation"
+import {
+  confirmField,
+  emailField,
+  fullNameField,
+  passwordField,
+} from "@/i18n/validation"
 import { handleError } from "@/utils"
 
 const formSchema = z
   .object({
     email: emailField(),
-    full_name: z.string().optional(),
+    full_name: fullNameField().optional(),
     password: passwordField(),
     confirm_password: confirmField(),
     is_superuser: z.boolean(),

@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { t } from "i18next"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -20,15 +19,12 @@ import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
-import { emailField } from "@/i18n/validation"
+import { emailField, fullNameField } from "@/i18n/validation"
 import { cn } from "@/lib/utils"
 import { handleError } from "@/utils"
 
 const formSchema = z.object({
-  full_name: z
-    .string()
-    .max(30, { error: () => t("validation.maxLength", { max: 30 }) })
-    .optional(),
+  full_name: fullNameField().optional(),
   email: emailField(),
 })
 
