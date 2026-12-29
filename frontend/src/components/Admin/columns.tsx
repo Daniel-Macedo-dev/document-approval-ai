@@ -8,13 +8,15 @@ import type { DataTableFeatures } from "@/components/Common/DataTable"
 import { Badge } from "@/components/ui/badge"
 import { useWords } from "@/i18n/words"
 import { cn } from "@/lib/utils"
-import { UserActionsMenu } from "./UserActionsMenu"
+import { UserActionsMenu, type UserRequest } from "./UserActionsMenu"
 
 export type UserTableData = UserPublic & {
   isCurrentUser: boolean
 }
 
-export function useColumns(): ColumnDef<DataTableFeatures, UserTableData>[] {
+export function useColumns(
+  onRequest: (request: UserRequest) => void,
+): ColumnDef<DataTableFeatures, UserTableData>[] {
   const { t } = useTranslation("admin")
   // A string, so it can be a dependency: the object of words is new every time
   const { administrator } = useWords().role
@@ -87,11 +89,11 @@ export function useColumns(): ColumnDef<DataTableFeatures, UserTableData>[] {
         ),
         cell: ({ row }) => (
           <div className="flex justify-end">
-            <UserActionsMenu user={row.original} />
+            <UserActionsMenu user={row.original} onRequest={onRequest} />
           </div>
         ),
       },
     ],
-    [t, administrator],
+    [t, administrator, onRequest],
   )
 }

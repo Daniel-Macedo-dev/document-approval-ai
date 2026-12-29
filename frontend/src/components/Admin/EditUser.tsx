@@ -1,7 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { t } from "i18next"
-import { Pencil } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -19,7 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import {
   Form,
   FormControl,
@@ -31,13 +29,13 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
-import { emailField, passwordField } from "@/i18n/validation"
+import { emailField, fullNameField, passwordField } from "@/i18n/validation"
 import { handleError } from "@/utils"
 
 const formSchema = z
   .object({
     email: emailField(),
-    full_name: z.string().optional(),
+    full_name: fullNameField().optional(),
     password: passwordField().optional().or(z.literal("")),
     confirm_password: z.string().optional(),
     is_superuser: z.boolean().optional(),
@@ -52,12 +50,13 @@ type FormData = z.infer<typeof formSchema>
 
 interface EditUserProps {
   user: UserPublic
-  onSuccess: () => void
+  opener: HTMLElement | null
 }
 
-const EditUser = ({ user, onSuccess }: EditUserProps) => {
+// Mounted by the page when asked for, so it starts open
+const EditUser = ({ user, opener }: EditUserProps) => {
   const { t } = useTranslation("admin")
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(true)
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
 
@@ -79,7 +78,6 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
     onSuccess: () => {
       showSuccessToast(t("updated"))
       setIsOpen(false)
-      onSuccess()
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () => {
@@ -98,16 +96,10 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DropdownMenuItem
-        onSelect={(e) => e.preventDefault()}
-        onClick={() => setIsOpen(true)}
-      >
-        <Pencil />
-        {t("editUser")}
-      </DropdownMenuItem>
       <DialogContent
         className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-md"
         showCloseButton={false}
+        onCloseAutoFocus={() => opener?.focus()}
       >
         <Form {...form}>
           <form noValidate onSubmit={form.handleSubmit(onSubmit)}>

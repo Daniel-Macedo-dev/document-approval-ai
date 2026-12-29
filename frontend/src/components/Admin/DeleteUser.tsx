@@ -15,19 +15,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
 interface DeleteUserProps {
   id: string
-  onSuccess: () => void
+  opener: HTMLElement | null
 }
 
-const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
+// Mounted by the page when asked for, so it starts open
+const DeleteUser = ({ id, opener }: DeleteUserProps) => {
   const { t } = useTranslation("admin")
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(true)
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const { handleSubmit } = useForm()
@@ -41,7 +41,6 @@ const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
     onSuccess: () => {
       showSuccessToast(t("deleted"))
       setIsOpen(false)
-      onSuccess()
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () => {
@@ -55,15 +54,11 @@ const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DropdownMenuItem
-        variant="destructive"
-        onSelect={(e) => e.preventDefault()}
-        onClick={() => setIsOpen(true)}
+      <DialogContent
+        className="sm:max-w-md"
+        showCloseButton={false}
+        onCloseAutoFocus={() => opener?.focus()}
       >
-        <Trash2 />
-        {t("deleteUser")}
-      </DropdownMenuItem>
-      <DialogContent className="sm:max-w-md" showCloseButton={false}>
         <form onSubmit={handleSubmit(onSubmit)}>
           <DialogHeader>
             <DialogTitle>{t("deleteUser")}</DialogTitle>
