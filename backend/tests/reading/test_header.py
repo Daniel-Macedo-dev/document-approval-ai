@@ -496,6 +496,31 @@ def test_when_the_header_row_is_not_sure_no_column_is_proposed() -> None:
     assert (header.columns, header.header_fingerprint) == (None, "")
 
 
+@pytest.mark.parametrize(
+    ("count_title", "quantities"),
+    [("Qtde enviada", [5, 7]), ("Caixas", [5, 7]), ("Qtde enviada", [5])],
+    ids=["a quantity word", "an unknown word", "one line"],
+)
+def test_two_tables_on_one_tab_give_no_column_and_no_line(
+    count_title: str, quantities: list[int]
+) -> None:
+    first = [[f"P-{n}", "Tubo", count] for n, count in enumerate(quantities, start=1)]
+    made = book(
+        ["Código", "Descrição", count_title],
+        *first,
+        [],
+        ["Itens faltantes"],
+        ["Código", "Descrição", "Quantidade"],
+        ["P-9", "Luva", 2],
+    )
+
+    header = read_header(saved(made))
+    reading = reading_of(made)
+
+    assert (header.columns, header.header_fingerprint) == (None, "")
+    assert (reading.status, reading.fields) == (RunStatus.reading_error, [])
+
+
 def test_a_header_printed_again_is_no_doubt() -> None:
     block = ["Ref.", "Pedido", "Nota fiscal"]
     line = ["P-1", "Tubo", 5]
