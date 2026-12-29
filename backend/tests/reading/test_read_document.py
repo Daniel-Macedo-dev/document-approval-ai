@@ -1440,6 +1440,26 @@ def test_an_amount_after_the_rate_in_its_label_is_found(model: FakeModel) -> Non
 
 
 @pytest.mark.parametrize(
+    ("label", "between", "field", "state"),
+    [
+        ("Frete por conta do emitente", "Subtotal", "freight", "unclear"),
+        ("Desconto: nenhum", "Base", "discount", "unclear"),
+        # A currency sign is no word
+        ("Frete", "R$", "freight", "found"),
+    ],
+)
+def test_a_label_names_no_amount_beyond_another_cell_of_words(
+    model: FakeModel, label: str, between: str, field: str, state: str
+) -> None:
+    added = cells_at(590, (40, label), (300, between), (480, "77,00"))
+    model.reply = answer(**{field: "77,00"})
+
+    reading = read(make_pdf([*invoice_page(), *added]))
+
+    assert state_of(reading, field) == [state]
+
+
+@pytest.mark.parametrize(
     ("name", "changes"),
     [
         # The CFOP of the line

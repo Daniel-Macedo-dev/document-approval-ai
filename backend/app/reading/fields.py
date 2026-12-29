@@ -16,7 +16,8 @@ from app.truth import FIELD_NAMES
 
 _COLUMNS = ("quantity", "unit_price", "line_total")  # from left to right
 _QUANTITY_HEADS = {"qtd", "qtde", "qde", "quant", "quantidade"}
-_CNPJ = re.compile(r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)")  # marks optional
+# With its marks or without them
+_CNPJ = re.compile(r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)")
 # The label words of each charge in a totals block, the preferred one first
 _CHARGES = {
     "freight": ("frete",),
@@ -288,16 +289,23 @@ def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
 
 def _charge_names(place: Place, text: Text) -> set[str]:
     """The words that name the amount at a place: the last charge label left of it
-    with no number between, or else the words that head its column."""
+    with no number and no other cell of words between, or else the words that head
+    its column."""
 
-    def bare(words: list[str]) -> list[str]:
-        return [re.sub(r"[^a-z]", "", word.lower()) for word in words]
+    def bare(word: str) -> str:
+        return re.sub(r"[^a-z]", "", word.lower())
 
-    line = " ".join(word.text for word in _on_line(place, text.words))
+    left = _on_line(place, text.words)
+    line = " ".join(word.text for word in left)
     since = re.split(r"\d", re.sub(r"[\d.,]+ ?%", "", line))[-1]  # a rate is kept
-    if beside := [name for name in bare(since.split()) if name in _LABELS]:
-        return {beside[-1]}
-    return set(bare([w.text for w in _above(place, text.cells, 2 * place.size)]))
+    if beside := [name for name in map(bare, since.split()) if name in _LABELS]:
+        name = beside[-1]
+        at = max((i for i, w in enumerate(left) if bare(w.text) == name), default=0)
+        own = next(cell for cell in text.cells if left[at] in cell)
+        after = [word.text for word in left[at:] if word not in own]
+        if not re.search(r"[^\W\d_]{3}", " ".join(after)):
+            return {name}
+    return {bare(word.text) for word in _above(place, text.cells, 2 * place.size)}
 
 
 def _charge_place(
