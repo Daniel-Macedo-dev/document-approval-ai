@@ -155,8 +155,22 @@ def test_a_value_of_another_row_is_unclear(
     assert set(states.values()) == {FieldState.found}
 
 
+@pytest.mark.parametrize(
+    ("taken", "states"),
+    [
+        ({"quantity": "1.200"}, ["unclear", "found", "found"]),
+        (
+            {"quantity": "1.200", "unit_price": "0,50", "line_total": "600,00"},
+            ["unclear", "unclear", "unclear"],
+        ),
+        (
+            {"quantity": None, "unit_price": "0,50", "line_total": "600,00"},
+            ["missing", "unclear", "unclear"],
+        ),
+    ],
+)
 def test_a_number_of_the_next_row_is_not_taken_from_close_under(
-    model: FakeModel,
+    model: FakeModel, taken: dict[str, str | None], states: list[str]
 ) -> None:
     rows = [
         ("P-204", "Flange", "36", "18,90", "680,40"),
@@ -167,15 +181,34 @@ def test_a_number_of_the_next_row_is_not_taken_from_close_under(
         for y, cells in zip((650, 638), rows, strict=True)
         for x, cell in zip((40, 110, 300, 390, 480), cells, strict=True)
     ]
-    # The model leaves the second line out and takes its quantity for the first
-    first = line(1, description="Flange", quantity="1.200", unit_price="18,90")
+    # The model leaves the second line out and takes numbers of it for the first
+    right = {"description": "Flange", "quantity": "36", "unit_price": "18,90"}
+    first = line(1, **right | taken)
     model.reply = answer(lines=first[:1])
 
     reading = read(make_pdf(page))
 
-    assert state_of(
-        reading, "lines.1.quantity", "lines.1.unit_price", "lines.1.line_total"
-    ) == [FieldState.unclear, FieldState.found, FieldState.found]
+    assert (
+        state_of(
+            reading, "lines.1.quantity", "lines.1.unit_price", "lines.1.line_total"
+        )
+        == states
+    )
+
+
+def test_a_line_does_not_take_the_numbers_of_a_row_left_out(model: FakeModel) -> None:
+    reply = truth_answer("inv-02")
+    first, second = reply["lines"]  # type: ignore[misc]
+    first |= {n: second[n] for n in ("quantity", "unit_price", "line_total")}
+    reply["lines"] = [first]
+    model.reply = reply
+
+    reading = read(dataset.pdf_path("inv-02").read_bytes())
+
+    names = ("item", "description", "quantity", "unit_price", "line_total")
+    assert state_of(reading, *(f"lines.1.{n}" for n in names)) == (
+        [FieldState.found] * 2 + [FieldState.unclear] * 3
+    )
 
 
 CHARGES = ("freight", "discount", "other_charges", "taxes")

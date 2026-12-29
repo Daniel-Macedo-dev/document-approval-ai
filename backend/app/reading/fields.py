@@ -245,9 +245,9 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
             if not any(d.cell[0] < p.span[0] < d.cell[1] for d in descriptions)
         ]
     misread = quantities and not places["quantity"]
-    # Once a number of the line is beside its start, they all must be: a number
-    # just below belongs to the next row
-    if row and any(_beside(p, row.anchor) for n in _COLUMNS for p in places[n]):
+    # The numbers of a line are on its baseline: one just below belongs to the
+    # next row, also when the answer gives no number of this one
+    if row:
         for n in _COLUMNS:
             places[n] = [p for p in places[n] if _beside(p, row.anchor)]
     chosen = _columns(places)
