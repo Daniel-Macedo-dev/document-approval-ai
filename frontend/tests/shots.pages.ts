@@ -323,7 +323,10 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
     "document",
     "approve-no-answer-window",
     "admin",
-    decided((route) => route.abort(), "Esta é a situação atual do caso."),
+    decided(
+      (route) => route.abort(),
+      "Esta é a situação atual do caso: Aguardando aprovação.",
+    ),
   ],
   ["document", "approve-no-action", "admin", casePage(answers.waiting)],
   ["document", "mark-number-window", "admin", markOn("000812")],

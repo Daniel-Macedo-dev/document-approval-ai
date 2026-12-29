@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query"
 import type { AxiosError } from "axios"
 import { Check, CircleAlert, Loader2 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { type MouseEvent, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { type Case, CasesService, type Refusal } from "@/client"
@@ -63,15 +63,20 @@ export function Decision({
   const unread = isError && loadedAt === before
   const offered = data.allowed_actions.includes("approve") && !unread
 
-  // The button that was pressed may be gone: the focus goes to what happened
+  // The button that was pressed may be gone, or gone and back: the focus goes to
+  // what happened, never to the button
   const note = useRef<HTMLDivElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies(offered): the button also goes with no load
   useEffect(() => {
-    if (!offered && !loading && document.activeElement === document.body) {
+    if (!loading && document.activeElement === document.body) {
       note.current?.focus()
     }
   }, [offered, loading])
 
-  const approve = () => {
+  const approve = (event: MouseEvent) => {
+    // Not the second click of a double click: the button may have gone and come
+    // back under the pointer, with other values. A key's click counts 0
+    if (event.detail > 1) return
     // Asked of the cache: a second press can come before the screen changes
     if (!queryClient.isMutating({ mutationKey })) mutate(data.seen_fingerprint)
   }
@@ -109,7 +114,12 @@ export function Decision({
             {unread && (
               <p>{loading ? t("decision.loading") : t("decision.unread")}</p>
             )}
-            {isError && !unread && !refusal && <p>{t("decision.current")}</p>}
+            {/* The status in the header may be out of view */}
+            {isError && !unread && !refusal && (
+              <p>
+                {t("decision.current", { status: words.status[data.status] })}
+              </p>
+            )}
           </div>
         </div>
       )}

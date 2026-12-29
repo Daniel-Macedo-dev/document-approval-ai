@@ -44,6 +44,10 @@ const posting = (data?: Case) =>
   data?.document.type === "invoice" &&
   ["approved", "posting"].includes(data.status)
 
+// Values that wait for an approval are not swapped under who reads them: the
+// server refuses an approval of old ones, and the screen says so
+const mayReload = (data?: Case) => !data?.allowed_actions.includes("approve")
+
 // 422 is the answer to an id that is not one
 const isMissing = (error: unknown) =>
   [404, 422].includes((error as AxiosError).response?.status ?? 0)
@@ -61,6 +65,8 @@ export function DocumentPage({ id }: { id: string }) {
       !isMissing(error) && !isRefused(error) && count < 2,
     refetchInterval: ({ state }) =>
       inProgress(state.data) || posting(state.data) ? 3000 : false,
+    refetchOnWindowFocus: ({ state }) => mayReload(state.data),
+    refetchOnReconnect: ({ state }) => mayReload(state.data),
     // With no network the request must fail, not wait in silence
     networkMode: "always",
   })

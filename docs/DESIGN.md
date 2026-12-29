@@ -64,14 +64,16 @@ A case status is not a result: it has an icon and a word in neutral colours. Onl
 - A value that was not read well is shown as printed, or as "Não informado", never formatted as a good one.
 - Money in a field or a check shows 2 to 6 decimals, as a unit price has. Only an invoice has a total in the title.
 - What could not be checked shows "—" as its difference. No code of the server reaches the screen: each has its words.
-- The mark on the paper has its own colour for the outline, so it is found on white and on a dark head; only its tint is mixed with the page.
+- The mark on the paper has its own colour for the outline, so it is found on white and on a dark head; only its tint is mixed with the page, and it is light, so that light text on a dark head stays bright.
 
 ## Decision
 
 - A bar at the bottom of the evidence column, in view while the column scrolls. What takes the focus or is selected is never left under it.
 - It shows only the actions the server allows. With none there is no bar; what has just happened may stay.
 - Beside the one filled button: the supplier, and the total that will be posted (only an invoice has one).
-- What happened is said in the bar, with an icon, in neutral colours. With no answer from the server it says neither that it failed nor that it worked: the case is loaded again, and only then is the button offered.
+- What happened is said in the bar, with an icon, in neutral colours. With no answer from the server it says neither that it failed nor that it worked: the case is loaded again, and only then is the button offered; the bar names the status the case has.
+- An approval is only of values the person had in front of them before the press. The second click of a double click sends nothing, and a case that may be approved is not loaded again by coming back to the tab or to the network.
+- When the button that was pressed goes and comes back, the focus is on what happened, not on the button.
 
 ## Words
 

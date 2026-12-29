@@ -117,7 +117,10 @@ test("Changed data is loaded again, and the next approval is of what it shows", 
   const { wait, release } = held()
   const now = { answer: toApprove }
   const sent = await serveDecisions(page, now, async (route, sent) => {
-    if (sent.length > 1) return route.fulfill({ json: approvedAs("posted") })
+    if (sent.length > 1) {
+      now.answer = approvedAs("posted")
+      return route.fulfill({ json: now.answer })
+    }
     now.answer = changed
     // The load that follows is held: nothing may be approved until it arrives
     await page.route(`**/api/v1/cases/${toApprove.id}`, async (load) => {
@@ -131,7 +134,7 @@ test("Changed data is loaded again, and the next approval is of what it shows", 
   })
   await open(page, toApprove)
 
-  await approve(page).click()
+  await approve(page).press("Enter")
   await expect(bar(page)).toContainText(
     "Os dados mudaram. Confira os novos valores",
   )
@@ -139,6 +142,8 @@ test("Changed data is loaded again, and the next approval is of what it shows", 
 
   release()
   await expect(bar(page)).toContainText(/6\.000,00/)
+  // The button is back: the focus is on what happened, never on the button
+  await expect(bar(page).getByRole("alert")).toBeFocused()
   await approve(page).click()
   await expect(page.getByText("Aprovação registrada.")).toBeVisible()
   expect(sent.map((body) => body.seen_fingerprint)).toEqual([
@@ -170,19 +175,143 @@ test("With no answer the case is loaded again before the button comes back", asy
       response.url().endsWith(toApprove.id) &&
       response.request().method() === "GET",
   )
-  await approve(page).click()
+  await approve(page).press("Enter")
   await loaded
   await expect(bar(page)).toContainText("ficou sem resposta")
   await expect(approve(page)).toBeVisible()
+  await expect(bar(page).getByRole("alert")).toBeFocused()
 
-  await approve(page).click()
+  await approve(page).press("Enter")
   const retry = bar(page).getByRole("button", { name: "Tentar novamente" })
   await expect(retry).toBeVisible({ timeout: 15_000 })
   await expect(approve(page)).toHaveCount(0)
   failing = false
-  await retry.click()
+  await retry.press("Enter")
   await expect(approve(page)).toBeVisible()
+  await expect(bar(page).getByRole("alert")).toBeFocused()
   expect(sent).toHaveLength(2)
+})
+
+test("A lost answer to an approval that was kept names the status in the bar", async ({
+  page,
+}) => {
+  const now = { answer: toApprove }
+  const sent = await serveDecisions(page, now, (route) => {
+    now.answer = approvedAs("approved")
+    return route.abort()
+  })
+  await open(page, toApprove)
+
+  await approve(page).click()
+  await expect(bar(page)).toContainText("ficou sem resposta")
+  await expect(bar(page)).toContainText(
+    "Esta é a situação atual do caso: Aprovado.",
+  )
+  await expect(approve(page)).toHaveCount(0)
+  expect(sent).toHaveLength(1)
+})
+
+// The middle of the button, where the pointer stays
+const middle = async (page: Page) => {
+  const box = (await approve(page).boundingBox())!
+  return [box.x + box.width / 2, box.y + box.height / 2] as const
+}
+
+// One click of the mouse that the browser counts as the first or the second
+const click = async (page: Page, clickCount: number) => {
+  await page.mouse.down({ clickCount })
+  await page.mouse.up({ clickCount })
+}
+
+const fingerprints = (sent: { seen_fingerprint: string }[]) =>
+  sent.map((body) => body.seen_fingerprint)
+
+test("The second click of a double click approves nothing that changed under it", async ({
+  page,
+}) => {
+  const now = { answer: toApprove }
+  const sent = await serveDecisions(page, now, (route, sent) => {
+    if (sent.length > 1) {
+      now.answer = approvedAs("posted")
+      return route.fulfill({ json: now.answer })
+    }
+    now.answer = changed
+    return route.fulfill({
+      status: 403,
+      json: { code: "data_changed", detail: "Invented" },
+    })
+  })
+  await open(page, toApprove)
+  const at = await middle(page)
+  await page.mouse.move(...at)
+
+  await click(page, 1)
+  const pressed = Date.now()
+  await expect(bar(page)).toContainText("Os dados mudaram")
+  await expect(bar(page)).toContainText(/6\.000,00/)
+  await expect(approve(page)).toBeVisible()
+  // The button went and came back under the pointer
+  expect(await middle(page)).toEqual(at)
+  await page.waitForTimeout(Math.max(0, 200 - (Date.now() - pressed)))
+  await click(page, 2)
+  // Long enough for a request to leave
+  await page.waitForTimeout(500)
+  expect(fingerprints(sent)).toEqual(["seen-1"])
+
+  await click(page, 1)
+  await expect(page.getByText("Aprovação registrada.")).toBeVisible()
+  expect(fingerprints(sent)).toEqual(["seen-1", "seen-2"])
+})
+
+test("A double click on an approval with no answer sends one request", async ({
+  page,
+}) => {
+  const now = { answer: toApprove }
+  const sent = await serveDecisions(page, now, (route) => route.abort())
+  await open(page, toApprove)
+  await page.mouse.move(...(await middle(page)))
+
+  await click(page, 1)
+  const pressed = Date.now()
+  await expect(bar(page)).toContainText("Esta é a situação atual do caso")
+  await expect(approve(page)).toBeVisible()
+  await page.waitForTimeout(Math.max(0, 200 - (Date.now() - pressed)))
+  await click(page, 2)
+  await page.waitForTimeout(500)
+  expect(sent).toHaveLength(1)
+})
+
+test("Coming back to the tab does not swap the values that wait for approval", async ({
+  page,
+}) => {
+  const now = { answer: toApprove }
+  const sent = await serveDecisions(page, now, (route, sent) => {
+    const [last] = sent.slice(-1)
+    if (last.seen_fingerprint === now.answer.seen_fingerprint) {
+      now.answer = approvedAs("posted")
+      return route.fulfill({ json: now.answer })
+    }
+    return route.fulfill({
+      status: 403,
+      json: { code: "data_changed", detail: "Invented" },
+    })
+  })
+  await open(page, toApprove)
+
+  // The case changes while the person is away, and the network comes and goes
+  now.answer = changed
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("visibilitychange"))
+    window.dispatchEvent(new Event("offline"))
+    window.dispatchEvent(new Event("online"))
+  })
+  // Long enough for a load to arrive
+  await page.waitForTimeout(500)
+
+  await approve(page).click()
+  await expect(bar(page)).toContainText("Os dados mudaram")
+  expect(fingerprints(sent)).toEqual(["seen-1"])
+  await expect(bar(page)).toContainText(/6\.000,00/)
 })
 
 test("On a phone the decision bar hides nothing that has the focus or is selected", async ({

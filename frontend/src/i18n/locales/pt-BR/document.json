@@ -15,7 +15,7 @@
   "decision": {
     "approved": "Aprovação registrada.",
     "approving": "Aprovando…",
-    "current": "Esta é a situação atual do caso.",
+    "current": "Esta é a situação atual do caso: {{status}}.",
     "label": "Decisão",
     "loading": "Carregando o caso de novo…",
     "noAnswer": "O pedido de aprovação ficou sem resposta.",

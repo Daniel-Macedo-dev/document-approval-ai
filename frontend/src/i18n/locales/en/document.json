@@ -14,7 +14,7 @@
   "decision": {
     "approved": "Approval recorded.",
     "approving": "Approving…",
-    "current": "This is how the case stands now.",
+    "current": "This is how the case stands now: {{status}}.",
     "label": "Decision",
     "loading": "Loading the case again…",
     "noAnswer": "The approval request got no answer.",
