@@ -17,11 +17,13 @@ from typing import Any, NamedTuple
 from pydantic import BaseModel
 
 from app.reading import Reading
+from app.reading.above import read_delivered_on
 from app.reading.header import (
     _MONEY,
     _OTHER,
     At,
     Cell,
+    Layout,
     _known,
     _words,
     area,
@@ -45,8 +47,9 @@ class ColumnNotFound(ValueError):
 
 
 class SheetHeader(BaseModel):
-    """The columns that code proposes from the header."""
+    """What code finds above the lines, and the columns it proposes."""
 
+    delivered_on: ReadField
     columns: SheetColumns | None  # None: nothing to propose
     header_fingerprint: str  # empty when no header was found, or none to reuse
 
@@ -337,16 +340,20 @@ def _unread(tabs: list[Tab], fit: list[Tab], quantity: int) -> int:
 
 def _header(tabs: list[Tab]) -> SheetHeader:
     """Of the first visible tab with a proposed quantity, or else with a header."""
-    found = [search(tab.shown, tab.merged) for tab in tabs if tab.visible]
-    headed = [own for own in found if own.header_rows]
-    counted = [own for own in headed if own.columns and own.columns.quantity]
-    if not (best := next(iter(counted or headed), None)):
-        return SheetHeader(columns=None, header_fingerprint="")
-    return SheetHeader(columns=best.columns, header_fingerprint=best.fingerprint)
+    found = [(tab, search(tab.shown, tab.merged)) for tab in tabs if tab.visible]
+    headed = [(tab, own) for tab, own in found if own.header_rows]
+    counted = [(t, own) for t, own in headed if own.columns and own.columns.quantity]
+    nothing = (Tab(1, False, {}, {}, set(), []), Layout([], None, ""))
+    tab, best = next(iter(counted or headed), nothing)
+    return SheetHeader(
+        delivered_on=read_delivered_on(tab.shown, tab.merged, best, tab.page),
+        columns=best.columns,
+        header_fingerprint=best.fingerprint,
+    )
 
 
 def read_header(content: bytes) -> SheetHeader:
-    """Code only. Bytes that are no workbook give an empty header."""
+    """Code only. Bytes that are no workbook give an empty header, with no date."""
     try:
         tabs = _tabs(content)
     except Exception:  # openpyxl raises many kinds of error for a bad file
@@ -361,10 +368,13 @@ def _read(content: bytes, columns: SheetColumns | None) -> Reading:
         tabs, columns = [], None
     fields: list[ReadField] = []
     pages_read = 0
-    columns = columns or _header(tabs).columns
+    if columns is None:
+        header = _header(tabs)
+        columns = header.columns
+        fields = [header.delivered_on] if columns else []
     if columns is not None:
         fit = _table(tabs, columns)
-        fields = _fields(fit[0], columns)
+        fields += _fields(fit[0], columns)
         pages_read = len(tabs) - _unread(tabs, fit, _index(columns.quantity or ""))
     return Reading(
         status=RunStatus.reading_error if columns is None else RunStatus.done,
@@ -385,8 +395,8 @@ def _read(content: bytes, columns: SheetColumns | None) -> Reading:
 async def read_sheet(content: bytes, columns: SheetColumns | None = None) -> Reading:
     """Raises ColumnNotFound for columns or header rows that the sheet does not have.
 
-    Without `columns`, those that `read_header` proposes are read; a proposal
-    never raises.
+    Without `columns`, those that `read_header` proposes are read, after the
+    delivery date; a proposal never raises.
 
     Bytes that are no workbook raise nothing: the status of the reading says it.
     """
