@@ -10,6 +10,7 @@ from sqlmodel import Session, select
 from app.checks import CheckOutput
 from app.core.db import engine
 from app.flow.store import (
+    give_up,
     record_checks,
     run_checks,
     save_checks,
@@ -107,6 +108,35 @@ def read_again(session: Session, case: WorkCase, read: Reading) -> None:
     document = session.get_one(Document, case.document_id)
     save_reading(session, case, document, read, datetime.now(UTC))
     session.commit()
+
+
+@pytest.mark.parametrize("type", list(DocumentType))
+def test_a_case_of_any_type_can_be_given_up(
+    type: DocumentType, session: Session, sender: uuid.UUID
+) -> None:
+    case = stored_case(session, sender, None, type)
+
+    give_up(session, case.id)
+    session.commit()
+
+    query = select(CheckResult).where(CheckResult.run_id == case.current_run_id)
+    assert {row.rule for row in session.exec(query)} == set(CHECKS[type])
+    assert case.status == CaseStatus.waiting_review
+
+
+def test_a_case_with_its_route_is_not_given_up(
+    session: Session, sender: uuid.UUID
+) -> None:
+    case = stored_case(session, sender, reading(), status=CaseStatus.checking)
+    record_checks(session, case, facts(), every_check())
+    session.commit()
+
+    give_up(session, case.id)
+    session.commit()
+
+    query = select(CheckResult).where(CheckResult.run_id == case.current_run_id)
+    assert {row.result for row in session.exec(query)} == {CheckOutcome.pass_}
+    assert case.status == CaseStatus.waiting_approval
 
 
 def test_a_second_reading_takes_the_place_of_the_first(

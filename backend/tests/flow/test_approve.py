@@ -562,6 +562,41 @@ def test_an_approval_with_the_erp_off_is_posted_when_it_is_back(
     assert payables() == ONE_PAYABLE
 
 
+@pytest.mark.parametrize("left_in", [CaseStatus.approved, CaseStatus.posting])
+@pytest.mark.parametrize("job", ["used-up", "failed"])
+def test_an_approved_invoice_is_never_given_up(
+    job: str,
+    left_in: CaseStatus,
+    erp: ErpServer,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    assert carla.approve(case_id).status_code == 200
+    query = "UPDATE work_case SET status = :status WHERE id = :id"
+    sql(query, status=left_in.value, id=case_id)
+    erp.stop()
+    if job == "used-up":
+        sql("UPDATE procrastinate_jobs SET attempts = 5")  # this is its last run
+        run_jobs()
+        assert carla.case(case_id)["status"] == "posting"
+        # It ends without an error, so nothing tries to give the case up
+        failures = "SELECT count(*) FROM procrastinate_jobs WHERE status = 'failed'"
+        assert sql(failures) == [(0,)]
+    else:
+        sql("UPDATE procrastinate_jobs SET status = 'failed'")
+
+    recover()
+
+    queued = "SELECT count(*) FROM procrastinate_jobs WHERE lock = :id"
+    assert sql(queued + " AND status = 'todo'", id=case_id) == [(1,)]
+    erp.start()
+    run_jobs()
+    assert carla.case(case_id)["status"] == "posted"
+    assert payables() == ONE_PAYABLE
+
+
 @pytest.mark.usefixtures("erp")
 def test_a_write_that_is_cut_off_is_tried_again_with_the_same_data(
     readings: Readings,
