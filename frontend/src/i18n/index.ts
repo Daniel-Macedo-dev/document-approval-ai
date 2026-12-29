@@ -2,13 +2,19 @@ import i18n from "i18next"
 import { initReactI18next } from "react-i18next"
 
 import enAdmin from "./locales/en/admin.json"
+import enCodes from "./locales/en/codes.json"
 import enCommon from "./locales/en/common.json"
+import enDocument from "./locales/en/document.json"
+import enFields from "./locales/en/fields.json"
 import enHome from "./locales/en/home.json"
 import enLogin from "./locales/en/login.json"
 import enParts from "./locales/en/parts.json"
 import enSettings from "./locales/en/settings.json"
 import ptAdmin from "./locales/pt-BR/admin.json"
+import ptCodes from "./locales/pt-BR/codes.json"
 import ptCommon from "./locales/pt-BR/common.json"
+import ptDocument from "./locales/pt-BR/document.json"
+import ptFields from "./locales/pt-BR/fields.json"
 import ptHome from "./locales/pt-BR/home.json"
 import ptLogin from "./locales/pt-BR/login.json"
 import ptParts from "./locales/pt-BR/parts.json"
@@ -25,7 +31,10 @@ i18n.use(initReactI18next).init({
   resources: {
     "pt-BR": {
       admin: ptAdmin,
+      codes: ptCodes,
       common: ptCommon,
+      document: ptDocument,
+      fields: ptFields,
       home: ptHome,
       login: ptLogin,
       parts: ptParts,
@@ -33,7 +42,10 @@ i18n.use(initReactI18next).init({
     },
     en: {
       admin: enAdmin,
+      codes: enCodes,
       common: enCommon,
+      document: enDocument,
+      fields: enFields,
       home: enHome,
       login: enLogin,
       parts: enParts,

@@ -1,0 +1,144 @@
+"""What is stored of a reading and of its checks. The caller commits."""
+
+import uuid
+from collections.abc import Sequence
+from datetime import datetime
+from decimal import Decimal
+
+from sqlmodel import Session, select
+
+from app.checks import BUILT, CheckOutput, Facts
+from app.checks.common import as_decimal, as_number, read
+from app.models import (
+    CheckResult,
+    Document,
+    ExtractedField,
+    ModelCall,
+    Run,
+    WorkCase,
+    get_datetime_utc,
+)
+from app.reading import Reading
+from app.schemas.cases import ReadField
+from app.statuses import (
+    CHECKS,
+    CaseStatus,
+    CheckOutcome,
+    Rule,
+    RunStatus,
+    change_status,
+)
+
+
+def save_reading(
+    session: Session,
+    case: WorkCase,
+    document: Document,
+    reading: Reading,
+    started_at: datetime,
+) -> None:
+    """A new run of the case, which becomes its current one."""
+    run = Run(
+        case_id=case.id,
+        model=reading.model,
+        prompt_version=reading.prompt_version,
+        started_at=started_at,
+        finished_at=get_datetime_utc(),
+        status=reading.status,
+        hidden_text=[hidden.model_dump() for hidden in reading.hidden_text],
+    )
+    session.add(run)
+    session.flush()
+    for field in reading.fields:
+        rest = field.model_dump(exclude={"name"})
+        session.add(ExtractedField(run_id=run.id, field=field.name, **rest))
+    for made in reading.model_calls:
+        session.add(ModelCall(run_id=run.id, cost=Decimal(0), **made.model_dump()))
+    case.current_run_id = run.id
+    # Copied from the run that was current: they are written when checks end
+    case.supplier_cnpj, case.order_number, case.total = None, None, None
+    document.number = read(reading, "number", str)[0]
+    document.pages_received = reading.pages_received
+    document.pages_read = reading.pages_read
+    session.add_all([case, document])
+
+
+def _as_on_the_page(field: ReadField) -> list[tuple[int, str]]:
+    """The order of the fields, with line 2 before line 10."""
+    return [(int(p), "") if p.isdigit() else (0, p) for p in field.name.split(".")]
+
+
+def as_reading(
+    document: Document, run: Run | None, rows: Sequence[ExtractedField]
+) -> Reading:
+    """The stored rows as a reading again, without its model calls."""
+    fields = [
+        ReadField.model_validate(r.model_dump() | {"name": r.field}) for r in rows
+    ]
+    return Reading.model_validate(
+        {
+            "status": run.status if run else RunStatus.reading_error,
+            "pages_received": document.pages_received,
+            "pages_read": document.pages_read or 0,
+            "fields": sorted(fields, key=_as_on_the_page),
+            "hidden_text": run.hidden_text if run else [],
+            "model": run.model if run else "",
+            "prompt_version": run.prompt_version if run else "",
+            "model_calls": [],
+        }
+    )
+
+
+def stored_reading(session: Session, case: WorkCase, document: Document) -> Reading:
+    """The reading of the current run of a case, without its model calls."""
+    run = session.get(Run, case.current_run_id) if case.current_run_id else None
+    rows = session.exec(
+        select(ExtractedField).where(ExtractedField.run_id == case.current_run_id)
+    ).all()
+    return as_reading(document, run, rows)
+
+
+def run_checks(facts: Facts) -> dict[Rule, CheckOutput]:
+    return {rule: BUILT[rule](facts) for rule in CHECKS[facts.type] if rule in BUILT}
+
+
+def save_checks(
+    session: Session, run_id: uuid.UUID, outputs: dict[Rule, CheckOutput]
+) -> None:
+    """The only writer of check results."""
+    for rule, output in outputs.items():
+        if output.result != CheckOutcome.pass_:
+            if any(finding.reason is None for finding in output.findings):
+                raise ValueError(f"{rule}: a {output.result} needs its reason")
+    stored = session.exec(select(CheckResult).where(CheckResult.run_id == run_id))
+    rows = {row.rule: row for row in stored}
+    for rule, output in outputs.items():
+        row = rows.get(rule) or CheckResult(
+            run_id=run_id, rule=rule, result=output.result, findings=[]
+        )
+        row.result = output.result
+        row.findings = [f.model_dump(mode="json") for f in output.findings]
+        session.add(row)
+
+
+def record_checks(
+    session: Session,
+    case: WorkCase,
+    facts: Facts,
+    outputs: dict[Rule, CheckOutput],
+) -> None:
+    """Saves the results, copies the values to the case and gives it its route."""
+    assert case.current_run_id
+    save_checks(session, case.current_run_id, outputs)
+    case.supplier_cnpj = facts.supplier.cnpj if facts.supplier else None
+    case.order_number = read(facts.reading, "order_number", as_number)[0]
+    case.total = read(facts.reading, "total", as_decimal)[0]
+    session.add(case)
+    # Silence is not a pass: a check of the type that did not run is not one
+    consistent = facts.reading.status == RunStatus.done and all(
+        rule in outputs and outputs[rule].result == CheckOutcome.pass_
+        for rule in CHECKS[facts.type]
+    )
+    route = CaseStatus.waiting_approval if consistent else CaseStatus.waiting_review
+    if case.status != route:
+        change_status(session, case, route)
