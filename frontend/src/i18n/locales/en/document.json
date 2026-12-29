@@ -21,12 +21,15 @@
     "title": "The file has hidden text"
   },
   "key": {
+    "already_counted": "Already counted",
     "amount": "Amount",
+    "case_id": "Earlier case",
     "charged": "Charged",
     "clause": "Clause",
     "contract": "Contract",
     "days": "Days",
     "delivered": "Delivered",
+    "earlier_documents": "Earlier documents",
     "items": "Items",
     "line": "Line",
     "maximum": "Highest accepted",
@@ -36,15 +39,34 @@
     "order_total": "Order total",
     "ordered": "Ordered",
     "page": "Page",
+    "payable_id": "Payable",
+    "payment_date": "Payment date",
     "percent": "Percent",
+    "received_at": "Received at",
     "status": "Status",
+    "sum": "Sum",
+    "supplier": "Supplier",
     "units": "Units",
     "up_to": "Up to"
   },
   "loading": "Loading the document",
   "missing": {
+    "buyer_cnpj": "CNPJ of the buying company",
+    "counted cases": "Data of other counted cases",
+    "delivery": "Delivery record of item {{item}}",
+    "DUE_DATE_EARLY_TOLERANCE": "Tolerance for an early due date",
+    "erp": "Answer of the ERP",
+    "LINE_ROUNDING_TOLERANCE": "Tolerance for line rounding",
+    "lines": "Items of the document",
     "model": "Reading by the model",
-    "reading": "Reading of the file"
+    "order": "Valid purchase order",
+    "QUANTITY_TOLERANCE": "Tolerance for quantity",
+    "reading": "Reading of the file",
+    "supplier": "Identified supplier",
+    "supplier list": "Supplier list",
+    "TOTAL_TOLERANCE_PERCENT": "Tolerance for the total",
+    "UNIT_PRICE_TOLERANCE": "Tolerance for the unit price",
+    "unknown": "Unidentified data"
   },
   "pageTitle": "Document",
   "paper": "The document will be here",
@@ -69,7 +91,8 @@
   "side": {
     "difference": "Difference",
     "expected": "Expected",
-    "found": "Found"
+    "found": "Found",
+    "none": "—"
   },
   "table": {
     "item": "Item {{line}}",
@@ -80,6 +103,13 @@
     "value": "Value"
   },
   "total": "Total",
+  "value": {
+    "active": "Active",
+    "cancelled": "Cancelled",
+    "closed": "Closed",
+    "inactive": "Inactive",
+    "open": "Open"
+  },
   "why": {
     "about": "{{reason}}: {{what}}.",
     "approved": "Approved.",
@@ -95,6 +125,8 @@
     "rejected": "Rejected.",
     "sent_back": "Sent back to the sender.",
     "unchecked": "Check {{rule}}, {{name}}, could not be made",
+    "units_one": "{{reason}}: {{units}} unit above what is allowed.",
+    "units_other": "{{reason}}: {{units}} units above what is allowed.",
     "waiting_approval": "Waiting for approval.",
     "waiting_review": "Waiting for review."
   }

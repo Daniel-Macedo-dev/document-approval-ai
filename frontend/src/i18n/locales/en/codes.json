@@ -3,6 +3,8 @@
     "data_missing": "A required value is missing",
     "data_unclear": "A required value is not clear in the document",
     "model_error": "The model could not read the document",
+    "price_above_contract": "The unit price is above the contract price",
+    "quantity_above_allowed": "The quantity is over the limit",
     "total_above_tolerance": "The total billed is above the order beyond the tolerance"
   }
 }

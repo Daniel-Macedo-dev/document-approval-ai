@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next"
 
 import type { Case, CaseCheck, CaseFinding } from "@/client"
 import { formatDate } from "@/components/Common/DateText"
-import { percent, reais, useFieldName } from "./values"
+import { decimal, percent, reais, useMissingName } from "./values"
 
 // The words of a reason; a code with no words yet names the rule instead
 export function useReason() {
@@ -21,19 +21,25 @@ export function useReason() {
 export function Why({ data }: { data: Case }) {
   const { t, i18n } = useTranslation("document")
   const reason = useReason()
-  const fieldName = useFieldName()
+  const missingName = useMissingName()
   const { status, run, checks, payable } = data
   const flagged = checks.find((check) => check.result !== "pass")
+  // Once a person has decided, the case no longer waits because of the reading
   const readFailed =
-    run?.status === "model_error" || run?.status === "reading_error"
+    status === "waiting_review" &&
+    (run?.status === "model_error" || run?.status === "reading_error")
   const blocking =
     status === "waiting_review" && !readFailed ? flagged : undefined
-  const finding = blocking?.findings[0]
+  // On a fail, a part that could not be checked must not hide what failed
+  const finding =
+    (blocking?.result === "fail" &&
+      blocking.findings.find(({ found }) => found.missing === undefined)) ||
+    blocking?.findings[0]
 
   const sentence = () => {
     if (readFailed) return t(`why.${run.status}`)
     if (blocking && finding) {
-      const { amount, percent: share } = finding.difference
+      const { amount, percent: share, units } = finding.difference
       const how = [
         amount !== undefined && reais(String(amount)),
         share !== undefined && `(${percent(String(share))})`,
@@ -42,10 +48,17 @@ export function Why({ data }: { data: Case }) {
       if (how.length) {
         return t("why.difference", { reason: words, how: how.join(" ") })
       }
-      const missing = String(finding.found.missing ?? "")
-      return i18n.exists(`fields:${missing}`)
-        ? t("why.about", { reason: words, what: fieldName(missing) })
-        : `${words}.`
+      if (units !== undefined) {
+        return t("why.units", {
+          reason: words,
+          // The number only picks the plural; the text shown is the decimal
+          count: Number(units),
+          units: decimal(String(units)),
+        })
+      }
+      const { missing } = finding.found
+      const what = missing && missingName(String(missing))
+      return what ? t("why.about", { reason: words, what }) : `${words}.`
     }
     if (status === "waiting_approval" && checks.length) {
       return t(flagged ? "why.flagged" : "why.passed")

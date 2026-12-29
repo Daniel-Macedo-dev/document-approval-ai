@@ -3,6 +3,8 @@
     "data_missing": "Falta um dado necessário",
     "data_unclear": "Um dado necessário não está claro no documento",
     "model_error": "O modelo não conseguiu ler o documento",
+    "price_above_contract": "O preço unitário passa do preço do contrato",
+    "quantity_above_allowed": "A quantidade passa do limite",
     "total_above_tolerance": "O total faturado passa do pedido além da tolerância"
   }
 }

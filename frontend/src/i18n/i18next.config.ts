@@ -21,6 +21,7 @@ export default defineConfig({
       "document:missing.*",
       "document:rule.*",
       "document:side.*",
+      "document:value.*",
       "document:why.*",
     ],
   },

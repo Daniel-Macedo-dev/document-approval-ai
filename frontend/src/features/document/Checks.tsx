@@ -8,7 +8,9 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion"
-import { useFieldName, Value } from "./values"
+import { useWords } from "@/i18n/words"
+import { cn } from "@/lib/utils"
+import { useLineFieldName, useMissingName, Value } from "./values"
 import { useReason } from "./Why"
 
 const trigger =
@@ -23,24 +25,31 @@ function Finding({
 }) {
   const { t, i18n } = useTranslation("document")
   const reason = useReason()
-  const fieldName = useFieldName()
+  const fieldName = useLineFieldName()
+  const missingName = useMissingName()
+  const words = useWords()
   const { passage, contract } = finding
+  // What could not be checked has no difference, and says so with a dash
+  const unknown =
+    check.result === "cannot_check" || finding.found.missing !== undefined
   const sides = (["expected", "found", "difference"] as const).filter(
-    (side) => Object.keys(finding[side]).length,
+    (side) =>
+      Object.keys(finding[side]).length || (unknown && side === "difference"),
   )
 
-  const label = (key: string) => {
-    if (i18n.exists(`document:key.${key}`)) return t(`key.${key}`)
-    const line = /^lines\.(\d+)\./.exec(key)?.[1]
-    return line
-      ? t("field.inLine", { name: fieldName(key), line })
-      : fieldName(key)
-  }
-  // "missing" holds the name of what is not known, not a value
+  const label = (key: string) =>
+    i18n.exists(`document:key.${key}`) ? t(`key.${key}`) : fieldName(key)
   const shown = (key: string, value: string) => {
-    if (key !== "missing") return <Value name={key} value={value} />
-    if (i18n.exists(`document:missing.${value}`)) return t(`missing.${value}`)
-    return i18n.exists(`fields:${value}`) ? fieldName(value) : value
+    // "missing" holds the name of what is not known, not a value
+    if (key === "missing") return missingName(value) ?? t("missing.unknown")
+    // These keys hold a code of the server, not a text of the document
+    if (["supplier", "order", "status"].includes(key)) {
+      if (value in words.status) {
+        return words.status[value as keyof typeof words.status]
+      }
+      if (i18n.exists(`document:value.${value}`)) return t(`value.${value}`)
+    }
+    return <Value name={key} value={value} />
   }
 
   return (
@@ -50,7 +59,11 @@ function Finding({
       )}
       <div className="grid gap-3 sm:grid-cols-3">
         {sides.map((side) => (
-          <div key={side} className="min-w-0">
+          <div
+            key={side}
+            // Always the third column, also with nothing expected
+            className={cn("min-w-0", side === "difference" && "sm:col-start-3")}
+          >
             <h4 className="border-b pb-1 font-semibold sm:text-right">
               {t(`side.${side}`)}
             </h4>
@@ -69,6 +82,9 @@ function Finding({
                 </div>
               ))}
             </dl>
+            {!Object.keys(finding[side]).length && (
+              <p className="pt-1 text-right">{t("side.none")}</p>
+            )}
           </div>
         ))}
       </div>
