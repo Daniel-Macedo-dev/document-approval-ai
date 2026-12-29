@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
 import type { Case } from "../src/client"
-import { answers, serve } from "./answers/cases"
+import { answers, type Box, paper812, paper819, serve } from "./answers/cases"
 
 const open = async (page: Page, answer: Case) => {
   await serve(page, answer)
@@ -14,6 +14,120 @@ const open = async (page: Page, answer: Case) => {
 
 // What is selected, as a screen reader hears it
 const selected = (page: Page) => page.locator('[aria-current="true"]')
+
+/** Each mark, its 3 px of air taken off, is at most 2 px from its box. */
+const expectMarks = (page: Page, boxes: Box[]) =>
+  expect(async () => {
+    const marks = page.getByTestId("place-mark")
+    await expect(marks).toHaveCount(boxes.length, { timeout: 1000 })
+    const drawn = (await page
+      .locator('embedpdf-viewer [style*="isolation: isolate"]')
+      .boundingBox({ timeout: 1000 }))!
+    // The papers are A4, in points
+    const across = drawn.width / 595.276
+    const down = drawn.height / 841.89
+    for (const [i, [left, bottom, right, top]] of boxes.entries()) {
+      const mark = (await marks.nth(i).boundingBox())!
+      const off = [
+        mark.x + 3 - (drawn.x + left * across),
+        mark.y + 3 - (drawn.y + (841.89 - top) * down),
+        mark.x + mark.width - 3 - (drawn.x + right * across),
+        mark.y + mark.height - 3 - (drawn.y + (841.89 - bottom) * down),
+      ]
+      expect(Math.max(...off.map(Math.abs))).toBeLessThanOrEqual(2)
+    }
+  }).toPass({ timeout: 30_000 })
+
+test("The blocked invoice opens with the mark on the total, and another value moves it", async ({
+  page,
+}) => {
+  await open(page, answers.blocked)
+  await expectMarks(page, [paper812.total])
+
+  await page.getByRole("cell", { name: "17/11/2026" }).click()
+  await expectMarks(page, [paper812.issue_date])
+})
+
+test("Another case, opened inside the application, shows its own paper and mark", async ({
+  page,
+}) => {
+  await serve(page, answers.blocked)
+  await open(page, answers.duplicate)
+  await expectMarks(page, [paper819.number])
+
+  const file = page.waitForRequest((request) =>
+    request.url().endsWith(`${answers.blocked.document.id}/file`),
+  )
+  await page.locator(`a[href="/cases/${answers.blocked.id}"]`).click()
+  await file
+  await expectMarks(page, [paper812.total])
+})
+
+test("A check marks every value of what failed, not of what could not be checked", async ({
+  page,
+}) => {
+  await open(page, answers.sums)
+
+  await expectMarks(page, [
+    paper819["lines.1.quantity"],
+    paper819["lines.1.unit_price"],
+    paper819["lines.1.line_total"],
+  ])
+})
+
+test("On a phone the paper opens from a value, and the focus comes back to it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, answers.blocked)
+  await expect(page.locator("embedpdf-viewer")).toHaveCount(0)
+
+  const value = page
+    .getByRole("row")
+    .filter({ hasText: "17/11/2026" })
+    .getByRole("button")
+  await value.press("Enter")
+  await expectMarks(page, [paper812.issue_date])
+
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(value).toBeFocused()
+})
+
+// The paper says it cannot be shown, and the evidence still answers
+const expectUnshown = async (page: Page) => {
+  await expect(page.getByRole("alert")).toContainText(
+    "Não foi possível mostrar o documento.",
+  )
+  const field = page.getByRole("row").filter({ hasText: "17/11/2026" })
+  await field.getByRole("cell", { name: "17/11/2026" }).click()
+  await expect(field.locator('[aria-current="true"]')).toHaveCount(1)
+}
+
+test("A viewer that does not download leaves the evidence, and a reload brings the paper", async ({
+  page,
+}) => {
+  const script = /\/DocumentViewer[-.]/
+  await page.route(script, (route) => route.abort())
+  await open(page, answers.blocked)
+  await expectUnshown(page)
+
+  await page.unroute(script)
+  await page.getByRole("button", { name: "Recarregar a página" }).click()
+  await expectMarks(page, [paper812.total])
+})
+
+test("A file that is not a PDF says so, and the evidence stays usable", async ({
+  page,
+}) => {
+  await serve(page, answers.blocked)
+  // Added after the answer's own file, so this one is served
+  await page.route("**/api/v1/documents/*/file", (route) =>
+    route.fulfill({ contentType: "application/pdf", body: "Invented text" }),
+  )
+  await page.goto(`/cases/${answers.blocked.id}`)
+  await expectUnshown(page)
+})
 
 test("The blocked invoice opens on the failed total, and another value can be selected", async ({
   page,
@@ -132,6 +246,7 @@ const sentMissing = `buyer_cnpj,supplier_cnpj,supplier_name,recipient_cnpj,
   supplier list,supplier,order,order_number,lines,lines.1.item,lines.1.quantity,
   lines.1.unit_price,lines.1.line_total,freight,other_charges,taxes,discount,
   total,counted cases,model,reading,erp,number,amendment_number,delivery of P-204,
+  contract price,one contract price,
   LINE_ROUNDING_TOLERANCE,QUANTITY_TOLERANCE,TOTAL_TOLERANCE_PERCENT,
   UNIT_PRICE_TOLERANCE,DUE_DATE_EARLY_TOLERANCE`.split(/,\s*/)
 
@@ -212,6 +327,7 @@ test("The blocked invoice has no serious accessibility violation", async ({
 }) => {
   await open(page, answers.blocked)
   await expect(selected(page)).toBeVisible()
+  await expectMarks(page, [paper812.total])
 
   // Left out, and only it: the account button of the top bar, shared by every
   // screen, has a label without the name it shows (Common/UserMenu.tsx)

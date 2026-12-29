@@ -52,6 +52,7 @@
   "loading": "Loading the document",
   "missing": {
     "buyer_cnpj": "CNPJ of the buying company",
+    "contract price": "Price in an approved contract",
     "counted cases": "Data of other counted cases",
     "delivery": "Delivery record of item {{item}}",
     "DUE_DATE_EARLY_TOLERANCE": "Tolerance for an early due date",
@@ -59,6 +60,7 @@
     "LINE_ROUNDING_TOLERANCE": "Tolerance for line rounding",
     "lines": "Items of the document",
     "model": "Reading by the model",
+    "one contract price": "A single price among the contracts",
     "order": "Valid purchase order",
     "QUANTITY_TOLERANCE": "Tolerance for quantity",
     "reading": "Reading of the file",
@@ -69,7 +71,15 @@
     "unknown": "Unidentified data"
   },
   "pageTitle": "Document",
-  "paper": "The document will be here",
+  "paper": {
+    "close": "Close",
+    "failed": "The document could not be shown.",
+    "noPlace": "This item has no marked place on the document.",
+    "open": "See it on the document",
+    "reload": "Reload the page",
+    "title": "Original document",
+    "view": "See the document"
+  },
   "problem": {
     "missing": "This case does not exist",
     "retry": "Try again",

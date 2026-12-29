@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router"
+import { FileText } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import type { CaseCheck, CaseFinding } from "@/client"
@@ -8,6 +10,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion"
+import { Button } from "@/components/ui/button"
 import { useWords } from "@/i18n/words"
 import { cn } from "@/lib/utils"
 import { useLineFieldName, useMissingName, Value } from "./values"
@@ -42,6 +45,18 @@ function Finding({
   const shown = (key: string, value: string) => {
     // "missing" holds the name of what is not known, not a value
     if (key === "missing") return missingName(value) ?? t("missing.unknown")
+    // An earlier case: a link with its number, not its identifier
+    if (key === "case_id") {
+      return (
+        <Link
+          to="/cases/$id"
+          params={{ id: value }}
+          className="font-semibold underline underline-offset-2"
+        >
+          {finding.found.number || t("common:notInformed")}
+        </Link>
+      )
+    }
     // These keys hold a code of the server, not a text of the document
     if (["supplier", "order", "status"].includes(key)) {
       if (value in words.status) {
@@ -68,19 +83,24 @@ function Finding({
               {t(`side.${side}`)}
             </h4>
             <dl>
-              {Object.entries(finding[side]).map(([key, value]) => (
-                <div
-                  key={key}
-                  className="flex justify-between gap-3 pt-1 text-right sm:block"
-                >
-                  <dt className="text-left text-xs text-muted-foreground sm:text-right">
-                    {label(key)}
-                  </dt>
-                  <dd className="min-w-0 tabular-nums [overflow-wrap:anywhere]">
-                    {shown(key, String(value))}
-                  </dd>
-                </div>
-              ))}
+              {Object.entries(finding[side])
+                // The number of an earlier case is the text of its link
+                .filter(
+                  ([key]) => key !== "number" || !("case_id" in finding[side]),
+                )
+                .map(([key, value]) => (
+                  <div
+                    key={key}
+                    className="flex justify-between gap-3 pt-1 text-right sm:block"
+                  >
+                    <dt className="text-left text-xs text-muted-foreground sm:text-right">
+                      {label(key)}
+                    </dt>
+                    <dd className="min-w-0 tabular-nums [overflow-wrap:anywhere]">
+                      {shown(key, String(value))}
+                    </dd>
+                  </div>
+                ))}
             </dl>
             {!Object.keys(finding[side]).length && (
               <p className="pt-1 text-right">{t("side.none")}</p>
@@ -121,10 +141,13 @@ export function Checks({
   checks,
   selected,
   onSelect,
+  onShow,
 }: {
   checks: CaseCheck[]
   selected?: string
   onSelect: (check: CaseCheck) => void
+  /** Given where the paper is not in sight: opens it from the button `from`. */
+  onShow?: (check: CaseCheck, from: HTMLElement) => void
 }) {
   const { t } = useTranslation("document")
   const open = checks.filter((check) => check.result !== "pass")
@@ -154,9 +177,26 @@ export function Checks({
         </span>
       </AccordionTrigger>
       <AccordionContent className="flex flex-col gap-6 px-3 pt-3">
-        {check.findings.map((finding, index) => (
-          <Finding key={index} check={check} finding={finding} />
-        ))}
+        {/* What failed first, as in the headline, then what is not known */}
+        {[...check.findings]
+          .sort(
+            (a, b) =>
+              Number(a.found.missing !== undefined) -
+              Number(b.found.missing !== undefined),
+          )
+          .map((finding, index) => (
+            <Finding key={index} check={check} finding={finding} />
+          ))}
+        {onShow && (
+          <Button
+            variant="outline"
+            className="h-11 self-start"
+            onClick={(event) => onShow(check, event.currentTarget)}
+          >
+            <FileText aria-hidden />
+            {t("paper.open")}
+          </Button>
+        )}
       </AccordionContent>
     </AccordionItem>
   )
