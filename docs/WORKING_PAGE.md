@@ -53,7 +53,7 @@ The parts of the platform agree on these. Code follows them, and a change to the
 
 ### Tables
 
-The models define these tables, except `activity`, which is still planned. Only the upload, the steps up to a person's decision, the decisions and refused calls fill them so far.
+The models define these tables, except `activity` and `transaction`, which come from PostgreSQL-Audit. Only the upload, the steps up to a person's decision, the decisions and refused calls fill the tables of the models so far; database triggers fill `activity` (see "Record of changes").
 
 | Table | Fields |
 |---|---|
@@ -71,7 +71,8 @@ The models define these tables, except `activity`, which is still planned. Only 
 | `model_call` | `run_id`, `step`, `model`, `tokens_in`, `tokens_out`, `cost`, `latency_ms`, `status` |
 | `denied_attempt` | `at`, `person_id`, `action`, `case_id`, `reason` |
 | `sheet_layout` | `supplier_cnpj`, `header_fingerprint`, `columns`, `confirmed_by`, `confirmed_at` |
-| `activity` | created and filled by PostgreSQL-Audit: table, old and new values, person, time |
+| `activity` | filled by database triggers: table, verb, old and changed values, time, `transaction_id` |
+| `transaction` | the author of the changes of one database transaction: `actor_id` |
 
 The ERP is separate, with its own tables: `supplier`, `purchase_order`, `order_line`, `receipt` and `payable`.
 
@@ -116,10 +117,33 @@ The names inside `expected`, `found` and `difference` in K1, K2, K3, K4, K5, K6,
 | K7 | `earlier_documents` | the earlier case: `case_id`, `number`, `received_at`, `status`; or the payable: `payable_id`, `number`, `amount`, `payment_date`; on a pass `earlier_documents`, `number` | |
 | K8 | `pages`; `max_items`; `due_date` (invoice); `contract` (amendment); `valid_from` when the end is before it | `pages_read`; `items`; `due_date` (invoice); `valid_from`, `valid_until`, `payment_term_days` (contract, amendment); `unit_price` of zero or less | `days` |
 
-Two notes on these tables:
+A note on these tables: `cannot_check` never counts as a pass: it always goes to a person. Fictitious tax IDs have invalid check digits so that they cannot belong to a real company. The application will compare them with the ERP and will say that it does not validate the digits.
 
-- The record of changes will come from a library, PostgreSQL-Audit, not from hand-written code. A database permission will let the application add to the record but not change or delete it. The owner of the database still could.
-- `cannot_check` never counts as a pass: it always goes to a person. Fictitious tax IDs have invalid check digits so that they cannot belong to a real company. The application will compare them with the ERP and will say that it does not validate the digits.
+### Record of changes
+
+The database records every change to these tables, also one made outside the application, with PostgreSQL-Audit:
+
+- `work_case`
+- `document`
+- `decision`
+- `policy`
+- `policy_passage`
+- `policy_limit`
+- `contract_term`
+- `sheet_layout`
+- `user`
+
+The author of a change is:
+
+- the person who is logged in, for a change made by their request;
+- `platform`, for what the application writes with no person: the first data, a job, a public route;
+- nobody, for a write outside the application or around its ORM that stands alone. After an ORM write in the same transaction, such a write takes the author of that transaction: the person of the request or `platform`.
+
+The limits of the record:
+
+- The password hash is never recorded, so a change of password alone leaves no line.
+- A `TRUNCATE` leaves no line.
+- The application still connects as the owner of the database, so whoever has that access can change or delete the record. A separate database user is planned.
 
 ### API
 
@@ -207,7 +231,7 @@ The ERP has its own database server (`erp-db`) and user, which the application's
 
 `order_number` may be null, in `create_payable` and in a payable, because an invoice without an order number can be approved.
 
-A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. The key is the supplier CNPJ plus the invoice number, and it alone makes sure there is one payable. An empty key, or an `amount` that is not positive with at most 2 decimals, is a tool error. `get_supplier` by name is null unless exactly one normalised name matches. Read and write use different keys; the server does not check them yet.
+A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. The key is the supplier CNPJ plus the invoice number, and it alone makes sure there is one payable. An empty key, or an `amount` that is not positive with at most 2 decimals, is a tool error. `get_supplier` by name is null unless exactly one normalised name matches. Read and write use different keys; the server does not check them yet. An order never refuses a write: the server only logs a warning when the order of a new payable is not found or is of another supplier, or when a key that exists is sent with another supplier or amount. The server waits 3 s to connect to its database and cancels a statement after 5 s, so a write does not go on past that database limit. The client gives up after 10 s. When opening the session is slow, the write can still end after the client gave up; the same key makes that harmless.
 
 ### Reader and checks
 
@@ -215,7 +239,7 @@ A `write_key` that already exists returns the same payable with `created` false,
 - A check is a function `(Facts) -> CheckOutput` with no database and no network, one file each (`k1.py` to `k8.py`) in `app/checks`, and one line in `BUILT`. `Facts` holds the data of RULES.md Part 2. `CheckOutput` has the result and at least one finding.
 - K1 to K8 are written.
 - `app/flow/facts.py` gathers the `Facts` of a stored case. `app/flow/store.py` stores a reading and its check results as one run of the case, and gives the case its route. A check of the type that did not run is not a `pass`.
-- `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and waits there. After a `reject` or a `send_back` the graph ends. After an approval it moves an invoice to `posting`, writes one payable (weekend due dates are paid on Monday) and moves it to `posted`; if the ERP already holds another payable under that write key (other amount, payment date or order number), the worker logs an error and the case stays `posting`. The status of the case, not the last checkpoint, says where a run starts. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and those running for over 30 minutes, and queues a job for a case that has none and is `received`, `reading`, `checking`, `posting` or an `approved` invoice, and for one that is `rejected` or `sent_back` until its graph has ended. So a write that the ERP did not answer is tried again, with the same key and data, until it succeeds. Before an approval, a failed job is retried five times, 10 seconds apart (an ERP that does not answer is a failure too), and then the case goes to `waiting_review`, with every check `cannot_check` unless only the ERP was away. An approved case never goes back to a person. Successful jobs are removed.
+- `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and waits there. After a `reject` or a `send_back` the graph ends. The approval of a contract or an amendment writes its `contract_term` rows in the transaction of the decision, so they exist once; an approved delivery sheet needs no row, as K4 counts its case. After an approval the graph moves an invoice to `posting`, writes one payable (weekend due dates are paid on Monday) and moves it to `posted`; if the ERP already holds another payable under that write key (other amount, payment date or order number), the worker logs an error and the case stays `posting`. The status of the case, not the last checkpoint, says where a run starts. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and those running for over 30 minutes, and queues a job for a case that has none and is `received`, `reading`, `checking`, `posting` or an `approved` invoice, and for one that is `rejected` or `sent_back`, or an `approved` contract, amendment or delivery sheet, until its graph has ended. So a write that the ERP did not answer is tried again, with the same key and data, until it succeeds. Before an approval, a failed job is retried five times, 10 seconds apart (an ERP that does not answer is a failure too), and then the case goes to `waiting_review`, with every check `cannot_check` unless only the ERP was away. An approved case never goes back to a person. Successful jobs are removed.
 - `bash scripts/check.sh flow` kills workers in the middle of these steps, on real database and ERP containers (`backend/tests/kill`).
 - `app/flow/setup.py` makes the tables of the job queue and of the graph checkpoints at every start, after the migrations.
 

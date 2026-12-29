@@ -132,25 +132,16 @@ def judge(text: str) -> list[str]:
         "A nota foi recebida em 18 de novembro de 2026.",
         "Vence em dezesseis de dezembro de dois mil e vinte e seis.",
         "O vencimento correto é 2026-12-17.",
-        "O preço é de cento e vinte e três reais e noventa centavos.",
-        "A diferença é de cinco reais e noventa centavos por unidade.",
-        "A diferença é de cinco por cento.",
-        "A tolerância é de dois por cento.",
-        "Foram cobradas cinquenta unidades.",
-        "O total foi de seis mil cento e noventa e cinco reais.",
-        "O total foi de 6 195,00 reais.",
-        "Antecipação de um dia.",
+        "A diferença é de 5 por cento.",
         "O CNPJ do fornecedor é 00.000.014/0001-00.",
         "O CNPJ do fornecedor é 00000014000100.",
         "A diferença foi de R$ 10,00.",
         "A diferença foi de -R$ 10,00.",
         "A diferença foi de R$ -10,00.",
         "O preço passou do contratado, e uma pessoa precisa decidir.",
-        "O total está acima, por meio de um pedido; uma pessoa precisa decidir.",
         "A sexta-feira não muda a regra.",
         "A nota foi recebida no dia 18 de novembro de 2026.",
         "O contrato pede o vencimento no dia 17/12/2026.",
-        "O primeiro dia da vigência conta.",
     ],
 )
 def test_a_true_explanation_is_proved(text: str) -> None:
@@ -188,6 +179,17 @@ def test_a_true_explanation_is_proved(text: str) -> None:
         "A diferença é de R$ -5,90.",
         "Foram cobradas ５１ unidades.",
         "Foram cobradas 5\u200b1 unidades.",
+        # Words are not calculated, even where the value is in the findings
+        "O preço é de cento e vinte e três reais e noventa centavos.",
+        "A diferença é de cinco reais e noventa centavos por unidade.",
+        "A diferença é de cinco por cento.",
+        "A tolerância é de dois por cento.",
+        "Foram cobradas cinquenta unidades.",
+        "O total foi de seis mil cento e noventa e cinco reais.",
+        "O total foi de 6 195,00 reais.",
+        "Antecipação de um dia.",
+        "O total está acima, por meio de um pedido; uma pessoa precisa decidir.",
+        "O primeiro dia da vigência conta.",
     ],
 )
 def test_a_foreign_number_is_refused(text: str) -> None:
@@ -204,15 +206,24 @@ def test_a_foreign_number_is_refused(text: str) -> None:
         "O vencimento é 31/02/2026.",
         "O vencimento é 16/12.",
         "O contrato vale até dezembro.",
-        "Vence no dia primeiro.",
-        "Vence no dia primeiro de dezembro.",
         "Vence no dia 1º.",
         "Vence no dia 1.",
-        "Vence no dia dois.",
     ],
 )
 def test_a_foreign_date_is_refused(text: str) -> None:
     assert judge(text) == DATE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vence no dia primeiro.",
+        "Vence no dia primeiro de dezembro.",
+        "Vence no dia dois.",
+    ],
+)
+def test_a_day_in_words_without_a_full_date_is_refused_twice(text: str) -> None:
+    assert judge(text) == NUMBER + DATE
 
 
 @pytest.mark.parametrize(
@@ -275,16 +286,19 @@ def test_a_currency_glued_to_its_value_is_refused() -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("1" + "." * 20_000 + "a", CODE),
-        ("1" + "." * 20_000 + "%%", NUMBER),
-        ("1" + "-." * 10_000 + "a", CODE),
-        ("1" * 20_000, NUMBER),
+        ("1" + "." * 1_900 + "a", CODE),
+        ("1" + "." * 1_900 + "%%", NUMBER),
+        ("1" + "-." * 900 + "a", CODE),
+        ("1" * 1_900, NUMBER),
     ],
     ids=["dots", "dots and percent", "dashes", "digits"],
 )
-def test_a_very_long_chunk_is_read(text: str, expected: list[Refusal]) -> None:
-    # Each is also over the length limit of a text
-    assert judge(text) == [*expected, Refusal.too_many_sentences]
+def test_a_long_chunk_is_read(text: str, expected: list[Refusal]) -> None:
+    assert judge(text) == expected
+
+
+def test_a_very_long_chunk_is_not_read() -> None:
+    assert judge("1" + "." * 20_000 + "a") == [Refusal.too_long]
 
 
 def test_a_partial_date_is_refused() -> None:

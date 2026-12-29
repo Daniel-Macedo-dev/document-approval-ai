@@ -123,6 +123,38 @@ def test_a_second_run_overwrites_nothing(database: Engine, scratch_url: str) -> 
         assert set(session.exec(select(PolicyLimit.value)).all()) == {Decimal("7")}
 
 
+def test_a_missing_limit_takes_the_passage_in_force(
+    database: Engine, scratch_url: str
+) -> None:
+    load_first_data(scratch_url)
+    with Session(database) as session:
+        policy = Policy(code="POL-08", version="1.1", title="Alçadas")
+        session.add(policy)
+        session.flush()
+        new = {
+            section: PolicyPassage(policy_id=policy.id, section=section, text=section)
+            for section in ("2.1", "2.2")
+        }
+        session.add_all(new.values())
+        session.delete(session.get_one(PolicyLimit, "APPROVAL_LIMIT_LEVEL_1"))
+        session.commit()
+        in_force = new["2.1"].id
+        kept = session.get_one(PolicyLimit, "APPROVAL_LIMIT_LEVEL_2").passage_id
+    before = counts(database)
+
+    load_first_data(scratch_url)
+    first = counts(database)
+    load_first_data(scratch_url)
+
+    assert first == (before[0], before[1], before[2] + 1)
+    assert counts(database) == first
+    with Session(database) as session:
+        added = session.get_one(PolicyLimit, "APPROVAL_LIMIT_LEVEL_1")
+        other = session.get_one(PolicyLimit, "APPROVAL_LIMIT_LEVEL_2")
+        assert added.passage_id == in_force
+        assert other.passage_id == kept
+
+
 def test_there_is_one_file_for_each_policy() -> None:
     files = sorted(path.name for path in (DOCS / "policies").iterdir())
 

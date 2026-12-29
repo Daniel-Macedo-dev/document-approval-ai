@@ -2,12 +2,13 @@
 
 A short text in Portuguese, written by a local model or by code, says why a case needs a person. It passes a guard before it is shown, because an explanation that says something false is worse than none.
 
-The guard is `refusals(text, checks, passages)` in `backend/app/explanation`. It returns one code for each broken rule, each code once, in the order of the table. An empty list means that the text is proved. It denies by default: what it cannot prove, it refuses, and it may refuse ordinary true wording. Nothing shows an explanation yet.
+The guard is `refusals(text, checks, passages)` in `backend/app/explanation`. It returns one code for each broken rule, each code once, in the order of the table. An empty list means that the text is proved. It denies by default: what it cannot prove, it refuses, and it may refuse ordinary true wording.
 
 | Code | The text is refused because |
 |---|---|
 | `empty_text` | it is empty or blank |
-| `foreign_number` | a number is not in the findings of the case |
+| `too_long` | it has more than 2000 characters |
+| `foreign_number` | a number is not in the findings of the case, or is not written in an allowed form |
 | `foreign_date` | a date is not in the findings, or is not complete |
 | `foreign_code` | a code or a CNPJ is not in the findings |
 | `false_citation` | it cites a policy, a section or a clause that the case does not have |
@@ -16,15 +17,32 @@ The guard is `refusals(text, checks, passages)` in `backend/app/explanation`. It
 | `payment_statement` | it states a payment or advises one |
 | `link_or_code` | it has a link or program code |
 | `not_portuguese` | it is not Portuguese |
-| `too_many_sentences` | it has more than four sentences or more than 2000 characters |
+| `too_many_sentences` | it has more than four sentences |
 
-A blank text gives `empty_text` alone.
+A blank text gives `empty_text` alone. A text with more than 2000 characters, counted with its spaces and quotes, gives `too_long` alone, before anything is read.
+
+## What is written now
+
+Code writes the text; no model does yet. Only one reason has a sentence: K6, total above the tolerance (`fail`). The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text.
+
+The step `explain` stores it in `run.explanation`, after the checks and the route are committed. It is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped, and the case keeps `null`.
+
+An order with a total of zero has no percent and no "R$ 0,00" in its text, and a percent that rounds to 0,00% is left out: the guard refuses both.
 
 ## Where the values come from
 
 From the findings of the checks: their expected, found and difference values, the cited policy passage (code, section and text), the contract (number, clause, page and amendment) and the rule of each check. The `passages` argument adds only the policy codes of its passages: it is not a source of numbers, dates or other codes.
 
-- A number with `R$` or "reais" must be money in the findings (2 or more decimal places, or written as money in a passage).
+The key of a value of a finding gives its kind, never its decimals (the last part of a dotted key counts):
+
+- money: `unit_price`, `line_total`, `total`, `amount`, `order_total`, `maximum`, `charged`, `freight`, `other_charges`, `taxes`, `discount`;
+- percent: `percent`;
+- `clause`: no number at all. It is a reference only;
+- every other key: a plain number.
+
+The numbers and dates in the text of a passage, and in a text value of a finding, are read by the same rules as those of an explanation. The marks, and the joining of letters and digits into one code, apply to the explanation only. A number written there in parts proves none of its digits: groups of 3 digits apart by a space (`50 000`), a scale word after it ("2 mil", "5,9 milhões", "mi", "bi"), "vírgula", "e meio" or "centavos".
+
+- A number with `R$` or "reais" must be money in the findings.
 - A number with `%` or "por cento" must be a percent in the findings.
 - The money of the findings is in reais. Another currency is refused as `foreign_number`, wherever it stands: `$` without `R`, `US$`, `U$S`, `USD`, `€`, `EUR`, `£`, `GBP`, `¥`, "euro", "dólar", "libra", "iene" and "yuan".
 - Only a value of `difference` may be said without its minus sign.
@@ -32,9 +50,56 @@ From the findings of the checks: their expected, found and difference values, th
 
 ## How the text is read
 
-Numbers are read in the Brazilian format (`6.195,00`), also when written in words ("seis mil cento e noventa e cinco", "cinco reais e noventa centavos", "dois e meio por cento"). Dates are `dd/mm/yyyy`, `dd-mm-yyyy`, `dd.mm.yyyy`, `yyyy-mm-dd` or "17 de novembro de 2026". A month, or "dia" with a day ("dia primeiro", "dia 5"), outside a full date is `foreign_date`. Codes are compared without case, separators and leading zeros (`CT-31` is `CT-031`). "dúzia", "dezena", "centena", "milhar", "terço", "dobro", "triplo" and "metade" are never proved.
+Accents, case, hidden characters and repeated spaces do not count. The lists below are closed: what is not in them is refused.
 
-A sentence ends at `.`, `!`, `?` or `…` before a space or the end, at a blank line, and before or after a list item. Decimals, common abbreviations and the inside of a quote end none. The whole text, with its spaces and quotes, has at most 2000 characters.
+### Numbers
+
+The only forms of a number:
+
+- digits in the Brazilian format (`50`, `6.195,00`);
+- money, with `R$` before or "real" or "reais" after;
+- percent, with `%` or "por cento" after ("por cento" counts only directly after a digit);
+- one minus sign directly before (`-10`, `-R$ 10,00`, `R$ -10,00`).
+
+Outside a full date, a number written in words is `foreign_number`; it is not calculated. Refused words are the cardinals (zero to "novecentas", "cem", "cento", "mil", "milhão", "bilhão", "trilhão", "hum"), the ordinals ("primeiro" to "décimo", "undécimo", "duodécimo", the tens from "vigésimo", "centésimo", "milésimo", "milionésimo"), "meio" and "meia", and "dúzia", "dezena", "centena", "milhar", "terço", "dobro", "triplo", "quádruplo", "quíntuplo", "vintena" and "metade".
+
+Only these pass:
+
+- "um" or "uma" before a word, unless the word is a unit of time (dia, semana, quinzena, mês, bimestre, trimestre, quadrimestre, semestre, ano, biênio, década, século, milênio, hora, minuto, segundo), "real", "reais", "centavo", "unidade", "vírgula", "e meio" or "e meia";
+- "segundo o" and "segundo a";
+- "em primeiro lugar";
+- a weekday with a hyphen, such as "sexta-feira".
+
+These are `foreign_number` too:
+
+- a plain number followed by a word that is not in the closed wording (`50 BRL`, `118 k`, `118 x 2`, "50 pontos percentuais");
+- `p.p.` or `pp`; `R$` after a number; "50 de reais"; `%` before a number;
+- `brl`, `rs`, `x`, `k`, "menos" or "menos de" before a number or before `R$`;
+- a dash with a space between it and the number or `R$` that follows (`R$ - 50`, `- R$ 50`), a long dash glued before a number or `R$`, and two minus signs;
+- one of `+ = < > ~ ^ * × ÷ ± ≈ ≤ ≥ ‰ ‱ # ° |` next to a number;
+- two numbers with only spaces, commas, "ponto", "vírgula" or "e" between them (`118 119`, `50 e 60`, `50 000`), unless both are dotted references, or one is a date or a CNPJ;
+- a letter of an alphabet that is not Latin, anywhere in the text.
+
+These marks are judged in the text of the explanation only, not in the values and passages of the findings.
+
+Two things are dropped before the text is read: paired `**` around words, and `/unidade` directly after a number.
+
+### Dates
+
+A date is `dd/mm/yyyy`, `dd-mm-yyyy`, `dd.mm.yyyy`, `yyyy-mm-dd` or a day, "de", a month, "de" and a year, such as "17 de novembro de 2026". The day may be digits, "primeiro" or number words, and the year 4 digits or number words. Number words are calculated only inside such a date, and words that do not add up to one number are refused.
+
+Outside a full date these are `foreign_date`: a month, a short month (jan, fev, mar, abr, mai, jun, jul, ago, set, out, nov; "dez" only after a day) and "dia" with a day ("dia um", "dia primeiro", "dia 5").
+
+### Codes
+
+Codes are compared without case, separators and leading zeros (`CT-31` is `CT-031`). Letters and digits with spaces or dashes between them are one code:
+
+- 1 to 4 letters before a number, unless they are a word of the closed wording, a month, a number word or a mark or currency: `PO 50` is the code PO50 and `CT 031` is `CT-031`. A `p` or an `n` with no dot is a code too (`p 50`); `p. 2` and `n. 2` are not;
+- the same letters after a code (`P-204 B`), and a single "a", "e" or "o" after a code when punctuation or the end follows.
+
+### Sentences
+
+A sentence ends at `.`, `!`, `?` or `…` before a space or the end, at a blank line, and before or after a list item. Decimals, common abbreviations and the inside of a quote end none.
 
 ## Citations
 
@@ -63,9 +128,9 @@ When no other rule is broken, every word outside the quotes must be in the close
 - "espera" or "aguarda" "uma pessoa", also "a decisão de uma pessoa";
 - "não foi aprovado" or "não foi aprovada", only before "e espera", "e aguarda", "e precisa" or "e exige".
 
-Some other words pass only in a fixed place, such as "passa do total", "Vale a POL-03", "no dia" and "antes do permitido". A whole clause of a passage (split at `.`, `:` and `;`) may be said too; if the sentence names a policy, only a clause of that policy. A phrase or a clause is read word by word when "não", "nem", "nenhum", "nenhuma" or "?" stands anywhere outside it in the same sentence; for "um aprovador vai decidir", anywhere in the text.
+Some other words pass only in a fixed place, such as "passa do total", "Vale a POL-03", "no dia", "antes do permitido" and "em primeiro lugar". A whole clause of a passage (split at `.`, `:` and `;`) may be said too; if the sentence names a policy, only a clause of that policy. A phrase or a clause is read word by word when "não", "nem", "nenhum", "nenhuma" or "?" stands anywhere outside it in the same sentence; for "um aprovador vai decidir", anywhere in the text.
 
-Some sentences are refused even when their words are listed: "não", "nem", "nenhum", "nenhuma" or "sem" before "diferença", "acima", "maior", "cobra", "soma", or a form of "mudar" followed by "preço", "preços", "total" or "valor"; "não muda" (also with "nem" or "sem") right after "preço", "preços", "total" or "valor", with or without "do" or "da" and one word between ("o total do pedido não muda"), also "nenhum preço muda"; "diferença" with "zero" or `0` in the same sentence; "diferença" followed by "nenhum" or "nenhuma"; "está" or "estão" followed by "com", "no", "na" or "em"; an amount written as `R$ 0` or `R$ 0,00`; and a sentence that ends in "não" or "não há". Quotes and allowed phrases or clauses are not read for this.
+Some sentences are refused even when their words are listed: "não", "nem", "nenhum", "nenhuma" or "sem" before "diferença", "acima", "maior", "cobra", "soma", or a form of "mudar" followed by "preço", "preços", "total" or "valor"; "não muda" (also with "nem" or "sem") right after "preço", "preços", "total" or "valor", with or without "do" or "da" and one word between ("o total do pedido não muda"), also "nenhum preço muda"; "diferença" with `0` in the same sentence; "diferença" followed by "nenhum" or "nenhuma"; "está" or "estão" followed by "com", "no", "na" or "em"; an amount written as `R$ 0` or `R$ 0,00`; and a sentence that ends in "não" or "não há". Quotes and allowed phrases or clauses are not read for this.
 
 ## Statements, links and language
 
@@ -83,9 +148,9 @@ It can pass a false text:
 - The closed wording cannot stop every false statement built from listed words, for example "O fornecedor tem o valor.".
 - A value of a policy may be said of the case: "A diferença é de 2%." passes, because a passage holds that value.
 - Each sentence is judged alone, so a later one can deny it: "A nota precisa de revisão. Não é o caso.".
-- It does not read every way to write a number: "primeiro" and "segundo" (except "primeiro de" a month), ordinals above "décimo" other than "vigésimo" and "trigésimo", fractions such as "um quarto", "um dia e meio" (read as 1), Roman numerals.
-- "um" and "uma" alone are read as articles.
-- A currency that is not in the list above, such as "peso" or "franco", is not seen: its value is read as a plain number.
+- "um" and "uma" before a word that is not listed above are read as articles.
+- It does not read Roman numerals, or a fraction or multiple word that is not listed above.
+- A currency that is not in the list above, such as "peso" or "franco", is seen only when its name follows a number.
 - A clause in a sentence that names no contract may be of any contract of the case.
 - A quote is checked against its own sentence only. Words that are quoted truly can still be used to say something false.
 - A code of a passage is found as every code is, so "PO-L04" counts as `POL-04`.
@@ -100,9 +165,14 @@ It can refuse a true text:
 - A quote of a passage that holds a word of approval or payment ("contrato aprovado", "não recebe pedido novo nem pagamento").
 - A quote of a part of a sentence, and two sections or two policies in one sentence.
 - A passage given only in `passages` can be named by its policy code and quoted. Its section number, and a number or date in its text, are still refused when no finding holds them.
-- A number in the English format, a time of day, a partial date, a month named alone, or "marco" as a common word or a name (read as March).
+- An amount in words ("cinco reais"), "um mês", "uma semana", "por meio de" and "o primeiro dia".
+- A quote or a clause of a passage that holds a number word.
+- A year in words followed by "e um" or "e uma", which is read as part of the year.
+- A dash used as punctuation before a number, as in a list item that starts with a number.
+- A word that is not listed right after a number.
+- A clause that is not dotted, cited as a number.
+- "n° 4", because of the `°` next to a number.
+- "Em primeiro lugar" in a sentence that also has "não", "nem", "nenhum", "nenhuma" or "?".
+- A number in the English format, a time of day, a partial date, a month named alone, or "marco", "mar", "set" or "out" as a common word or a name (read as a month).
 - A currency word used for something else, such as "libra" as a weight.
 - A unit glued to a number (`10kg`), which is read as a code.
-- Digits and words mixed in one number ("6 mil cento e noventa e cinco").
-- A number followed by a space and 3 digits, which is read as one number (`50 000`).
-- A clause that is not dotted.
