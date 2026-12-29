@@ -18,6 +18,14 @@ It scores the saved model answers of the documents against their truth files. It
 - `published`: a measured line with no mark;
 - `not measured`: nothing was measured, so it never counts as passed.
 
+A mark is `at_least_percent`, `at_least` (with `of`, the number that must have been counted), `at_most` or `at_most_percent`. They are compared as whole numbers, so nothing is rounded up to a mark.
+
+A line is never met about less than it should measure:
+
+- each measured kind says how many `documents` it has. With more or fewer, or with one that is not in [`data/reference/arrival.json`](../data/reference/arrival.json), the missing and the unlisted ones are named and the command fails. A kind that the command measures and the pass lines do not list is named too;
+- with any of these, or a problem in a document, no line of that kind is met;
+- a key of a line that is not known, such as a misspelled mark, is named, the line is `missed` and the command fails.
+
 With 30 documents there are 180 critical fields, so one wrong critical value still meets 95%. A met line is not a promise that no value is wrong: read the misses.
 
 ## The measures
@@ -43,8 +51,8 @@ A saved answer that was cut or does not match the schema is a normal reading wit
 
 ## A new type of document
 
-1. Add one entry to `KINDS` in `evals/evaluate.py`: how to list its documents and how to measure one.
-2. Add its lines to `evals/pass_lines.json` and mark them as measured.
+1. Add one entry to `KINDS` in `evals/evaluate.py`: how to list its documents, how to measure one and its folder in `arrival.json`.
+2. Add its lines and its number of `documents` to `evals/pass_lines.json` and mark them as measured.
 
 ## Not measured yet
 

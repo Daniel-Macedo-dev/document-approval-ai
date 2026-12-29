@@ -30,8 +30,10 @@ REASON = "Not as agreed"  # of a reject and of a send_back
 
 
 def reading_of(name: str, **changes: str) -> Reading:
-    """The truth file of an invoice; `lines__1__item` changes `lines.1.item`."""
-    reading = labelled.reading(f"invoices/{name}")
+    """The truth file of an invoice, or of the `folder/name` that is given;
+    `lines__1__item` changes `lines.1.item`.
+    """
+    reading = labelled.reading(name if "/" in name else f"invoices/{name}")
     new = {key.replace("__", "."): value for key, value in changes.items()}
     fields = {field.name: field for field in reading.fields}
     for key, value in new.items():

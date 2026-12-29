@@ -1,4 +1,4 @@
-"""The LangGraph graph of a case: read, check, wait for a person, post.
+"""The LangGraph graph of a case: read, check, explain, wait for a person, post.
 
 A step that was cut off runs again from its start, so each one looks at what is
 stored first and can be run twice. The steps are plain functions, which
@@ -30,9 +30,11 @@ from app.checks.common import as_cnpj, as_date, as_number, printed, read
 from app.core.config import settings
 from app.core.db import engine
 from app.decisions.rules import total_as_read
+from app.explanation import explain
 from app.flow import erp
 from app.flow.facts import gather
 from app.flow.store import record_checks, run_checks, save_reading, stored_reading
+from app.flow.view import case_checks
 from app.models import Document, Run, WorkCase, get_datetime_utc
 from app.reading import Reading
 from app.statuses import CaseStatus, DocumentType, RunStatus, change_status
@@ -41,6 +43,8 @@ logger = logging.getLogger(__name__)
 READER = threading.Lock()  # PDFium cannot read two documents at once
 # Approved, and the payable may still have to be written
 TO_POST = (CaseStatus.approved, CaseStatus.posting)
+# Routed, and a person has not decided yet
+WAITING = (CaseStatus.waiting_review, CaseStatus.waiting_approval)
 # Decided, with nothing left to do: the graph ends
 TURNED_DOWN = (CaseStatus.rejected, CaseStatus.sent_back)
 
@@ -99,6 +103,25 @@ def check(state: State, *, retry_erp: bool = False) -> None:
             return
         record_checks(session, case, facts, run_checks(facts))
         session.commit()
+
+
+def explain_step(state: State) -> None:
+    """Stores why the case waits, when that can be said. The route is committed."""
+    with Session(engine) as session:
+        # Locked until the commit: a second worker then finds the text, and
+        # save_checks cannot replace the results that the text is made from
+        case = session.get_one(
+            WorkCase, uuid.UUID(state["case_id"]), with_for_update=True
+        )
+        if case.status not in WAITING or not case.current_run_id:
+            return
+        run = session.get_one(Run, case.current_run_id)
+        if run.explanation is not None:
+            return
+        if explanation := explain(case_checks(session, run.id)):
+            run.explanation = explanation.model_dump(mode="json")
+            session.add(run)
+            session.commit()
 
 
 def wait(state: State) -> None:
@@ -188,7 +211,14 @@ def build(
         check(state, retry_erp=retry_erp)
 
     builder = StateGraph(State)  # ty: ignore[invalid-argument-type]  # a TypedDict
-    builder.add_sequence([("read", read_step), ("check", check_step), ("wait", wait)])
+    builder.add_sequence(
+        [
+            ("read", read_step),
+            ("check", check_step),
+            ("explain", explain_step),
+            ("wait", wait),
+        ]
+    )
     builder.add_node("post", post)
     builder.add_conditional_edges(START, _first_step, ["read", "post"])
     return builder.compile(checkpointer=saver)

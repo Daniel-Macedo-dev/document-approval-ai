@@ -22,7 +22,10 @@ async def call(tool: str, /, **arguments: Any) -> Any:
     try:
         async with (
             asyncio.timeout(TIMEOUT_SECONDS),
-            httpx2.AsyncClient(headers={"Authorization": f"Bearer {key}"}) as http,
+            httpx2.AsyncClient(
+                headers={"Authorization": f"Bearer {key}"},
+                timeout=TIMEOUT_SECONDS,  # its own default is shorter
+            ) as http,
             Client(
                 streamable_http_client(settings.ERP_URL, http_client=http)
             ) as client,
