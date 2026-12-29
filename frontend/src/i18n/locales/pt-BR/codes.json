@@ -1,0 +1,8 @@
+{
+  "reason": {
+    "data_missing": "Falta um dado necessário",
+    "data_unclear": "Um dado necessário não está claro no documento",
+    "model_error": "O modelo não conseguiu ler o documento",
+    "total_above_tolerance": "O total faturado passa do pedido além da tolerância"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "reason": {
+    "data_missing": "A required value is missing",
+    "data_unclear": "A required value is not clear in the document",
+    "model_error": "The model could not read the document",
+    "total_above_tolerance": "The total billed is above the order beyond the tolerance"
+  }
+}

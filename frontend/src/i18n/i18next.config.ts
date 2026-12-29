@@ -13,5 +13,15 @@ export default defineConfig({
     ],
     output: "src/i18n/locales/{{language}}/{{namespace}}.json",
     defaultNS: "common",
+    // Keys built from a code or a name of the API
+    preservePatterns: [
+      "codes:reason.*",
+      "fields:*",
+      "document:key.*",
+      "document:missing.*",
+      "document:rule.*",
+      "document:side.*",
+      "document:why.*",
+    ],
   },
 })

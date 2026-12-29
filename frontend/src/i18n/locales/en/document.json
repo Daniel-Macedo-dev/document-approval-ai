@@ -1,0 +1,101 @@
+{
+  "checks": {
+    "none": "No check was made.",
+    "passed_one": "{{count}} check passed",
+    "passed_other": "{{count}} checks passed",
+    "title": "Checks"
+  },
+  "contract": {
+    "amendment": "amendment {{number}}",
+    "clause": "clause {{clause}}",
+    "number": "Contract {{number}}",
+    "page": "page {{page}}"
+  },
+  "field": {
+    "inLine": "{{name}} (item {{line}})",
+    "other": "Other data ({{key}})",
+    "second": "{{name}} (second)"
+  },
+  "hidden": {
+    "page": "On page {{page}}, out of sight:",
+    "title": "The file has hidden text"
+  },
+  "key": {
+    "amount": "Amount",
+    "charged": "Charged",
+    "clause": "Clause",
+    "contract": "Contract",
+    "days": "Days",
+    "delivered": "Delivered",
+    "items": "Items",
+    "line": "Line",
+    "maximum": "Highest accepted",
+    "missing": "Not known",
+    "order": "Order",
+    "order_number_2": "Second order number",
+    "order_total": "Order total",
+    "ordered": "Ordered",
+    "page": "Page",
+    "percent": "Percent",
+    "status": "Status",
+    "units": "Units",
+    "up_to": "Up to"
+  },
+  "loading": "Loading the document",
+  "missing": {
+    "model": "Reading by the model",
+    "reading": "Reading of the file"
+  },
+  "pageTitle": "Document",
+  "paper": "The document will be here",
+  "problem": {
+    "missing": "This case does not exist",
+    "retry": "Try again",
+    "server": "The document could not be loaded"
+  },
+  "reading": "Reading in progress. This page updates by itself.",
+  "rule": {
+    "cited": "Rule {{rule}}, {{name}}. Policy {{code}}, section {{section}}.",
+    "K1": "Supplier",
+    "K2": "Purchase order",
+    "K3": "Sums of the document",
+    "K4": "Quantity",
+    "K5": "Price against the contract",
+    "K6": "Total against the order",
+    "K7": "Duplicate",
+    "K8": "Due date and pages",
+    "title": "{{rule}} {{name}}"
+  },
+  "side": {
+    "difference": "Difference",
+    "expected": "Expected",
+    "found": "Found"
+  },
+  "table": {
+    "item": "Item {{line}}",
+    "name": "Field",
+    "none": "No field was read.",
+    "state": "State",
+    "title": "Fields read",
+    "value": "Value"
+  },
+  "total": "Total",
+  "why": {
+    "about": "{{reason}}: {{what}}.",
+    "approved": "Approved.",
+    "difference": "{{reason}}: a difference of {{how}}.",
+    "failed": "Check {{rule}}, {{name}}, did not pass",
+    "flagged": "Waiting for approval, with checks that did not pass.",
+    "model_error": "The model could not read this document, and it waits for a person.",
+    "paid": "Posted to accounts payable: {{amount}}, to be paid on {{date}}.",
+    "passed": "All checks passed. Waiting for approval.",
+    "posted": "Posted to accounts payable.",
+    "posting": "Approved, being posted to accounts payable.",
+    "reading_error": "The file could not be read, and it waits for a person.",
+    "rejected": "Rejected.",
+    "sent_back": "Sent back to the sender.",
+    "unchecked": "Check {{rule}}, {{name}}, could not be made",
+    "waiting_approval": "Waiting for approval.",
+    "waiting_review": "Waiting for review."
+  }
+}
