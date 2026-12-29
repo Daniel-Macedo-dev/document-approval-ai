@@ -103,7 +103,7 @@ A check result holds one finding also on `pass`, so that the screen can show the
 | K8 | `due_too_early`, `end_before_start`, `price_not_above_zero`, `negative_term` |
 | any, on `cannot_check` | `data_missing`, `data_unclear`, `erp_unavailable`, `model_error`, `order_not_valid` (K2 is not `pass`), `no_supplier`, `no_delivery_record`, `no_contract_price`, `contracts_disagree`, `more_than_one_due_date`, `pages_not_read`, `too_many_items`, `no_approved_contract` |
 
-The names inside `expected`, `found` and `difference` in K1, K2, K3, K4, K5, K6, K7 and K8. On `cannot_check`, `found` is `missing` (what is not known) and `difference` is empty. The reason code carries words such as "inactive" or "same file".
+The names inside `expected`, `found` and `difference` in K1, K2, K3, K4, K5, K6, K7 and K8. On `cannot_check`, `found` holds `missing` (what is not known) and may hold other names of the table, as K8 does with `pages_read` and `items`; `difference` is empty. The reason code carries words such as "inactive" or "same file".
 
 | Check | `expected` | `found` | `difference` |
 |---|---|---|---|
