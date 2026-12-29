@@ -20,6 +20,8 @@ from tests.data import documents
 
 NAMES = list(documents.specs("delivery_sheets"))
 HEADER = ["Código", "Descrição", "Qtde entregue"]
+ABOVE = [("P-1", "Parafuso"), ("P-2", "Porca")]  # the lines above a row under test
+UNCLEAR = "unclear"
 
 
 def columns(
@@ -263,18 +265,18 @@ def test_totals_empty_rows_footers_and_notes_are_not_lines() -> None:
         ["P-1", "Tubo", 5],  # row 2
         ["P-2", "Luva", None],  # row 3: the quantity is missing
         ["P-3", None, None],  # a note: one name only
-        [None, None, 7],  # a quantity of nothing
+        [None, None, 7],  # row 5: a line with no names
         ["Subtotal", None, 12],
         [None, "TÓTAIS", 12],
         ["sub-total", None, 12],
         [None, "Soma", 12],
         [],  # row 10
         ["P-4", "Cotovelo", 3],  # row 11: a line after the spacer
-        ["P-5", "Sem quantidade", None],  # a note: the table had ended
-        ["Conferido por:", "Maria", None],
-        ["Motorista:", "João", 1],
+        ["P-5", "Sem quantidade", None],  # row 12: both names make it a line
+        ["Conferido por:", "Maria", None],  # a label of the footer
+        ["Motorista:", "João", 1],  # row 14: it has a number, so it is a line
         ["Entregar pela doca lateral."],
-        ["TOTAL GERAL", None, 15],
+        ["TOTAL GERAL", None, 16],
         ["P-6", "Total Clean detergente", 2],  # row 17: a product
     )
 
@@ -283,13 +285,259 @@ def test_totals_empty_rows_footers_and_notes_are_not_lines() -> None:
     assert column(reading, "item") == [
         ("A2", "P-1"),
         ("A3", "P-2"),
+        ("A5", None),
         ("A11", "P-4"),
+        ("A12", "P-5"),
+        ("A14", "Motorista:"),
         ("A17", "P-6"),
     ]
-    assert states(reading, "quantity")[1] == (FieldState.missing, None)
-    assert [f.name for f in reading.fields][::3] == [
-        f"lines.{n}.item" for n in (1, 2, 3, 4)
+    assert column(reading, "quantity") == [
+        ("C2", "5"),
+        ("C3", None),
+        ("C5", "7"),
+        ("C11", "3"),
+        ("C12", None),
+        ("C14", "1"),
+        ("C17", "2"),
     ]
+    assert [f.name for f in reading.fields][::3] == [
+        f"lines.{n}.item" for n in range(1, 8)
+    ]
+
+
+def case(
+    name: str,
+    row: list[Any],
+    values: tuple[str | None, ...] | None,  # None: the row is not a line
+    above: tuple[float, ...] = (10, 20),
+    spaced: bool = False,  # an empty row comes before the row
+) -> Any:
+    return pytest.param(row, values, above, spaced, id=name)
+
+
+@pytest.mark.parametrize(
+    ("row", "values", "above", "spaced"),
+    [
+        # A number makes a line, whatever the names and the remarks say
+        case("product", [None, "Total Flex 5L", 7], (None, "Total Flex 5L", "7")),
+        case(
+            "product, spaced",
+            [None, "Total Flex 5L", 7],
+            (None, "Total Flex 5L", "7"),
+            spaced=True,
+        ),
+        case(
+            "remark",
+            [None, "Porca", 20, "Total entregue"],
+            (None, "Porca", "20"),
+            above=(10,),
+        ),
+        case(
+            "remark, the sum",
+            [None, "Porca", 10, "Total entregue"],
+            (None, "Porca", "10"),
+            above=(10,),
+        ),
+        case("sum, no word", [None, "Porca", 30], (None, "Porca", "30")),
+        case("colon", ["P-2", "Kit com:", 20], ("P-2", "Kit com:", "20")),
+        case("colon, one name", ["Motorista:", None, 1], ("Motorista:", None, "1")),
+        case("colon, no sum", ["Total:", None, 31], ("Total:", None, "31")),
+        case("bare", [None, None, 7], (None, None, "7")),
+        case("bare, spaced", [None, None, 7], (None, None, "7"), spaced=True),
+        case("same lot", [None, None, 10], (None, None, "10"), above=(10,)),
+        case(
+            "same lot, spaced",
+            [None, None, 10],
+            (None, None, "10"),
+            above=(10,),
+            spaced=True,
+        ),
+        case("word, no sum", [None, "Total", 31], (None, "Total", "31")),
+        case("no sum, spaced", [None, "Total", 31], (None, "Total", "31"), spaced=True),
+        case(
+            "bare word, no sum",
+            [None, None, 11, "Total"],
+            (None, None, "11"),
+            above=(10,),
+        ),
+        case("both names", ["TOTAL", "2 itens", 30], ("TOTAL", "2 itens", "30")),
+        # What cannot be added up is never a total
+        case("formula", [None, "Total", "=10+20"], (None, "Total", UNCLEAR)),
+        case("bare formula", [None, None, "=10+20"], (None, None, UNCLEAR)),
+        case("no number", ["Total", None, "doze"], ("Total", None, UNCLEAR)),
+        # Both names make a line without a quantity, wherever it is
+        case("no quantity", ["P-2", "Porca", None], ("P-2", "Porca", None)),
+        case(
+            "no quantity, spaced",
+            ["P-2", "Porca", None],
+            ("P-2", "Porca", None),
+            spaced=True,
+        ),
+        case(
+            "under the header",
+            ["P-1", "Parafuso", None],
+            ("P-1", "Parafuso", None),
+            above=(),
+        ),
+        case(
+            "under the header, spaced",
+            ["P-1", "Parafuso", None],
+            ("P-1", "Parafuso", None),
+            above=(),
+            spaced=True,
+        ),
+        case("footer", ["Conferido por:", "Maria", None], None),
+        case("footer, spaced", ["Conferido por:", "Maria", None], None, spaced=True),
+        case("one name", ["P-3", None, None], None),
+        # Totals: the number is the sum, and the row says so or adds two lines
+        case("total", ["Total", None, 30], None),
+        case("total, spaced", ["Total", None, 30], None, spaced=True),
+        case("subtotal", ["Subtotal", None, 30], None),
+        case("sub-total", [None, "sub-total geral", 30], None),
+        case("totais", [None, "TOTAIS", 30], None),
+        case("soma", [None, "Soma", 30], None),
+        case("accent", [None, "Tótal:", 30], None),
+        case("total as text", ["Total", None, "30"], None),
+        case("one line", [None, "TOTAL", 10], None, above=(10,)),
+        case("one line, spaced", [None, "TOTAL", 10], None, above=(10,), spaced=True),
+        case("decimals", [None, "Total", 0.3], None, above=(0.1, 0.2)),
+        case("bare total", [None, None, 30], None),
+        case("bare total, spaced", [None, None, 30], None, spaced=True),
+        case("bare word", [None, None, 10, "Total"], None, above=(10,)),
+    ],
+)
+def test_a_row_is_left_out_only_when_nothing_is_lost(
+    row: list[Any],
+    values: tuple[str | None, ...] | None,
+    above: tuple[float, ...],
+    spaced: bool,
+) -> None:
+    rows = [[*names, q] for names, q in zip(ABOVE, above, strict=False)]
+    rows += [[], row] if spaced else [row]
+    number = len(rows) + 1  # the row under test
+
+    reading = reading_of(book(*rows), columns())
+
+    line = tuple(
+        UNCLEAR if f.state == FieldState.unclear else f.value
+        for f in reading.fields
+        if f.cell in (f"A{number}", f"B{number}", f"C{number}")
+    )
+    assert (line or None) == values
+    assert len(reading.fields) == 3 * (len(above) + (values is not None))
+
+
+@pytest.mark.parametrize(
+    ("subtotal", "total"),
+    [("Subtotal", "Total"), (None, None)],
+    ids=["labelled", "bare"],
+)
+def test_group_subtotals_and_the_total_are_not_lines(
+    subtotal: str | None, total: str | None
+) -> None:
+    made = book(
+        ["P-1", "Parafuso", 10],  # row 2
+        ["P-2", "Porca", 20],
+        [None, subtotal, 30],
+        ["P-3", "Arruela", 12],  # row 5
+        ["P-4", "Anel", 18],
+        [None, subtotal, 30],
+        [None, total, 60],
+    )
+
+    reading = reading_of(made, columns())
+
+    assert column(reading, "quantity") == [
+        ("C2", "10"),
+        ("C3", "20"),
+        ("C5", "12"),
+        ("C6", "18"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("row", "pages_read"),
+    [
+        (["X-1", "Velho", 1], 1),
+        (["X-1", "Velho", "20"], 1),
+        (["X-1", "Velho", "=1+2"], 1),
+        ([None, None, 4], 1),
+        (["Descarregar pela doca lateral."], 2),
+        (["X-1", "Velho", "doze"], 2),
+        (["X-1", "Velho", None, 7], 2),  # a number in another column
+    ],
+    ids=["number", "text", "formula", "bare", "note", "word", "other column"],
+)
+def test_a_second_table_is_not_counted_as_read(row: list[Any], pages_read: int) -> None:
+    made = book(["P-1", "Tubo", 5])
+    other = made.create_sheet("Outra")
+    other.append(HEADER)
+    other.append(row)
+
+    reading = reading_of(made, columns())
+
+    assert column(reading, "quantity") == [("C2", "5")]
+    assert reading.status == RunStatus.done
+    assert (reading.pages_received, reading.pages_read) == (2, pages_read)
+
+
+@pytest.mark.parametrize("hidden", ["row", "column", "tab"])
+def test_a_number_that_nobody_sees_leaves_its_tab_read(hidden: str) -> None:
+    made = book(["P-1", "Tubo", 5])
+    other = made.create_sheet("Outra")
+    other.append(HEADER)
+    other.append(["X-1", "Velho", 1])
+    if hidden == "row":
+        other.row_dimensions[2].hidden = True
+    elif hidden == "column":
+        other.column_dimensions["C"].hidden = True
+    else:
+        other.sheet_state = "hidden"
+
+    reading = reading_of(made, columns())
+
+    assert (reading.pages_received, reading.pages_read) == (2, 2)
+
+
+def test_with_no_quantity_column_every_tab_counts_as_read() -> None:
+    made = book(["P-1", "Tubo", 5])
+    other = made.create_sheet("Outra")
+    other.append(HEADER)
+    other.append(["X-1", "Velho", 1])
+
+    reading = reading_of(made, columns(quantity=None))
+
+    assert (reading.pages_received, reading.pages_read) == (2, 2)
+
+
+@pytest.mark.parametrize(
+    "cover",
+    [["Romaneio de entrega"], ["Fornecedor", "Fictício Ltda."]],
+    ids=["one cell", "two cells"],
+)
+def test_a_cover_tab_is_not_taken_for_the_table(cover: list[str]) -> None:
+    made = book(["P-1", "Tubo", 5])
+    made.create_sheet("Capa", 0).append(cover)
+
+    reading = reading_of(made, columns())
+
+    assert column(reading, "quantity") == [("C2", "5")]
+    assert {f.page for f in reading.fields} == {2}
+    assert (reading.pages_received, reading.pages_read) == (2, 2)
+
+
+def test_with_no_tab_titled_in_every_column_the_first_with_a_title_is_read() -> None:
+    made = book(["P-1", "Tubo", 5])
+    made.worksheets[0]["C1"] = None
+    other = made.create_sheet("Outra")
+    other.append(["Código"])
+    other.append(["X-1", "Velho", 1])
+
+    reading = reading_of(made, columns())
+
+    assert column(reading, "quantity") == [("C2", "5")]
+    assert {f.page for f in reading.fields} == {1}
+    assert (reading.pages_received, reading.pages_read) == (2, 1)
 
 
 def test_with_one_name_column_a_merged_note_is_not_a_line() -> None:
