@@ -56,6 +56,14 @@ class Settings(BaseSettings):
     MODEL_MODE: Literal["live", "recorded"] = "recorded"
     # Where the API and the worker keep the files, on a volume they share
     FILES_DIR: Path = Path("/app/files")
+    # An upload is opened before it is kept, and a file made to exhaust the
+    # server ends at one of these. All are far above a real document
+    UPLOAD_MAX_BYTES: int = 5_000_000
+    UPLOAD_MAX_PAGES: int = 30  # pages of a PDF, tabs of a sheet
+    XLSX_MAX_UNPACKED_BYTES: int = 20_000_000
+    XLSX_MAX_PARTS: int = 200
+    OPENING_SECONDS: float = 4  # a refusal is answered in under 5 seconds
+    OPENING_MEMORY_MB: int = 1024  # of the process that opens the file
     EMBEDDING_MODEL: str = "embeddinggemma"
 
     def _check_default_secret(self, var_name: str, value: str | None) -> None:
