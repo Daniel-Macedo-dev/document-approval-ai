@@ -1346,6 +1346,11 @@ def test_a_supplier_cnpj_left_out_is_read_from_the_block_of_the_issuer(
         [(600, "CNPJ 22.222.222/0001-22")],
         [(750, "Transportadora CNPJ 22.222.222/0001-22")],
         [(750, "CNPJ 22.222.222/0001-22"), (736, "CNPJ 33.333.333/0001-33")],
+        # Words that are no label of the supplier's stand before it
+        [(750, "Cedente Banco Exemplo CNPJ 22.222.222/0001-22")],
+        [(750, "Local de entrega CNPJ 22.222.222/0001-22")],
+        # The other one is printed without its marks
+        [(750, "CNPJ 00000014000100"), (736, "CNPJ 22.222.222/0001-22")],
     ],
 )
 def test_a_cnpj_of_unknown_owner_is_not_given_as_the_suppliers(

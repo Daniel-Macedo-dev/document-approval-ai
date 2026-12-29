@@ -16,7 +16,7 @@ from app.truth import FIELD_NAMES
 
 _COLUMNS = ("quantity", "unit_price", "line_total")  # from left to right
 _QUANTITY_HEADS = {"qtd", "qtde", "qde", "quant", "quantidade"}
-_CNPJ = re.compile(r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}")
+_CNPJ = re.compile(r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)")  # marks optional
 # The label words of each charge in a totals block, the preferred one first
 _CHARGES = {
     "freight": ("frete",),
@@ -262,10 +262,15 @@ def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
     written = next(iter(others.values()))
     places = [place for place in text.find(written) if place.page == 1]
     place = max(places, key=lambda p: p.y, default=None)
+    # In its cell, only the label or the name of the supplier may stand before it
+    known = {"cnpj", "cpf", "inscrita", "inscrito", "sob"}
+    known |= set(re.findall(r"\w+", (header["supplier_name"] or "").lower()))
+    before = text.text[place.cell[0] : place.span[0]].lower() if place else ""
     if (
         len(others) == 1
         and place
         and any(b.page == 1 and b.y <= place.y + 0.5 * place.size for b in buyers)
+        and set(re.findall(r"[^\W\d]{3,}", before)) <= known
         and not re.search(
             "transport|destinat|cliente|comprador|cobrar",
             " ".join(
