@@ -1351,3 +1351,43 @@ def test_a_supplier_cnpj_that_the_page_does_not_print_stays_missing(
     model.reply = answer(supplier_cnpj=None)
 
     assert state_of(read(make_pdf(page)), "supplier_cnpj") == [FieldState.missing]
+
+
+@pytest.mark.parametrize(
+    ("name", "field", "amount"),
+    [
+        # The freight given as another charge, and the ICMS as the freight
+        ("inv-10", "discount", "180,00"),
+        ("inv-10", "taxes", "180,00"),
+        ("inv-10", "other_charges", "180,00"),
+        ("inv-10", "freight", "1.069,20"),
+        # The total, in the box to the right of that of the IPI
+        ("inv-02", "taxes", "3.270,00"),
+    ],
+)
+def test_an_amount_under_another_label_is_no_charge(
+    model: FakeModel, name: str, field: str, amount: str
+) -> None:
+    model.reply = truth_answer(name) | {field: amount}
+
+    reading = read(dataset.pdf_path(name).read_bytes())
+
+    assert state_of(reading, field) == [FieldState.unclear]
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        [(300, 560, "50,00")],
+        [(300, 560, "Seguro"), (420, 560, "50,00")],
+        # The freight itself is close under the last line, as a number of it
+        [(300, 640, "Frete"), (420, 640, "50,00"), (300, 560, "50,00")],
+    ],
+)
+def test_an_amount_printed_without_its_label_is_no_charge(
+    model: FakeModel, added: list[tuple[float, float, str]]
+) -> None:
+    page = [*invoice_page(), *(Write(x, y, words) for x, y, words in added)]
+    model.reply = answer(freight="50,00")
+
+    assert state_of(read(make_pdf(page)), "freight") == [FieldState.unclear]

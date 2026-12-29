@@ -183,15 +183,14 @@ def _on_line(place: Place, words: list[Word]) -> list[Word]:
 def _above(place: Place, cells: list[list[Word]], height: float) -> list[Word]:
     """The cell that heads the column of a place: of those above it by `height`
     at most, the one furthest right that starts before the place ends."""
-    heads = {cell[0].chars[0]: cell for cell in cells}
     over = [
-        word
-        for word in _near(place, [cell[0] for cell in cells])
-        if 0.5 * place.size < word.chars[0].y - place.y <= height
-        and word.chars[0].box[0] < place.boxes[0][2]
+        cell
+        for cell in cells
+        if _near(place, cell[:1])
+        and 0.5 * place.size < cell[0].chars[0].y - place.y <= height
+        and cell[0].chars[0].box[0] < place.boxes[0][2]
     ]
-    best = max(over, key=lambda word: word.chars[0].box[0], default=None)
-    return heads[best.chars[0]] if best else []
+    return max(over, key=lambda cell: cell[0].chars[0].box[0], default=[])
 
 
 def _shape(name: str, value: str) -> str:
@@ -277,38 +276,29 @@ def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
     return {"supplier_cnpj": None}
 
 
-def _label(place: Place, words: list[Word]) -> str | None:
-    """The label word of a totals block that a place belongs to: the closest one
-    left of it on its baseline, or else just above it."""
-    right = place.boxes[0][2]
-    beside: list[tuple[float, str]] = []
-    above: list[tuple[float, str]] = []
-    for word in words:
-        name = re.sub(r"[^a-z]", "", word.text.lower())
-        if word.page != place.page or name not in _LABELS:
-            continue
-        first = word.chars[0]
-        left, rise = first.box[0], first.y - place.y
-        if abs(rise) <= 0.5 * place.size:
-            if left < place.x:
-                beside.append((left, name))
-        elif 0 < rise <= 2 * place.size and left < right:
-            above.append((left, name))
-    return max(beside or above, default=(0.0, None))[1]
+def _charge_names(place: Place, text: Text) -> set[str]:
+    """The words that name the amount at a place: the last charge label left of it
+    with no number between, or else the words that head its column."""
+
+    def bare(words: list[str]) -> list[str]:
+        return [re.sub(r"[^a-z]", "", word.lower()) for word in words]
+
+    line = " ".join(word.text for word in _on_line(place, text.words))
+    since = re.split(r"\d", re.sub(r"[\d.,]+ ?%", "", line))[-1]  # a rate is kept
+    if beside := [name for name in bare(since.split()) if name in _LABELS]:
+        return {beside[-1]}
+    return set(bare([w.text for w in _above(place, text.cells, 2 * place.size)]))
 
 
 def _charge_place(
-    name: str, places: list[Place], words: list[Word], total: Place | None
+    name: str, places: list[Place], text: Text, total: Place | None
 ) -> Place | None:
-    """Which of the places outside the product lines is that of a charge."""
-    if name == "taxes":  # ICMS is inside the prices, never a tax added to them
-        places = [place for place in places if _label(place, words) != "icms"]
-    if len(places) <= 1:
-        return next(iter(places), None)
-    labelled = [(place, _label(place, words)) for place in places]
+    """Which of the places outside the product lines is that of a charge: only one
+    that its own label names."""
+    named = [(place, _charge_names(place, text)) for place in places]
     kept: list[Place] = []
     for wanted in _CHARGES[name]:
-        if kept := [place for place, label in labelled if label == wanted]:
+        if kept := [place for place, names in named if wanted in names]:
             break
     if len(kept) == 1:
         return kept[0]
@@ -338,7 +328,7 @@ def _header_place(
     if name == "total":  # the last one outside the lines, never that of a line
         return max(outside, key=lambda p: (p.page, -p.y), default=None)
     if name in _CHARGES:  # never a place inside a line
-        return _charge_place(name, outside, text.words, total)
+        return _charge_place(name, outside, text, total)
     return next(iter(outside or places), None)
 
 
