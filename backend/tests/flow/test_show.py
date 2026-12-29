@@ -11,10 +11,13 @@ from sqlalchemy import event
 from sqlmodel import Session, col, select
 
 from app import crud
+from app.checks import Payable
 from app.checks.common import as_decimal, read
+from app.checks.k7 import check_k7
 from app.core.config import settings
 from app.core.db import engine
 from app.decisions.rules import refusal
+from app.flow.store import save_checks
 from app.models import (
     CheckResult,
     ContractTerm,
@@ -27,7 +30,16 @@ from app.models import (
 )
 from app.schemas.errors import RefusalCode
 from app.statuses import CaseStatus, CheckOutcome, DocumentType, Role, Rule
-from tests.checks.make import MISSING, OTHER, UNCLEAR, VALE, VALE_NAME, reading_of
+from tests.checks.make import (
+    MISSING,
+    OTHER,
+    UNCLEAR,
+    VALE,
+    VALE_NAME,
+    facts,
+    other,
+    reading_of,
+)
 from tests.flow.make import stored_case
 from tests.utils.erp import ErpServer, empty_erp, erp_database
 from tests.utils.user import user_authentication_headers
@@ -658,6 +670,89 @@ def test_the_passage_does_not_tell_the_status_of_a_hidden_case(
         assert seen["seen_fingerprint"] == view["seen_fingerprint"], name
     session.refresh(k7)
     assert k7.findings == stored
+
+
+@pytest.mark.parametrize(
+    ("same_file", "statuses"),
+    [
+        (True, list(CaseStatus)),
+        # A case that was sent back does not count by its number
+        (False, [s for s in CaseStatus if s != CaseStatus.sent_back]),
+    ],
+)
+def test_a_hidden_case_looks_the_same_to_the_sender_in_every_status(
+    session: Session,
+    client: TestClient,
+    sender: uuid.UUID,
+    people: dict[str, Person],
+    same_file: bool,
+    statuses: list[CaseStatus],
+) -> None:
+    ana = Person(client, Role.sender)
+    theirs = a_case(session, sender, checks=())
+    own = a_case(session, ana.id, checks=())
+    # No supplier: the view then has nothing to ask the ERP
+    case = a_case(session, ana.id, checks=(), supplier=None)
+    of_k7 = select(PolicyPassage).join(Policy).where(Policy.code == "POL-06")
+    passages = {
+        p.section: {
+            "id": str(p.id),
+            "policy_code": "POL-06",
+            "section": p.section,
+            "text": p.text,
+        }
+        for p in session.exec(of_k7)
+    }
+    ids = {("POL-06", s): uuid.UUID(p["id"]) for s, p in passages.items()}
+    sections = {passage: section for (_, section), passage in ids.items()}
+    paid: dict[str, str | int] = {
+        "payable_id": 7,
+        "number": "000819",
+        "amount": "5900.00",
+        "payment_date": "2026-12-17",
+    }
+    payable = Payable.model_validate(
+        paid | {"supplier_cnpj": VALE, "invoice_number": "000819", "order_number": None}
+    )
+
+    def checked(earlier: WorkCase, status: CaseStatus) -> list[tuple[Any, ...]]:
+        """Stores what K7 gives with this earlier case, and gives it back."""
+        fingerprint = ("f" if same_file else "0") * 64  # the case has "f"
+        seen = other(
+            id=earlier.id, status=status, number="000819", fingerprint=fingerprint
+        )
+        output = check_k7(
+            facts(case_id=case.id, other_cases=[seen], payables=[payable], passages=ids)
+        )
+        assert case.current_run_id
+        save_checks(session, case.current_run_id, {Rule.K7: output})
+        session.commit()
+        return [
+            (f.reason, f.found, passages[sections[f.passage_id]])
+            for f in output.findings
+        ]
+
+    def shown(person: Person) -> list[tuple[Any, ...]]:
+        findings = person.case(case.id)["checks"][0]["findings"]
+        return [(f["reason"], f["found"], f["passage"]) for f in findings]
+
+    hidden = [
+        (
+            "same_file" if same_file else "same_number",
+            {"number": "000819"},
+            passages["2.1" if same_file else "2.2"],
+        ),
+        ("same_number", paid, passages["4.2"]),
+    ]
+    for status in statuses:
+        written = checked(theirs, status)
+        both = same_file and status != CaseStatus.sent_back
+        assert len(written) == 2 + both, status
+        assert shown(ana) == hidden, status
+        for name in ("reviewer", "level_1", "level_2", "administrator"):
+            assert shown(people[name]) == written, (name, status)
+        written = checked(own, status)
+        assert shown(ana) == written, status
 
 
 def test_the_erp_gives_the_supplier_name_and_the_payable(

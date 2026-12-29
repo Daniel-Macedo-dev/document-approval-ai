@@ -34,7 +34,7 @@ from app.schemas.cases import (
     Passage,
     Person,
 )
-from app.statuses import CaseStatus, Finding, Rule
+from app.statuses import CaseStatus, Finding, Reason, Rule
 
 logger = logging.getLogger(__name__)
 # Not part of what was seen: they depend on the person or on the ERP answering
@@ -75,13 +75,27 @@ def _finding(session: Session, stored: dict[str, object]) -> CaseFinding:
 
 
 def _hide_cases_of_others(session: Session, view: Case, user: User) -> None:
-    """A sender learns that the number is taken, not by which case of another."""
-    findings = (f for c in view.checks if c.rule == Rule.K7 for f in c.findings)
-    for finding in findings:
-        if "case_id" not in finding.found:  # a payable
-            continue
-        earlier = session.get_one(WorkCase, uuid.UUID(str(finding.found["case_id"])))
-        if not visible(user, session.get_one(Document, earlier.document_id)):
+    """A sender learns that the number is taken, not by which case of another, and
+    sees that case the same way whatever its status is.
+    """
+    for check in (c for c in view.checks if c.rule == Rule.K7):
+        # Read before anything is hidden, which takes the case_id away
+        same_file = {
+            f.found.get("case_id")
+            for f in check.findings
+            if f.reason == Reason.same_file
+        }
+        for finding in list(check.findings):
+            case_id = finding.found.get("case_id")
+            if case_id is None:  # a payable
+                continue
+            earlier = session.get_one(WorkCase, uuid.UUID(str(case_id)))
+            if visible(user, session.get_one(Document, earlier.document_id)):
+                continue
+            # K7 adds this one to the same file only if the case was not sent back
+            if finding.reason == Reason.same_number and case_id in same_file:
+                check.findings.remove(finding)
+                continue
             finding.found = {"number": finding.found["number"]}
             if section := WITHOUT_STATUS.get(finding.passage.section):
                 told = session.get_one(PolicyPassage, finding.passage.id)
