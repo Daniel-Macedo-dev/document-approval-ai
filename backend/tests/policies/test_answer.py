@@ -10,15 +10,33 @@ import pytest
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_ollama import ChatOllama
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
 from app import policies
 from app.core.config import settings
+from app.models import PolicyPassage
 from app.reading import recordings
 from tests.policies.conftest import set_vectors, vector
 
 QUESTION = "Posso pagar mais que o preço do contrato?"
-SENTENCE = "nenhum centavo acima do preço contratado é aceito"
+# POL-03 2.1, which is one sentence
+SENTENCE = (
+    "A tolerância no preço unitário é de R$ 0,00: "
+    "nenhum centavo acima do preço contratado é aceito sem revisão."
+)
+# The three sentences of POL-01 3.1
+FIRST = (
+    "Nota fiscal, contrato e aditivo devem mostrar o CNPJ do destinatário ou do "
+    "contratante, e ele deve ser o da empresa."
+)
+SECOND = (
+    "Na planilha de entrega esse CNPJ é opcional, mas, quando aparece, também "
+    "deve ser o da empresa."
+)
+THIRD = (
+    "Documento sem o CNPJ exigido, ou emitido para outra empresa, não é aceito "
+    "sem revisão."
+)
 
 
 @dataclass
@@ -116,6 +134,126 @@ def test_the_closest_passage_that_holds_the_quote_is_given(
 
     assert found.passage
     assert (found.passage.code, found.passage.section) == ("POL-07", "3.1")
+
+
+@pytest.mark.parametrize(
+    ("piece", "section", "sentence"),
+    [
+        ("é aceito sem revisão", "POL-03 2.1", SENTENCE),
+        (
+            "do pedido é aceita até 2",
+            "POL-07 3.2",
+            "A diferença a maior em relação ao total do pedido é aceita até 2%, "
+            "inclusive; acima disso, a nota precisa de revisão por uma pessoa.",
+        ),
+        (
+            "do pedido é aceita",
+            "POL-07 3.2",
+            "A diferença a maior em relação ao total do pedido é aceita até 2%, "
+            "inclusive; acima disso, a nota precisa de revisão por uma pessoa.",
+        ),
+        (
+            "é aceita sem revisão",
+            "POL-04 2.4",
+            "Quantidade igual a zero ou negativa, em nota ou planilha, não é aceita "
+            "sem revisão e nunca reduz uma soma.",
+        ),
+    ],
+)
+def test_a_piece_of_a_sentence_gives_the_whole_sentence(
+    session: Session, model: FakeModel, piece: str, section: str, sentence: str
+) -> None:
+    set_vectors(session, vector(1), section)
+    model.reply = {"quote": piece}
+
+    found = answer(session)
+
+    assert found.passage
+    assert f"{found.passage.code} {found.passage.section}" == section
+    assert found.quote == sentence
+
+
+@pytest.mark.parametrize(
+    ("quote", "shown"),
+    [
+        ("devem mostrar o CNPJ", FIRST),
+        ("também deve ser o da empresa", SECOND),
+        ("não é aceito sem revisão", THIRD),
+        (SECOND, SECOND),
+        (f"{SECOND} {THIRD}", f"{SECOND} {THIRD}"),
+        ("deve ser o da empresa. Documento sem o CNPJ", f"{SECOND} {THIRD}"),
+    ],
+    ids=[
+        "piece of the first",
+        "piece of the second",
+        "piece of the last",
+        "one whole sentence",
+        "two whole sentences",
+        "from one into the next",
+    ],
+)
+def test_the_sentences_that_hold_the_quote_are_given_whole(
+    session: Session, model: FakeModel, quote: str, shown: str
+) -> None:
+    set_vectors(session, vector(0, 1), "POL-03 2.1")
+    set_vectors(session, vector(1), "POL-01 3.1")
+    model.reply = {"quote": quote}
+
+    assert answer(session).quote == shown
+
+
+@pytest.mark.parametrize(
+    ("text", "quote", "shown"),
+    [
+        (
+            "Pela seção 3.2 e pelo art. 5, o limite é de R$ 10.000,00 por nota. "
+            "Há revisão acima disso",
+            "o limite é de R$ 10.000,00",
+            "Pela seção 3.2 e pelo art. 5, o limite é de R$ 10.000,00 por nota.",
+        ),
+        (
+            "O limite vale por nota.\nÉ preciso revisar o que passa dele",
+            "preciso revisar o que passa",
+            "É preciso revisar o que passa dele",
+        ),
+        (
+            "Sem pedido a nota não é aceita sem revisão. O contrato é assinado. "
+            "Com pedido a nota é aceita sem revisão.",
+            "é aceita sem revisão",
+            "Sem pedido a nota não é aceita sem revisão. O contrato é assinado. "
+            "Com pedido a nota é aceita sem revisão.",
+        ),
+    ],
+    ids=["points in numbers", "line end and no last point", "in two sentences"],
+)
+def test_where_a_sentence_ends(
+    session: Session, model: FakeModel, text: str, quote: str, shown: str
+) -> None:
+    passage = session.exec(
+        select(PolicyPassage).where(col(PolicyPassage.text) == SENTENCE)
+    ).one()
+    passage.text = text  # it keeps its vector, the closest
+    session.commit()
+    model.reply = {"quote": quote}
+
+    assert answer(session).quote == shown
+
+
+def test_a_question_too_long_to_be_read_whole_is_unavailable(
+    session: Session, model: FakeModel
+) -> None:
+    longest = "a" * policies.MAX_CHARACTERS
+
+    with pytest.raises(policies.SearchUnavailable, match="too long"):
+        policies.answer_question(
+            f"{longest}?", session=session, embed=lambda _: vector(1)
+        )
+    assert model.asked == []
+
+    found = policies.answer_question(
+        longest, session=session, embed=lambda _: vector(1)
+    )
+    assert found == policies.PolicyAnswer(seconds=2.5)
 
 
 def test_no_quote_is_not_found(session: Session) -> None:

@@ -155,6 +155,10 @@ A limit of closeness was tried first and removed: the closeness of questions wit
 
 `answer_question` gives the passage with the sentence that answers, or "not found". The local model (`MODEL_NAME`) sees only the question and the five passages, and returns a quote or `null`. Code accepts the quote only if it has at least three words and stands word for word in one of the five passages, without cutting a word or a number; only spaces and line ends may differ. The passage is the closest one that holds it. A refused quote is "not found", and the result keeps its text.
 
+The result never gives a piece of a sentence, because a piece can say the opposite ("é aceito sem revisão" out of "nenhum centavo ... é aceito sem revisão"). Code widens an accepted quote to the whole sentence, or sentences, of the passage that hold it, and to all those in between when it stands more than once. A sentence ends at `.`, `!` or `?` followed by spaces and a capital letter, or at the end of the passage.
+
+A question of more than 4000 characters is not available: cut, it could end in a wrong "not found".
+
 The proof by code shows that the quoted sentence is in the passage, not that it answers the question.
 
 A model that is off or too slow, or an answer that cannot be used, means "not available", never "not found". In live mode, so does a quote that is not found while a passage in force has no vector.

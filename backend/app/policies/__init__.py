@@ -34,6 +34,8 @@ MAX_CHARACTERS = 4000
 TIMEOUT = httpx.Timeout(60, connect=3)
 # The comment of this index names the model that made the stored vectors
 INDEX = "policy_passage_pkey"
+# A sentence ends at . ! or ? only when spaces and a capital letter follow
+SENTENCE_END = re.compile(r"[.!?](?=\s+(\S))")
 
 
 @dataclass
@@ -54,7 +56,7 @@ class PolicySearch:
 @dataclass
 class PolicyAnswer:
     passage: Passage | None = None  # None means "not found"
-    quote: str | None = None  # as it stands in the passage
+    quote: str | None = None  # whole sentences of the passage
     refused: str | None = None  # a quote of the model that no passage holds
     seconds: float | None = None  # what the model says it took
 
@@ -221,17 +223,24 @@ def search_policies(
         )
 
 
-def _as_it_stands(text: str, quote: str) -> str | None:
-    """The part of the text that holds the quote word for word, if any. Only
-    spaces and line ends may differ, and no word or number is cut."""
+def _sentences_holding(text: str, quote: str) -> str | None:
+    """The whole sentences of the text that hold the quote word for word, if any.
+    Only spaces and line ends may differ, and no word or number is cut."""
     words = quote.split()
     if sum(any(map(str.isalnum, word)) for word in words) < 3:
         return None
     pattern = (
         r"(?<!\w)(?<!\w[.,-])" + r"\s+".join(map(re.escape, words)) + r"(?!\w|[.,-]\w)"
     )
-    found = re.search(pattern, text)
-    return found[0] if found else None
+    found = [match.span() for match in re.finditer(pattern, text)]
+    if not found:
+        return None
+    # A piece of a sentence can say the opposite of it, so no piece is given.
+    # A quote that stands more than once gives every sentence in between
+    ends = [end.end() for end in SENTENCE_END.finditer(text) if end[1].isupper()]
+    first = max((end for end in ends if end <= found[0][0]), default=0)
+    last = min((end for end in ends if end >= found[-1][1]), default=len(text))
+    return text[first:last].strip()
 
 
 def answer_question(
@@ -242,18 +251,19 @@ def answer_question(
     ask: Ask | None = None,
 ) -> PolicyAnswer:
     """The closest passage that holds the sentence the model quotes, or "not found"."""
+    # Cut, it would lose part of what is asked, and "not found" could be wrong
+    if len(question) > MAX_CHARACTERS:
+        raise SearchUnavailable("the question is too long")
     search = search_policies(question, session=session, embed=embed)
     try:
-        reply = (ask or ask_model)(
-            question[:MAX_CHARACTERS], [passage.text for passage in search.passages]
-        )
+        reply = (ask or ask_model)(question, [one.text for one in search.passages])
     except SearchUnavailable:
         raise
     except Exception as error:
         raise SearchUnavailable("the model did not answer") from error
     if reply.quote is not None:
         for passage in search.passages:
-            if quote := _as_it_stands(passage.text, reply.quote):
+            if quote := _sentences_holding(passage.text, reply.quote):
                 return PolicyAnswer(passage, quote, seconds=reply.seconds)
     # The answer may be in a passage that was not searched
     if search.without_vector:
