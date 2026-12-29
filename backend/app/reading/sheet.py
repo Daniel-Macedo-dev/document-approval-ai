@@ -38,7 +38,7 @@ class SheetHeader(BaseModel):
     """The columns that code proposes from the header."""
 
     columns: SheetColumns | None  # None: nothing to propose
-    header_fingerprint: str  # empty when no header was found
+    header_fingerprint: str  # empty when no header was found, or none to reuse
 
 
 class Tab(NamedTuple):

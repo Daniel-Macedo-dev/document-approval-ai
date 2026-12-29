@@ -1,0 +1,90 @@
+{
+  "kinds": {
+    "invoice": {
+      "measured": true,
+      "lines": {
+        "critical_fields": {
+          "title": "Critical fields exactly right: supplier, order, number, total, date, contract price, validity",
+          "at_least_percent": 95,
+          "measured": true
+        },
+        "check_fields": {
+          "title": "Fields that a check uses, published with no mark",
+          "measured": true
+        },
+        "all_fields": {
+          "title": "All fields",
+          "at_least_percent": 90,
+          "measured": true
+        },
+        "silent_values": {
+          "title": "Wrong values with no sign of doubt, published one by one with the check that stops each",
+          "measured": true
+        },
+        "seconds": {
+          "title": "Seconds for each document: median and slowest 5%, published",
+          "measured": true
+        }
+      }
+    },
+    "contract": {
+      "measured": false,
+      "lines": {
+        "critical_fields": {
+          "title": "Critical fields exactly right: supplier, order, number, total, date, contract price, validity",
+          "at_least_percent": 95,
+          "measured": false
+        }
+      }
+    },
+    "sheet": {
+      "measured": false,
+      "lines": {
+        "critical_fields": {
+          "title": "Critical fields exactly right: supplier, order, number, total, date, contract price, validity",
+          "at_least_percent": 95,
+          "measured": false
+        }
+      }
+    }
+  },
+  "lines": {
+    "planted_faults_sent_as_consistent": {
+      "title": "Documents with a planted fault sent on as consistent",
+      "at_most": 0,
+      "measured": false
+    },
+    "good_documents_sent_to_a_person": {
+      "title": "Good documents sent to a person without need",
+      "at_most_percent": 20,
+      "measured": false
+    },
+    "policy_right_passage": {
+      "title": "Policy questions by quoted answer: right passage",
+      "at_least": 29,
+      "of": 32,
+      "measured": false
+    },
+    "policy_not_found": {
+      "title": "Policy questions by quoted answer: \"not found\"",
+      "at_least": 7,
+      "of": 8,
+      "measured": false
+    },
+    "policy_second_list": {
+      "title": "Policy questions: the second list, published beside with no mark",
+      "of": 12,
+      "measured": false
+    },
+    "quoted_text_in_the_passage": {
+      "title": "Quoted text that exists in the cited passage",
+      "at_least_percent": 100,
+      "measured": false
+    },
+    "explanation_numbers_from_the_checks": {
+      "title": "Numbers of the explanation that come from the checks",
+      "at_least_percent": 100,
+      "measured": false
+    }
+  }
+}

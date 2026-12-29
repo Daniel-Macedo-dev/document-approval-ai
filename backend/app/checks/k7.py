@@ -1,11 +1,10 @@
 """K7. Duplicate, by file and by number."""
 
-import re
-
 from app.checks import CheckOutput, Facts, OtherCase
 from app.checks.common import (
     Report,
     Values,
+    as_amendment_number,
     as_cnpj,
     as_number,
     counted,
@@ -16,6 +15,8 @@ from app.checks.common import (
 from app.statuses import CaseStatus, DocumentType, Reason
 
 NONE_EARLIER: Values = {"earlier_documents": 0}
+# decisions/rules.py imports the reader by this name
+_amendment = as_amendment_number
 
 
 def check_k7(facts: Facts) -> CheckOutput:
@@ -35,7 +36,7 @@ def check_k7(facts: Facts) -> CheckOutput:
         report.unknown("2.2", problem, "number", ["number"])
     amendment = None
     if amended:
-        amendment, problem = read(reading, "amendment_number", _amendment)
+        amendment, problem = read(reading, "amendment_number", as_amendment_number)
         if problem:
             report.unknown("2.2", problem, fields[1], fields[1:])
     cnpj = as_cnpj(facts.supplier.cnpj) if facts.supplier else None
@@ -85,12 +86,6 @@ def check_k7(facts: Facts) -> CheckOutput:
 
     found: Values = {**NONE_EARLIER, "number": printed(reading, "number")}
     return report.output("2.2", fields, NONE_EARLIER, found)
-
-
-def _amendment(text: str) -> int | None:
-    """Digits only, with spaces around allowed."""
-    digits = text.strip()
-    return int(digits) if re.fullmatch(r"[0-9]+", digits) else None
 
 
 def _shown(case: OtherCase) -> Values:

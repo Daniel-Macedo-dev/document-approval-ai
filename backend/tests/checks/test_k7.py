@@ -12,7 +12,9 @@ from app.checks.k7 import check_k7
 from app.statuses import CaseStatus, CheckOutcome, DocumentType, Reason, RunStatus
 from tests.checks.make import (
     MISSING,
+    READ_AMENDMENT_NUMBERS,
     UNCLEAR,
+    UNREAD_AMENDMENT_NUMBERS,
     VALE,
     facts,
     no_erp,
@@ -211,6 +213,30 @@ def test_an_amendment_number_may_have_zeros_and_spaces_around(value: str) -> Non
 def test_an_amendment_number_is_digits_only(value: str, digits: int) -> None:
     # A case whose number is the digits of the text, which must not be read
     case = twin(type=AMENDMENT, amendment_number=digits)
+
+    output = check_k7(
+        facts({"amendment_number": value}, type=AMENDMENT, other_cases=[case])
+    )
+
+    assert output.result == CANNOT
+    assert reasons(output) == [Reason.data_unclear]
+
+
+@pytest.mark.parametrize(("value", "number"), READ_AMENDMENT_NUMBERS)
+def test_an_amendment_number_from_1_to_999999_is_read(value: str, number: int) -> None:
+    case = twin(type=AMENDMENT, amendment_number=number)
+
+    output = check_k7(
+        facts({"amendment_number": value}, type=AMENDMENT, other_cases=[case])
+    )
+
+    assert output.result == FAIL
+    assert reasons(output) == [Reason.same_number]
+
+
+@pytest.mark.parametrize(("value", "loose"), UNREAD_AMENDMENT_NUMBERS)
+def test_another_amendment_number_is_unclear(value: str, loose: int) -> None:
+    case = twin(type=AMENDMENT, amendment_number=loose)
 
     output = check_k7(
         facts({"amendment_number": value}, type=AMENDMENT, other_cases=[case])
