@@ -133,9 +133,14 @@ The database records every change to these tables, also one made outside the app
 - `sheet_layout`
 - `user`
 
+The author of a change is:
+
+- the person who is logged in, for a change made by their request;
+- `platform`, for what the application writes with no person: the first data, a job, a public route;
+- nobody, for a write outside the application or around its ORM that stands alone. After an ORM write in the same transaction, such a write takes the author of that transaction: the person of the request or `platform`.
+
 The limits of the record:
 
-- NOT YET: no change carries an author. That the application names who writes is planned.
 - The password hash is never recorded, so a change of password alone leaves no line.
 - A `TRUNCATE` leaves no line.
 - The application still connects as the owner of the database, so whoever has that access can change or delete the record. A separate database user is planned.
