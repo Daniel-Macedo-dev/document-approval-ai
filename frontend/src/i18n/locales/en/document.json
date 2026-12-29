@@ -11,6 +11,15 @@
     "number": "Contract {{number}}",
     "page": "page {{page}}"
   },
+  "decision": {
+    "approved": "Approval recorded.",
+    "approving": "Approving…",
+    "current": "This is how the case stands now.",
+    "label": "Decision",
+    "loading": "Loading the case again…",
+    "noAnswer": "The approval request got no answer.",
+    "unread": "The case could not be loaded."
+  },
   "field": {
     "inLine": "{{name}} (item {{line}})",
     "other": "Other data ({{key}})",
