@@ -667,6 +667,40 @@ def test_a_stated_end_before_the_start_fails_with_a_page_unread() -> None:
     assert outcome(given_facts) == fails(Reason.pages_not_read, Reason.end_before_start)
 
 
+def priced_lines(count: int) -> dict[str, object]:
+    return {
+        f"lines.{n}.{name}": value
+        for n in range(1, count + 1)
+        for name, value in (("item", "P-204"), ("unit_price", "120.00"))
+    }
+
+
+@pytest.mark.parametrize(
+    ("count", "expected"),
+    [(40, fails(Reason.end_before_start)), (41, cannot(Reason.too_many_items))],
+)
+def test_the_approved_end_is_used_only_up_to_the_limit_of_items(
+    count: int, expected: object
+) -> None:
+    # The new end may be in the part that is over the limit
+    changes = {**priced_lines(count), "valid_from": "2027-01-01"}
+
+    assert outcome(amendment(changes)) == expected
+
+
+def test_a_stated_end_before_the_start_fails_with_too_many_items() -> None:
+    given_facts = amendment({**priced_lines(41), "valid_until": "2026-05-31"})
+
+    expected = fails(Reason.too_many_items, Reason.end_before_start)
+    assert outcome(given_facts) == expected
+
+
+def test_too_many_items_do_not_ask_for_the_end_of_the_contract() -> None:
+    given_facts = amendment(priced_lines(41), terms=[term(end=None)])
+
+    assert outcome(given_facts) == cannot(Reason.too_many_items)
+
+
 days = st.integers(min_value=-400, max_value=400)
 
 

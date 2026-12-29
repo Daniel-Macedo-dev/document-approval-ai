@@ -205,7 +205,8 @@ def _contract(report: Report) -> Shown:
     if amendment:
         approved = _approved(report, number, start)
         # A new end that was not read is not the same as no new end
-        all_read = 0 < reading.pages_received == reading.pages_read
+        cut = any(f.reason == Reason.too_many_items for f in report.findings)
+        all_read = 0 < reading.pages_received == reading.pages_read and not cut
         unchanged = no_end == Reason.data_missing and reading.status == RunStatus.done
         if all_read and unchanged and approved and start:
             last = approved.end
