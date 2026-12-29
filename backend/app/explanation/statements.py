@@ -48,6 +48,9 @@ _NEVER_CITED = re.compile(
 _NEGATION = re.compile(r"\b(?:nao|nem|nenhuma?)\b|\?")
 _ALL_CLEAR = r"\b(?:nao|nem|nenhuma?|sem)\b.*\b(?:diferenca|acima|maior|cobra\b|somam?\b|mud\w+ (?:os? )?(?:precos?|total|valor))|\b(?:nenhum (?:preco|total|valor)|(?:precos?|total|valor)(?: d[oa]s? \w+)? (?:nao|nem|sem)(?: se)?) mud|^(?=.*\bdiferenca).*(?<![\w.,])(?:zero|0(?:,0+)?)(?![.,]?\w)|diferenca\b.*\bnenhuma?\b|\besta(?:o)? (?:com|n[oa]|em)\b|r\$ ?-?0(?:,0+)?(?![.,]?[0-9])|\bnao(?: ha)?\W*$"
 _WORD = re.compile(r"[^\W\d_]++(?:-[^\W\d_]++)*+")
+# "pela POL-01, seção 2.1, …; pela POL-02, …": each part cites for its own policy
+_BY_POLICY = r"pela pol[ -]?[0-9]++, "
+_NEXT_POLICY = re.compile(rf"; (?={_BY_POLICY})")
 # English and Spanish. "for" is left out: it is Portuguese too ("se for")
 _FOREIGN = frozenset(
     "the is are was were of and with this that than not be been should would will must has have an it in "
@@ -108,9 +111,38 @@ def _sentence(
     sentence: Sentence, passages: list[Passage], clauses: set[tuple[str, str]]
 ) -> Iterator[str]:
     text = sentence.text
-    codes = joined(to_digits(text))  # "CT 031" names a contract as "CT-031" does
+    parts = _NEXT_POLICY.split(text) if re.match(_BY_POLICY, text) else [text]
+    cited = [_citations(part, passages, clauses) for part in parts]
+    if any(false for false, _ in cited):
+        yield "false_citation"
+
+    # A quote needs one section and one policy. No finding holds the text of a clause
+    sections = {section for _, found in cited for section in found}
+    policies, owned = _named(text, passages)
+    unsourced = not sections and re.search(rf"(?<!\w)(?:{_CLAUSE})", text)
+    source = [p for p in owned if sections <= {p.section} and len(policies) < 2]
+    source = [] if unsourced else source
+    unheld = [q for q in sentence.quotes if not any(_holds(p.text, q) for p in source)]
+    if unheld or any(mark in text for mark in QUOTE_MARKS):
+        yield "false_quote"
+    if _is_foreign(" ".join([text, *unheld])):
+        yield "not_portuguese"
+
+
+def _named(text: str, passages: list[Passage]) -> tuple[set[str], list[Passage]]:
+    """The policies that the text names, and the passages it may cite."""
+    codes = joined(to_digits(text))
     policies = {as_code(code) for code in re.findall(_POLICY, codes)}
     owned = [p for p in passages if not policies or as_code(p.policy_code) in policies]
+    return policies, owned
+
+
+def _citations(
+    text: str, passages: list[Passage], clauses: set[tuple[str, str]]
+) -> tuple[bool, set[str]]:
+    """Whether a citation of the text is false, and the sections that it cites."""
+    codes = joined(to_digits(text))  # "CT 031" names a contract as "CT-031" does
+    policies, owned = _named(text, passages)
     contracts = {c for c, _ in clauses} & {as_code(t) for t in _CHUNKS.split(codes)}
     contracts |= {as_code(c) for c in re.findall(r"contrato ([a-z]++-?[0-9]++)", codes)}
     of_contract = bool(contracts) or "contrato" in text
@@ -129,18 +161,8 @@ def _sentence(
             false |= len(policies) > 1 or (not policies and (of_contract or not word))
             false |= all(p.section != number for p in owned)
     # beside a policy, a clause needs its contract named and a section for the policy
-    if false or (clause and policies and not (contracts and sections)):
-        yield "false_citation"
-
-    # A quote needs one section and one policy. No finding holds the text of a clause
-    unsourced = not sections and re.search(rf"(?<!\w)(?:{_CLAUSE})", text)
-    source = [p for p in owned if sections <= {p.section} and len(policies) < 2]
-    source = [] if unsourced else source
-    unheld = [q for q in sentence.quotes if not any(_holds(p.text, q) for p in source)]
-    if unheld or any(mark in text for mark in QUOTE_MARKS):
-        yield "false_quote"
-    if _is_foreign(" ".join([text, *unheld])):
-        yield "not_portuguese"
+    false |= bool(clause and policies and not (contracts and sections))
+    return false, sections
 
 
 def _references(text: str, bare: bool) -> Iterator[tuple[str, str]]:
