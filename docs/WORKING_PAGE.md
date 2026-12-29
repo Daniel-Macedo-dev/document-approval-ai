@@ -236,5 +236,6 @@ The truth files, the reader and the screens use these field names. The truth fil
 
 - A field of line `n`, from 1, is `lines.<n>.<name>`.
 - A second, different order number or due date on the page is `order_number.2` or `due_date.2`, only where the type has that field.
+- The checks read `amendment_number` from 1 to 999999, in the digits 0 to 9 with spaces around allowed; anything else is `data_unclear`.
 - Values: dates as `YYYY-MM-DD`, money and quantities as text with a point and no thousands mark, CNPJ digits only, the rest as printed. A field that the page does not show is absent.
 - Only for a `delivery_sheet`: each field may have a `cell` (for example `D7`), and the file may have `columns`: the column letter of `item`, `description` and `quantity`, and `header_rows`, the numbers of the header rows. `sheet_layout.columns` holds the same shape.
