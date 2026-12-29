@@ -1,10 +1,11 @@
 import { fileURLToPath } from "node:url"
-import type { Page } from "@playwright/test"
+import type { Page, Route } from "@playwright/test"
 
 import type {
   Case,
   CaseCheck,
   CaseFinding,
+  DecisionCreate,
   ReadField,
   Rule,
 } from "../../src/client"
@@ -468,6 +469,57 @@ export const serve = async (page: Page, value: Case) => {
   await page.route(`**/api/v1/cases/${value.id}`, (route) =>
     route.fulfill({ json: value }),
   )
+}
+
+// The person on screen may approve it
+export const toApprove = answer(829, "000819", {
+  allowed_actions: ["approve"],
+  seen_fingerprint: "seen-1",
+})
+
+// toApprove after its values changed: 50 at 120.00, in the total and the table
+export const changed: Case = {
+  ...toApprove,
+  total: "6000.00",
+  fields: invoiceFields(
+    "000819",
+    "2026-11-20",
+    "2026-12-20",
+    ["120.00", "120,00"],
+    ["6000.00", "6.000,00"],
+  ),
+  seen_fingerprint: "seen-2",
+}
+
+/** toApprove as the server answers it after the approval. */
+export const approvedAs = (status: "approved" | "posted"): Case => ({
+  ...toApprove,
+  status,
+  allowed_actions: [],
+  payable:
+    status === "posted"
+      ? { payable_id: 78, amount: "5900.00", payment_date: "2026-12-20" }
+      : null,
+})
+
+/**
+ * Like serve, for a case that changes: it answers what `now` holds at the time of
+ * the request. The decisions are answered by `decide`, and kept in `sent`.
+ */
+export const serveDecisions = async (
+  page: Page,
+  now: { answer: Case },
+  decide: (route: Route, sent: DecisionCreate[]) => unknown,
+) => {
+  const sent: DecisionCreate[] = []
+  const url = `**/api/v1/cases/${now.answer.id}`
+  await serve(page, now.answer)
+  await page.route(url, (route) => route.fulfill({ json: now.answer }))
+  await page.route(`${url}/decisions`, (route) => {
+    sent.push(route.request().postDataJSON())
+    return decide(route, sent)
+  })
+  return sent
 }
 
 export const missingId = id(404)

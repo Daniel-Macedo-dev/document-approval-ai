@@ -18,6 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { useWords } from "@/i18n/words"
 import { Checks } from "./Checks"
+import { Decision } from "./Decision"
 import { Fields } from "./Fields"
 import { Paper } from "./Paper"
 import { checkSelection, fieldSelection, type Selection } from "./selection"
@@ -38,6 +39,15 @@ const inProgress = (data?: Case) =>
   data !== undefined &&
   ["received", "reading", "checking"].includes(data.status)
 
+// An approved invoice goes on until it is posted, and the page follows it
+const posting = (data?: Case) =>
+  data?.document.type === "invoice" &&
+  ["approved", "posting"].includes(data.status)
+
+// Values that wait for an approval are not swapped under who reads them: the
+// server refuses an approval of old ones, and the screen says so
+const mayReload = (data?: Case) => !data?.allowed_actions.includes("approve")
+
 // 422 is the answer to an id that is not one
 const isMissing = (error: unknown) =>
   [404, 422].includes((error as AxiosError).response?.status ?? 0)
@@ -46,15 +56,24 @@ const isRefused = (error: unknown) =>
 
 export function DocumentPage({ id }: { id: string }) {
   const { t } = useTranslation("document")
-  const { data, error, refetch } = useQuery({
+  const { data, error, dataUpdatedAt, refetch } = useQuery({
     queryKey: ["cases", id],
-    queryFn: async () => (await CasesService.readCase({ path: { id } })).data,
+    // The timeout turns a server that never answers into a failed request
+    queryFn: async () =>
+      (await CasesService.readCase({ path: { id }, timeout: 15000 })).data,
     retry: (count, error) =>
       !isMissing(error) && !isRefused(error) && count < 2,
-    refetchInterval: (query) => (inProgress(query.state.data) ? 3000 : false),
+    refetchInterval: ({ state }) =>
+      inProgress(state.data) || posting(state.data) ? 3000 : false,
+    refetchOnWindowFocus: ({ state }) => mayReload(state.data),
+    refetchOnReconnect: ({ state }) => mayReload(state.data),
+    // With no network the request must fail, not wait in silence
+    networkMode: "always",
   })
 
-  if (data && !inProgress(data)) return <CaseView key={id} data={data} />
+  if (data && !inProgress(data)) {
+    return <CaseView key={id} data={data} loadedAt={dataUpdatedAt} />
+  }
   if (data) {
     return (
       <div className="flex flex-col gap-6">
@@ -148,7 +167,7 @@ function HiddenWords({ found }: { found: Case["hidden_text"] }) {
   )
 }
 
-function CaseView({ data }: { data: Case }) {
+function CaseView({ data, loadedAt }: { data: Case; loadedAt: number }) {
   const { t } = useTranslation("document")
   // One state for what is selected and its place on the paper. It opens on the
   // first check that is not a pass
@@ -211,7 +230,8 @@ function CaseView({ data }: { data: Case }) {
               }}
             />
           </section>
-          {/* The decision (approve, reject, send back) goes here, later */}
+          <Decision data={data} loadedAt={loadedAt} />
+          {/* Reject and send back go there too, later */}
         </div>
         {wide && (
           <div className="order-first">
