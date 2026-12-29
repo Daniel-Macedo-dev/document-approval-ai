@@ -1,6 +1,8 @@
 # Working page
 
-This page describes the planned product. The document features are not built yet: today the application has login, user administration by an administrator and settings.
+This page describes the planned product. The document features are not built yet: today the application has login, user administration by an administrator and settings. The addresses, shapes and tools for the features exist, and they answer "not implemented".
+
+The rules in detail are in [RULES.md](RULES.md) and the policies in [policies](policies).
 
 ## Goal
 
@@ -20,7 +22,7 @@ A purchasing analyst sends an invoice, a contract or a delivery sheet. The platf
 
 ## Statuses of a case
 
-`received` → `reading` → `checking` → `waiting_approval` (consistent) or `waiting_review` (any `fail`, `cannot_check` or model error) → `approved`, `rejected` or `sent_back`. An approved invoice goes on: `posting` → `posted`. The reviewer can reject, send back, or pass it to an approver with a reason. An unsafe file is refused before it becomes a case.
+`received` → `reading` → `checking` → `waiting_approval` (consistent) or `waiting_review` (any `fail`, `cannot_check` or model error) → `approved`, `rejected` or `sent_back`. An approved invoice goes on: `posting` → `posted`. The reviewer can reject, send back, or pass it to an approver with a reason. A re-check can move a case from `waiting_approval` back to `waiting_review`. An unsafe file is refused before it becomes a case.
 
 ## Roles
 
@@ -51,22 +53,24 @@ The parts of the platform agree on these. Code follows them, and a change to the
 
 ### Tables
 
-These tables are planned. Only `user` exists today, without `role` and `approval_limit`.
+The models define these tables, except `activity`, which is still planned. The features that fill them are not built yet.
 
 | Table | Fields |
 |---|---|
-| `user` | the fields from the template, plus `role` and `approval_limit` |
-| `document` | `fingerprint`, `type`, `file_name`, `uploaded_by`, `pages` |
-| `work_case` | `document`, `status`, `current_run` |
-| `run` | `case`, `model`, `prompt_version`, `started`, `finished`, `status` |
-| `extracted_field` | `run`, `field`, `original_text`, `value`, `page`, `state` (`found`, `missing`, `unclear`) |
-| `contract_term` | `contract`, `supplier`, `item`, `max_price`, `valid_until`, `clause`, `page` |
-| `policy`, `policy_passage` | `version`, `section`, `page`, `text`, `vector` |
-| `policy_limit` | `code`, `value`, `passage` |
-| `check_result` | `run`, `rule`, `expected`, `found`, `result` (`pass`, `fail`, `cannot_check`) |
-| `decision` | `case`, `action`, `reason`, `person`, `time`, `seen_fingerprint` (fingerprint of what the person saw) |
-| `model_call` | `run`, `step`, `model`, `tokens_in`, `tokens_out`, `cost`, `latency`, `status` |
-| `denied_attempt` | `time`, `person`, `action`, `case`, `reason` |
+| `user` | the fields from the template, plus `role` and `approval_level` (1, 2 or empty) |
+| `document` | `fingerprint`, `type`, `file_name`, `uploaded_by`, `received_at`, `number`, `pages_received`, `pages_read` |
+| `work_case` | `document_id`, `status`, `current_run_id`, and `supplier_cnpj`, `order_number` (normalised) and `total`, copied from the current run when its checks end |
+| `run` | `case_id`, `model`, `prompt_version`, `started_at`, `finished_at`, `status` (`running`, `done`, `model_error`, `reading_error`), `hidden_text` (page and words), `explanation` (`text`, `source`: `model` or `code`, `passages`: the cited ones) |
+| `extracted_field` | `run_id`, `field`, `original_text`, `value`, `page`, `state` (`found`, `missing`, `unclear`), `boxes` (PDF points) or `cell` (sheet) |
+| `contract_term` | `case_id`, `supplier_cnpj`, `contract_number`, `amendment_number` (0 = original), `item`, `max_price`, `valid_from`, `valid_until`, `payment_term_days`, `clause`, `page` |
+| `policy` | `code`, `version`, `title` |
+| `policy_passage` | `policy_id`, `section`, `page`, `text`, `vector` |
+| `policy_limit` | `code`, `value`, `passage_id` |
+| `check_result` | `run_id`, `rule`, `result` (`pass`, `fail`, `cannot_check`), `findings` (never empty) |
+| `decision` | `case_id`, `action`, `reason`, `person_id`, `decided_at`, `seen_fingerprint` (fingerprint of what the person saw) |
+| `model_call` | `run_id`, `step`, `model`, `tokens_in`, `tokens_out`, `cost`, `latency_ms`, `status` |
+| `denied_attempt` | `at`, `person_id`, `action`, `case_id`, `reason` |
+| `sheet_layout` | `supplier_cnpj`, `header_fingerprint`, `columns`, `confirmed_by`, `confirmed_at` |
 | `activity` | created and filled by PostgreSQL-Audit: table, old and new values, person, time |
 
 The ERP is separate, with its own tables: `supplier`, `purchase_order`, `order_line`, `receipt` and `payable`.
@@ -75,6 +79,30 @@ The ERP is separate, with its own tables: `supplier`, `purchase_order`, `order_l
 |---|---|
 | `payable` | `write_key` (unique) |
 
+### Findings
+
+A check result holds one finding also on `pass`, so that the screen can show the numbers. A check over lines holds one for each line that is not `pass`, or one if all lines pass.
+
+| Key | Content |
+|---|---|
+| `reason` | a code below, or null on `pass`; the screen translates it, so no sentence is stored |
+| `expected`, `found`, `difference` | named plain values, money and quantities as text with a point; `difference` may be empty |
+| `fields` | the names of the extracted fields it is about, which the screen marks on the page |
+| `passage_id` | the policy passage of the rule |
+| `contract_term_id` | the contract price used, or null |
+
+| Check | Reason codes |
+|---|---|
+| K1 | `not_registered`, `inactive_supplier`, `buyers_own_cnpj`, `other_recipient` |
+| K2 | `order_not_found`, `order_closed`, `order_cancelled`, `other_supplier`, `more_than_one_order` |
+| K3 | `line_total_differs`, `total_differs`, `negative_value`, `total_not_above_zero` |
+| K4 | `quantity_above_allowed`, `item_not_on_order`, `quantity_not_above_zero` |
+| K5 | `price_above_contract`, `contract_not_valid_on_date` |
+| K6 | `total_above_tolerance` |
+| K7 | `same_file`, `same_number` |
+| K8 | `due_too_early`, `end_before_start`, `price_not_above_zero`, `negative_term` |
+| any, on `cannot_check` | `data_missing`, `data_unclear`, `erp_unavailable`, `model_error`, `order_not_valid` (K2 is not `pass`), `no_supplier`, `no_delivery_record`, `no_contract_price`, `contracts_disagree`, `more_than_one_due_date`, `pages_not_read`, `too_many_items`, `no_approved_contract` |
+
 Two notes on these tables:
 
 - The record of changes will come from a library, PostgreSQL-Audit, not from hand-written code. A database permission will let the application add to the record but not change or delete it. The owner of the database still could.
@@ -82,22 +110,73 @@ Two notes on these tables:
 
 ### API
 
-- `POST /documents`
-- `GET /cases`
-- `GET /cases/{id}`
-- `GET /documents/{id}/file`
-- `POST /cases/{id}/decisions` (`action`, `reason`, `seen_fingerprint`)
-- `GET /cases/{id}/history`
-- `GET /metrics`
-- `GET` and `PUT /policy-limits`
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. The routes below check the login and answer 501 `not_implemented`. They check no role yet. Money leaves the API as text with two decimals.
+
+| Route | Request | Answer |
+|---|---|---|
+| `POST /documents` | multipart `file` and `type`, stated by the sender | 201, `case_id` |
+| `GET /cases` | `status` (may repeat), `type`, `page` (from 1), `page_size` (25, at most 100) | `items`, `total`, `page`, `page_size`; newest first |
+| `GET /cases/{id}` | | the case |
+| `GET /documents/{id}/file` | | the file |
+| `POST /cases/{id}/decisions` | `action`, `reason` (optional), `seen_fingerprint` | the case |
+| `GET /cases/{id}/history` | | a list, oldest first: `at`, `person`, `event`, `from`, `to`, `action`, `reason` |
+| `PUT /cases/{id}/sheet-columns` | `columns`, `seen_fingerprint`; later only the reviewer, on a delivery sheet in `waiting_review` | the case |
+| `GET /metrics` | | `period`, `cases` by status, `model_calls` (`total`, `by_step`, `by_day`), `evaluations` |
+| `GET /policy-limits` | | a list of `code`, `value`, `passage` |
+| `PUT /policy-limits` | `code`, `value`, `sentence` (the new policy text, which contains the value) | `code`, `value`, `passage` |
+
+A row of the case list has `id`, `status`, `type`, `number`, `supplier_name`, `total`, `sender`, `received_at` and `reasons` (rule and reason of each check that is not `pass`).
+
+The case has `id`, `status`, `sender`, `received_at`, `supplier_cnpj`, `supplier_name`, `order_number`, `total`, `document`, `fields`, `checks` (K1 to K8 with their findings, each with its passage and contract written out), `hidden_text`, `explanation`, `run`, `payable`, `sheet_columns` (delivery sheets only, with `confirmed`), `seen_fingerprint` (calculated by the server from what the person sees) and `allowed_actions` (what this person may do now, decided by the server).
+
+A user is answered with `role` and `approval_level` (1, 2 or null).
+
+### Login problems and refusals
+
+- **401**, `{"detail": ...}`: no login, an expired or broken token, a deleted or switched-off user. Only this logs the person out in the web app. The login form answers 400.
+- **403**, `{"code": ..., "detail": ...}`: a logged-in person may not do this. The person stays logged in.
+
+The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`, `data_changed`, `wrong_status`, `unsafe_file`, `not_found`, `has_history`, `erp_unavailable` and `not_implemented`. The last one comes with 501.
 
 ### ERP tools
 
-- Read: `get_supplier`, `get_order`, `get_receipts`, `list_payables`.
-- Write: `create_payable(write_key)`.
+The ERP has its own database server (`erp-db`) and user, which the application's database user cannot reach. Its MCP server (`erp`, streamable HTTP at `/mcp`) is the only way in. The API starts without it. Its tables are in [erp/schema.sql](../erp/schema.sql). Money and quantities are text; dates are `YYYY-MM-DD`. The tools are named, and each answers the error `not_implemented`.
 
-Read and write use different keys.
+| Tool | Answer |
+|---|---|
+| `get_supplier(cnpj?, name?)` | `cnpj`, `name`, `active`, or null |
+| `get_order(order_number)` | `supplier_cnpj`, `status` (`open`, `closed`, `cancelled`), `total`, `lines`, or null |
+| `get_receipts(order_number)` | items and quantities |
+| `list_payables(supplier_cnpj, invoice_number)` | payables |
+| `create_payable(write_key, supplier_cnpj, invoice_number, order_number, amount, payment_date)` | `payable_id`, `created` |
+
+`order_number` may be null, in `create_payable` and in a payable, because an invoice without an order number can be approved.
+
+A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. Read and write use different keys; the server does not check them yet.
+
+### Reader and checks
+
+- `app.reading.read_document(content, type)` gives a `Reading`: `status` (`done`, `model_error`, `reading_error`), pages received and read, fields, hidden text, model, prompt version and model calls. It raises nothing for a bad document: the status says it.
+- A check is a function `(Facts) -> CheckOutput` with no database and no network, one file each (`k1.py` to `k8.py`) in `app/checks`, and one line in `BUILT`. `Facts` holds the data of RULES.md Part 2. `CheckOutput` has the result and at least one finding.
+
+### Settings
+
+`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model) and `FILES_DIR` (a volume for the API and the later worker). See `.env.example`.
 
 ### Truth file
 
-One per document: type, fields (value, page, original text), planted faults, expected result of each check, expected route.
+One per document: type, fields (value, page, original text), planted faults, expected result of each check that applies to the type, expected route. Its JSON schema is [truth.schema.json](truth.schema.json).
+
+The truth files, the reader and the screens use these field names. The truth file refuses any other.
+
+| Type | Fields | Fields of each line |
+|---|---|---|
+| `invoice` | `number`, `supplier_name`, `supplier_cnpj`, `recipient_cnpj`, `issue_date`, `due_date`, `order_number`, `freight`, `other_charges`, `taxes`, `discount`, `total` | `item`, `description`, `quantity`, `unit_price`, `line_total` |
+| `contract` | `number`, `supplier_name`, `supplier_cnpj`, `recipient_cnpj`, `valid_from`, `valid_until`, `payment_term_days` | `item`, `description`, `unit_price`, `clause` |
+| `amendment` | those of `contract`, and `amendment_number` | those of `contract` |
+| `delivery_sheet` | `number`, `supplier_name`, `supplier_cnpj`, `recipient_cnpj`, `order_number`, `delivered_on` | `item`, `description`, `quantity` |
+
+- A field of line `n`, from 1, is `lines.<n>.<name>`.
+- A second, different order number or due date on the page is `order_number.2` or `due_date.2`, only where the type has that field.
+- Values: dates as `YYYY-MM-DD`, money and quantities as text with a point and no thousands mark, CNPJ digits only, the rest as printed. A field that the page does not show is absent.
+- Only for a `delivery_sheet`: each field may have a `cell` (for example `D7`), and the file may have `columns`: the column letter of `item`, `description` and `quantity`, and `header_rows`, the numbers of the header rows. `sheet_layout.columns` holds the same shape.

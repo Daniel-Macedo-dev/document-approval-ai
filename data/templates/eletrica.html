@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4 landscape; margin: 12mm 16mm; }
+  body { font: 10pt "Liberation Sans", sans-serif; color: #111; }
+  .band { display: flex; justify-content: space-between; align-items: center; border-bottom: 8px solid #f2b705; padding-bottom: 8px; }
+  .band h1 { font-size: 18pt; margin: 0; }
+  .band p { margin: 2px 0; }
+  .big { font-size: 24pt; font-weight: bold; text-align: right; }
+  .row { display: flex; gap: 12px; margin-top: 14px; }
+  .card { flex: 1; background: #f4f4f2; padding: 10px 12px; border-radius: 4px; }
+  .card h2 { font-size: 8pt; margin: 0 0 5px; color: #7a5c00; }
+  .card p { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  th { text-align: left; border-bottom: 2px solid #111; padding: 5px; font-size: 9pt; }
+  td { border-bottom: 1px solid #ccc; padding: 6px 5px; }
+  .n { text-align: right; white-space: nowrap; }
+  .total { float: right; margin-top: 14px; background: #111; color: #fff; padding: 10px 18px; font-size: 14pt; }
+  .foot { margin-top: 70px; font-size: 8pt; color: #666; }
+</style>
+</head>
+<body>
+<div class="band">
+  <div>
+    <h1>{{ supplier.name }}</h1>
+    <p>CNPJ {{ f.supplier_cnpj }} · {{ supplier.place[0] }} · {{ supplier.place[2] }}/{{ supplier.place[3] }}</p>
+  </div>
+  {% if f.number %}
+  <div class="big">NOTA {{ f.number }}</div>
+  {% else %}
+  <div class="big">NOTA DE VENDA</div>
+  {% endif %}
+</div>
+<div class="row">
+  <div class="card">
+    <h2>PARA</h2>
+    <p>{{ recipient.name }}</p>
+    <p>CNPJ {{ f.recipient_cnpj }}</p>
+    <p>{{ recipient.place[0] }}</p>
+  </div>
+  <div class="card">
+    <h2>REFERÊNCIAS</h2>
+    <p>Emissão: {{ f.issue_date }}</p>
+    <p>Pedido do cliente: {{ f.order_number }}</p>
+    {% if f["order_number.2"] %}
+    <p>Atende também o pedido: {{ f["order_number.2"] }}</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h2>PAGAMENTO</h2>
+    <p>Vence em <strong>{{ f.due_date }}</strong></p>
+    <p>Depósito em conta.</p>
+  </div>
+</div>
+<table>
+  <thead>
+    <tr><th>Cód.</th><th>Material</th><th class="n">Quant.</th><th class="n">Preço</th><th class="n">Subtotal</th></tr>
+  </thead>
+  <tbody>
+    {% for line in lines %}
+    <tr><td>{{ line.item }}</td><td>{{ line.description }}</td><td class="n">{{ line.quantity }}</td><td class="n">{{ line.unit_price }}</td><td class="n">{{ line.line_total or "—" }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<div class="total">TOTAL R$ {{ f.total }}</div>
+<p class="foot">Balcão: {{ contact }}. Garantia conforme fabricante.</p>
+</body>
+</html>

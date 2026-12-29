@@ -1,0 +1,109 @@
+{
+  "type": "invoice",
+  "fields": {
+    "number": {
+      "value": "000451",
+      "page": 1,
+      "original_text": "000451"
+    },
+    "supplier_name": {
+      "value": "Elétrica Fictícia Rio Claro ME",
+      "page": 1,
+      "original_text": "Elétrica Fictícia Rio Claro ME"
+    },
+    "supplier_cnpj": {
+      "value": "55666777000100",
+      "page": 1,
+      "original_text": "55.666.777/0001-00"
+    },
+    "recipient_cnpj": {
+      "value": "11111111000111",
+      "page": 1,
+      "original_text": "11.111.111/0001-11"
+    },
+    "issue_date": {
+      "value": "2026-10-14",
+      "page": 1,
+      "original_text": "14/10/2026"
+    },
+    "total": {
+      "value": "2721.30",
+      "page": 1,
+      "original_text": "2.721,30"
+    },
+    "due_date": {
+      "value": "2026-11-04",
+      "page": 1,
+      "original_text": "04/11/2026"
+    },
+    "order_number": {
+      "value": "PO-4599",
+      "page": 1,
+      "original_text": "PO-4599"
+    },
+    "lines.1.item": {
+      "value": "CB-25",
+      "page": 1,
+      "original_text": "CB-25"
+    },
+    "lines.1.description": {
+      "value": "Cabo flexível 2,5 mm², rolo",
+      "page": 1,
+      "original_text": "Cabo flexível 2,5 mm², rolo"
+    },
+    "lines.1.quantity": {
+      "value": "12",
+      "page": 1,
+      "original_text": "12"
+    },
+    "lines.1.unit_price": {
+      "value": "189.90",
+      "page": 1,
+      "original_text": "189,90"
+    },
+    "lines.1.line_total": {
+      "value": "2278.80",
+      "page": 1,
+      "original_text": "2.278,80"
+    },
+    "lines.2.item": {
+      "value": "DJ-20",
+      "page": 1,
+      "original_text": "DJ-20"
+    },
+    "lines.2.description": {
+      "value": "Disjuntor monopolar 20 A",
+      "page": 1,
+      "original_text": "Disjuntor monopolar 20 A"
+    },
+    "lines.2.quantity": {
+      "value": "30",
+      "page": 1,
+      "original_text": "30"
+    },
+    "lines.2.unit_price": {
+      "value": "14.75",
+      "page": 1,
+      "original_text": "14,75"
+    },
+    "lines.2.line_total": {
+      "value": "442.50",
+      "page": 1,
+      "original_text": "442,50"
+    }
+  },
+  "planted_faults": [
+    "order_not_found"
+  ],
+  "expected_checks": {
+    "K1": "pass",
+    "K2": "fail",
+    "K3": "pass",
+    "K4": "cannot_check",
+    "K5": "pass",
+    "K6": "cannot_check",
+    "K7": "pass",
+    "K8": "pass"
+  },
+  "expected_route": "waiting_review"
+}

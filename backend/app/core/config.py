@@ -1,4 +1,5 @@
 import warnings
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import (
@@ -37,6 +38,23 @@ class Settings(BaseSettings):
 
     FIRST_SUPERUSER: EmailStr
     FIRST_SUPERUSER_PASSWORD: str
+
+    # The ERP server, with one key to read and another to write
+    ERP_URL: str = "http://erp:8000/mcp"
+    ERP_READ_KEY: str = "dev-read-key-dev-read-key"
+    ERP_WRITE_KEY: str = "dev-write-key-dev-write-key"
+    # The fictitious buyer of docs/RULES.md
+    BUYER_CNPJ: str = "11111111000111"
+    OLLAMA_URL: str = "http://host.docker.internal:11434"
+    MODEL_NAME: str = "qwen3.5:4b"
+    # "recorded" never calls a model
+    MODEL_MODE: Literal["live", "recorded"] = "recorded"
+    # Where the API and the worker keep the files, on a volume they share
+    FILES_DIR: Path = Path("/app/files")
+    EMBEDDING_MODEL: str = "embeddinggemma"
+    # A passage of the policies below this closeness to a question is not an answer.
+    # Chosen on the calibration questions only, see docs/DATA.md
+    POLICY_MIN_CLOSENESS: float = 0.455
 
     def _check_default_secret(self, var_name: str, value: str | None) -> None:
         if value == "changethis":

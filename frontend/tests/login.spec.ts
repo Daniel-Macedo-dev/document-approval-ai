@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto"
 import { expect, type Page, type Route, test } from "@playwright/test"
+import { UsersService } from "../src/client"
 import { firstSuperuser, firstSuperuserPassword, secretKey } from "./config.ts"
 import {
   createUser,
@@ -278,4 +279,37 @@ test("A deleted user is sent to /login", async ({ page }) => {
   await page.reload()
 
   await expectLoggedOut(page)
+})
+
+const setSuperuser = async (userId: string, isSuperuser: boolean) => {
+  await UsersService.updateUser({
+    baseURL: process.env.PLAYWRIGHT_BASE_URL,
+    auth: await superuserToken(),
+    path: { user_id: userId },
+    body: { is_superuser: isSuperuser },
+    throwOnError: true,
+  })
+}
+
+test("A refused action keeps the person logged in", async ({ page }) => {
+  const { id } = await logInAsNewUser(page)
+  await setSuperuser(id, true)
+  await page.goto("/admin")
+  await page.getByRole("button", { name: "Add User" }).click()
+
+  // The page is already open when the person loses the right to use it
+  await setSuperuser(id, false)
+  const password = randomPassword()
+  await page.getByPlaceholder("Email").fill(randomEmail())
+  await page.getByPlaceholder("Password").first().fill(password)
+  await page.getByPlaceholder("Password").last().fill(password)
+  await page.getByRole("button", { name: "Save" }).click()
+
+  await expect(
+    page.getByText("The user doesn't have enough privileges"),
+  ).toBeVisible()
+  await expect(page).toHaveURL("/admin")
+  expect(
+    await page.evaluate(() => localStorage.getItem("access_token")),
+  ).not.toBeNull()
 })

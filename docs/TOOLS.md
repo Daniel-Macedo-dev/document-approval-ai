@@ -16,7 +16,7 @@
 | psycopg | 3.3.9 | not stated | PostgreSQL driver |
 | PyJWT | 2.15.1 | MIT | login tokens |
 | pwdlib | 0.4.2 | MIT | password hashing |
-| PostgreSQL | 18, image `pgvector/pgvector:1.0.0-pg18` | not stated | database; the vector extension is not used yet |
+| PostgreSQL | 18, image `pgvector/pgvector:1.0.0-pg18` | not stated | database; its vector extension is used for search by meaning |
 | React | 19.3.1 | not stated | web application |
 | TypeScript | 6.0.3 | not stated | web application language |
 | Vite | 8.3.8 | not stated | web build |
@@ -41,6 +41,10 @@
 | coverage | 7.17.5 | not stated | test coverage |
 | Playwright | 1.65.1 | Apache-2.0 | browser tests |
 | Gitleaks | 8.30.1 | MIT | secret scan |
+| pgvector for Python | 0.5.1 | MIT | search by meaning |
+| `langchain-ollama` | 1.2.0 | MIT | connection to local models |
+| Ollama | 0.40.26 | MIT | run models locally |
+| `embeddinggemma` | not stated | Gemma Terms of Use | policy search; used, not shipped with the repository; read the terms again before hosting it for others |
 
 ## Planned
 
@@ -48,18 +52,14 @@ None of these is in the repository yet. The versions are those noted when each t
 
 | Tool | Version | Licence | What for |
 |---|---|---|---|
-| pgvector for Python | 0.5.1 | MIT | search by words and meaning |
 | PostgreSQL-Audit | 0.18.0 | BSD-2 | change record kept by database triggers |
 | LangGraph | 1.3.6 | MIT | flow of a case |
 | langgraph-checkpoint-postgres | 3.3.0 | MIT | saved state of the flow |
 | Procrastinate | 3.12.0 | MIT | job queue inside PostgreSQL |
 | `langchain[mcp]` | 1.7.1 | MIT | model calls and tools (its MCP part is beta) |
-| `langchain-ollama` | 1.2.0 | MIT | connection to local models |
 | MCP SDK | 2.4.1 | MIT | ERP server and calls made by code |
 | MCP Inspector | 2.21.0 | MIT, moving to Apache-2.0 | test the ERP server |
-| Ollama | 0.40.26 | MIT | run models locally |
 | `qwen3.5:4b` | 4b | Apache-2.0 | language model |
-| `embeddinggemma` | not stated | not stated | policy search; its licence is to be read first |
 | pypdfium2 | 5.16.1 | BSD and Apache | PDF reader |
 | Docling | 2.159.2 | MIT | tested as a PDF reader; used only if it does better |
 | openpyxl | 3.1.5 | MIT | spreadsheets |

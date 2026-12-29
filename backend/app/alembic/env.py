@@ -34,6 +34,11 @@ def get_url():
     return str(settings.DATABASE_URL)
 
 
+def include_name(name, type_, _parent_names):
+    # Procrastinate and the LangGraph checkpointer create their own tables
+    return not (type_ == "table" and name.startswith(("procrastinate_", "checkpoint")))
+
+
 def run_migrations_offline():
     """Run migrations in 'offline' mode.
 
@@ -73,7 +78,10 @@ def run_migrations_online():
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata, compare_type=True
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
+            include_name=include_name,
         )
 
         with context.begin_transaction():
