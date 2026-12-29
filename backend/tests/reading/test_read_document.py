@@ -1664,3 +1664,45 @@ def test_an_instalment_after_the_amount_of_the_one_before_names_its_date(
     found = fields(read(make_pdf(page)))["due_date.2"]
 
     assert (found.value, found.state) == ("2027-01-17", FieldState.found)
+
+
+SUPPLIER = "Fornecedor Exemplo Ltda."
+OTHER_CNPJ = "CNPJ 22.222.222/0001-22"
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        # The owner is named on the line above
+        *(
+            [(800, SUPPLIER), (750, owner), (736, OTHER_CNPJ)]
+            for owner in (
+                "Cedente Banco Exemplo",
+                "Banco Exemplo S.A.",
+                "Local de entrega",
+                "Endereco de cobranca",
+            )
+        ),
+        # Two lines above, over the name of that owner
+        [
+            (800, SUPPLIER),
+            (764, "TRANSPORTADORA"),
+            (750, "Expresso Rapido Ltda."),
+            (736, OTHER_CNPJ),
+        ],
+        # A number without the marks of a CNPJ
+        [(800, SUPPLIER), (750, "Protocolo"), (736, "78912345678901")],
+        # The supplier's name is printed only under it
+        [(750, "Cedente Banco Exemplo"), (736, OTHER_CNPJ), (600, SUPPLIER)],
+    ],
+)
+def test_the_cnpj_under_the_name_of_another_is_not_the_suppliers(
+    model: FakeModel, printed: list[tuple[float, str]]
+) -> None:
+    page: list[Write | Box] = [Write(40, y, words) for y, words in printed]
+    page.append(Write(40, 700, "Cliente CNPJ 11.111.111/0001-11"))
+    model.reply = answer(supplier_cnpj=None)
+
+    found = fields(read(make_pdf(page)))["supplier_cnpj"]
+
+    assert (found.state, found.original_text) == (FieldState.unclear, None)

@@ -258,8 +258,8 @@ def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
     buyers = text.find(others.pop(buyer, None))
     if not others:
         return {}
-    # The block of the issuer comes first: only one other CNPJ, on page 1, no
-    # lower than the buyer's, and not labelled as that of someone else
+    # The block of the issuer comes first: only one other CNPJ, with its marks, on
+    # page 1, no lower than the buyer's, no other owner up to the supplier's name
     written = next(iter(others.values()))
     places = [place for place in text.find(written) if place.page == 1]
     place = max(places, key=lambda p: p.y, default=None)
@@ -267,17 +267,22 @@ def _supplier_cnpj(header: Line, text: Text) -> dict[str, Place | None]:
     known = {"cnpj", "cpf", "inscrita", "inscrito", "sob"}
     known |= set(re.findall(r"\w+", (header["supplier_name"] or "").lower()))
     before = text.text[place.cell[0] : place.span[0]].lower() if place else ""
+    tops = [p.y for p in text.find(header["supplier_name"]) if p.page == 1]
+    top = max((y for y in tops if place and y > place.y + place.size / 2), default=inf)
     if (
         len(others) == 1
         and place
+        and "/" in written
         and any(b.page == 1 and b.y <= place.y + 0.5 * place.size for b in buyers)
         and set(re.findall(r"[^\W\d]{3,}", before)) <= known
         and not re.search(
-            "transport|destinat|cliente|comprador|cobrar",
+            "transport|destinat|cliente|comprador|cobra|cedente|benefici|entrega|banco",
             " ".join(
                 word.text
-                for word in _on_line(place, text.words)
-                + _above(place, text.cells, 2 * place.size)
+                for word in text.words
+                if word.page == 1
+                and word.chars[0].box[0] < place.boxes[0][2]
+                and place.y - 0.5 * place.size <= word.chars[0].y < top
             ),
             re.IGNORECASE,
         )
