@@ -61,12 +61,49 @@ def test_the_report_names_what_is_wrong_and_shows_no_doubt(
     assert "qwen3.5:4b" in report
     assert "live" in report
     assert report.count("| inv-29 | done |") == 2
-    # The page has no freight: the 0,00 of its discount makes it look found
-    assert "inv-29 freight: got 0.00 (page 1), expected nothing" in report
+    # The page has no freight, so the 0,00 of its discount is not listed as one
+    assert "inv-29 freight" not in report
     assert "inv-29 discount" not in report
     assert "- inv-29 total\n" in report
+    # The answer leaves out a description that the page has
+    assert (
+        "inv-29 lines.1.description: missing,"
+        " expected Desengraxante industrial 5 L (page 1)" in report
+    )
+    assert report.count("Critical fields right: 4/6 (66.7%)") == 2
     assert (tmp_path / "pass-2" / "inv-29.json").is_file()
     assert not recordings.DIRECTORY.exists()
+
+
+def test_a_failed_reading_lists_no_omission_and_has_nothing_right(
+    measure: ModuleType, model: FakeModel, tmp_path: Path
+) -> None:
+    model.done_reason = "length"
+
+    measure.main(["--docs", "inv-29", "--out", str(tmp_path)])
+
+    report = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "| inv-29 | model_error | the answer was cut |" in report
+    assert "Critical fields right: 0/6 (0.0%)" in report
+    assert "Wrong values with no sign of doubt:\n\n- none" in report
+
+
+@pytest.mark.parametrize("got", [{}, {"lines.3.item": ("missing", None, None)}])
+def test_a_value_left_out_is_wrong_with_no_doubt(
+    measure: ModuleType, got: dict[str, tuple[str, str | None, int | None]]
+) -> None:
+    score = measure.score(got, {"lines.3.item": ("P-204", 2)})
+
+    assert score.silent == ["lines.3.item: missing, expected P-204 (page 2)"]
+    assert score.used == (0, 1)
+
+
+def test_nothing_is_right_in_a_reading_that_did_not_finish(
+    measure: ModuleType,
+) -> None:
+    score = measure.score({}, {"total": ("745.00", 1)}, done=False)
+
+    assert (score.critical, score.used, score.silent) == ((0, 6), (0, 1), [])
 
 
 def test_a_found_value_is_compared_as_a_number_or_a_name(measure: ModuleType) -> None:
@@ -78,7 +115,7 @@ def test_a_found_value_is_compared_as_a_number_or_a_name(measure: ModuleType) ->
     assert not measure.same("total", "abc", "745.00")
 
 
-def test_a_wrong_value_counts_only_when_it_is_shown_as_found(
+def test_a_value_shown_in_doubt_is_not_listed_as_wrong(
     measure: ModuleType,
 ) -> None:
     truth = {"total": ("745.00", 1), "number": ("2166", 1), "due_date": ("x", 1)}

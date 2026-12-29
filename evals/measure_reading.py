@@ -14,7 +14,7 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.reading import Reading, read_document, recordings
-from app.statuses import DocumentType
+from app.statuses import DocumentType, RunStatus
 from app.truth import TruthFile
 
 INVOICES = Path(__file__).parents[1] / "data" / "invoices"
@@ -51,7 +51,7 @@ class Score:
     critical: tuple[int, int]  # right, of how many
     used: tuple[int, int]  # the same for every field a check uses
     unclear: list[str]  # names that should have been found
-    silent: list[str]  # wrong values shown as found
+    silent: list[str]  # wrong or left out, with no sign of doubt
 
 
 def same(name: str, got: str, expected: str) -> bool:
@@ -66,7 +66,9 @@ def same(name: str, got: str, expected: str) -> bool:
     return got == expected
 
 
-def score(got: Got, truth: Expected) -> Score:
+def score(got: Got, truth: Expected, done: bool = True) -> Score:
+    """With `done` false, the status of the reading is the doubt about omissions."""
+
     def state(name: str) -> str:
         return got[name][0] if name in got else "missing"
 
@@ -80,20 +82,25 @@ def score(got: Got, truth: Expected) -> Score:
         return page == expected_page and same(name, value or "", expected)
 
     def count(names: list[str] | tuple[str, ...]) -> tuple[int, int]:
-        return sum(map(right, names)), len(names)
+        return sum(map(right, names)) if done else 0, len(names)
 
-    shown = {name for name in got if state(name) != "missing"}
+    names = {name for name in got if state(name) != "missing"} | set(truth)
     used = [
         name
-        for name in shown | set(truth)
+        for name in names
         if name != "supplier_name" and not name.endswith(".description")
     ]
+    no_doubt = {"found", "missing"} if done else {"found"}
     silent = []
-    for name in sorted(shown):
-        if state(name) == "found" and not right(name):
+    for name in sorted(names):
+        if state(name) not in no_doubt or right(name):
+            continue
+        wanted = truth.get(name)
+        expected = f"{wanted[0]} (page {wanted[1]})" if wanted else "nothing"
+        if state(name) == "missing":
+            silent.append(f"{name}: missing, expected {expected}")
+        else:
             _, value, page = got[name]
-            wanted = truth.get(name)
-            expected = f"{wanted[0]} (page {wanted[1]})" if wanted else "nothing"
             silent.append(f"{name}: got {value} (page {page}), expected {expected}")
     unclear = sorted(name for name in truth if state(name) == "unclear")
     return Score(count(CRITICAL), count(used), unclear, silent)
@@ -109,7 +116,7 @@ def read(name: str) -> tuple[Reading, Score, float]:
     seconds = time.perf_counter() - started
     got = {f.name: (str(f.state), f.value, f.page) for f in reading.fields}
     expected = {key: (f.value, f.page) for key, f in truth.fields.items()}
-    return reading, score(got, expected), seconds
+    return reading, score(got, expected, reading.status == RunStatus.done), seconds
 
 
 def one_pass(names: list[str], folder: Path) -> str:
@@ -143,6 +150,9 @@ def one_pass(names: list[str], folder: Path) -> str:
     return "\n".join(
         [
             *rows,
+            "",
+            f"Critical fields right: {counts[0]}/{counts[1]}"
+            f" ({100 * counts[0] / counts[1]:.1f}%)",
             "",
             "Wrong values with no sign of doubt:",
             "",
@@ -179,7 +189,8 @@ def main(arguments: list[str] | None = None) -> None:
         "Critical fields: supplier name and CNPJ, order number, number, issue date,"
         " total. Check fields: all but supplier name and descriptions. Right means"
         " found with the value and page of the truth file, or missing where it has"
-        " none. Model s is the time the model's answer reports.",
+        " none. A value that a finished reading leaves out is wrong with no doubt."
+        " Model s is the time the model's answer reports.",
     ]
     before, recordings.recording = recordings.recording, options.record
     try:

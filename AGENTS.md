@@ -28,6 +28,7 @@ The checks use their own Compose project and remove its containers and volumes a
 | `frontend/src` | React application |
 | `frontend/tests` | Playwright tests |
 | `data/recordings` | recorded model answers and saved vectors, see [docs/DATA.md](docs/DATA.md) |
+| `evals` | commands that measure the reading against the truth files |
 | `scripts` | the check script and its helpers |
 | `compose.yml`, `compose.override.yml` | services; the override holds the development settings |
 | `.github/workflows/ci.yml` | continuous integration |
