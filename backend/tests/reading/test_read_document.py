@@ -8,7 +8,7 @@ import pytest
 
 from app.core.config import settings
 from app.reading import Reading, read_document, recordings
-from app.reading.answer import InvoiceAnswer
+from app.reading.answer import OPTIONS, RULES, InvoiceAnswer
 from app.reading.fields import _CNPJ_LABEL, locate
 from app.reading.pdf import extract
 from app.reading.search import Text
@@ -20,6 +20,8 @@ from tests.reading.conftest import FakeModel
 from tests.reading.pdfs import WHITE, Box, Write, answer, invoice_page, make_pdf
 
 HEADER = FIELD_NAMES[DocumentType.invoice].header
+# The largest count of tokens that still shows that no message was dropped
+MOST_TOKENS = OPTIONS["num_ctx"] - len(RULES) // 3
 
 
 def read(content: bytes | None = None) -> Reading:
@@ -598,6 +600,10 @@ def test_a_second_different_due_date_is_given_apart(model: FakeModel) -> None:
         ({"reply": '{"number": "000'}, "the answer does not match the schema"),
         ({"reply": {"number": "000123"}}, "the answer does not match the schema"),
         ({"tokens_in": 10}, "the model did not get the whole prompt"),
+        # Enough for the question, but not for the rules with it
+        ({"tokens_in": len(RULES) // 8}, "the model did not get the whole prompt"),
+        # So full that a message may have been dropped to make it fit
+        ({"tokens_in": MOST_TOKENS + 1}, "the model did not get the whole prompt"),
         ({"error": ConnectionError("refused")}, "the model does not answer"),
         ({"error": httpx.ReadTimeout("slow")}, "the model does not answer"),
         ({"error": RuntimeError("boom")}, "the call of the model failed"),
@@ -614,6 +620,12 @@ def test_a_failed_model_step_gives_no_field(
     assert (reading.status, reading.fields) == (RunStatus.model_error, [])
     assert (reading.pages_received, reading.pages_read) == (1, 1)
     assert [call.status for call in reading.model_calls] == [status]
+
+
+def test_a_prompt_at_the_limit_of_tokens_is_read(model: FakeModel) -> None:
+    model.tokens_in = MOST_TOKENS
+
+    assert read().status == RunStatus.done
 
 
 def test_a_missing_recording_is_a_model_error_and_calls_nothing(

@@ -141,8 +141,12 @@ async def ask(document: str) -> tuple[InvoiceAnswer | None, ReadingCall]:
         call.latency_ms = duration // 1_000_000
         if raw.response_metadata.get("done_reason") != "stop":
             call.status = "the answer was cut"
-        # Ollama drops a too long message silently; a token is under 8 characters
-        elif call.tokens_in < len(question) // 8:
+        # Ollama silently drops a message when not all fit in num_ctx. A token is
+        # under 8 characters; after a drop, less than the rules' room is left unused
+        elif (
+            call.tokens_in < (len(RULES) + len(question)) // 8
+            or call.tokens_in > OPTIONS["num_ctx"] - len(RULES) // 3
+        ):
             call.status = "the model did not get the whole prompt"
         else:
             try:
