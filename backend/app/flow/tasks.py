@@ -4,6 +4,7 @@ The worker runs `procrastinate --app=app.flow.tasks.app worker`.
 """
 
 import asyncio
+import logging
 import uuid
 from collections.abc import Sequence
 
@@ -12,15 +13,18 @@ from sqlmodel import Session, text
 
 from app.core.config import settings
 from app.core.db import engine
+from app.flow.erp import ErpUnavailable
 from app.flow.graph import advance
 
+logger = logging.getLogger(__name__)
 app = App(connector=PsycopgConnector(conninfo=settings.LIBPQ_URL))
 
 STALLED_AFTER_SECONDS = 30
-# Cases that were received and have no job waiting or running
+# Cases that a job must move and that have none waiting or running
 LOST = """
-SELECT c.id FROM work_case c
-WHERE c.status = 'received'
+SELECT c.id FROM work_case c JOIN document d ON d.id = c.document_id
+WHERE (c.status IN ('received', 'posting')
+       OR (c.status = 'approved' AND d.type = 'invoice'))
   AND NOT EXISTS (SELECT 1 FROM procrastinate_jobs j
                   WHERE j.lock = c.id::text AND j.status IN ('todo', 'doing'))
 """
@@ -28,7 +32,10 @@ WHERE c.status = 'received'
 
 @app.task(name="process_case", retry=RetryStrategy(max_attempts=5, wait=10))
 async def process_case(case_id: str) -> None:
-    await advance(uuid.UUID(case_id))
+    try:
+        await advance(uuid.UUID(case_id))
+    except ErpUnavailable:  # the case stays posting, and is queued again
+        logger.warning("The ERP did not answer for case %s", case_id, exc_info=True)
 
 
 def queue_case(case_id: uuid.UUID) -> None:

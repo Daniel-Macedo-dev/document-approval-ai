@@ -37,7 +37,7 @@ def visible(user: User, document: Document) -> bool:
     return only_sent_by(user) in (None, document.uploaded_by)
 
 
-def _total(reading: Reading) -> Decimal | None:
+def total_as_read(reading: Reading) -> Decimal | None:
     """The total as read, when it is money: the case holds a rounded copy."""
     total = read(reading, "total", as_decimal)[0]
     return total if total is None or total == total.quantize(CENT) else None
@@ -57,7 +57,7 @@ def _safe_payable(
 ) -> bool:
     """RULES.md, "An invoice that cannot be approved", but for the supplier."""
     number = read(reading, "number", as_number)[0]
-    total = _total(reading)
+    total = total_as_read(reading)
     due = read(reading, "due_date", as_date)[0]
     second, no_second = read(reading, "due_date.2", as_date)
     if not number or total is None or total <= 0 or not due:
@@ -138,7 +138,7 @@ def refusal(
     if document.uploaded_by == user.id:
         return RefusalCode.own_document
     if document.type == DocumentType.invoice:
-        total = _total(stored_reading(session, case, document))
+        total = total_as_read(stored_reading(session, case, document))
         if _above(session, total, user.approval_level):
             return RefusalCode.above_limit
     if not _approvable(session, case, document):
@@ -149,7 +149,7 @@ def refusal(
 def _may_be_passed_on(session: Session, case: WorkCase, document: Document) -> bool:
     """Above the highest limit, a case can only be rejected or sent back."""
     if document.type == DocumentType.invoice:
-        total = _total(stored_reading(session, case, document))
+        total = total_as_read(stored_reading(session, case, document))
         if _above(session, total, 2):
             return False
     return _approvable(session, case, document)
