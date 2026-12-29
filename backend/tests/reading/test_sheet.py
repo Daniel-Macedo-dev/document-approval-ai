@@ -264,7 +264,7 @@ def test_totals_empty_rows_footers_and_notes_are_not_lines() -> None:
     made = book(
         ["P-1", "Tubo", 5],  # row 2
         ["P-2", "Luva", None],  # row 3: the quantity is missing
-        ["P-3", None, None],  # a note: one name only
+        ["P-3", None, None],  # row 4: one name right under the lines is a line
         [None, None, 7],  # row 5: a line with no names
         ["Subtotal", None, 12],
         [None, "TÓTAIS", 12],
@@ -285,6 +285,7 @@ def test_totals_empty_rows_footers_and_notes_are_not_lines() -> None:
     assert column(reading, "item") == [
         ("A2", "P-1"),
         ("A3", "P-2"),
+        ("A4", "P-3"),
         ("A5", None),
         ("A11", "P-4"),
         ("A12", "P-5"),
@@ -294,6 +295,7 @@ def test_totals_empty_rows_footers_and_notes_are_not_lines() -> None:
     assert column(reading, "quantity") == [
         ("C2", "5"),
         ("C3", None),
+        ("C4", None),
         ("C5", "7"),
         ("C11", "3"),
         ("C12", None),
@@ -301,7 +303,7 @@ def test_totals_empty_rows_footers_and_notes_are_not_lines() -> None:
         ("C17", "2"),
     ]
     assert [f.name for f in reading.fields][::3] == [
-        f"lines.{n}.item" for n in range(1, 8)
+        f"lines.{n}.item" for n in range(1, 9)
     ]
 
 
@@ -388,7 +390,7 @@ def case(
         ),
         case("footer", ["Conferido por:", "Maria", None], None),
         case("footer, spaced", ["Conferido por:", "Maria", None], None, spaced=True),
-        case("one name", ["P-3", None, None], None),
+        case("one name", ["P-3", None, None], ("P-3", None, None)),
         # Totals: the number is the sum, and the row says so or adds two lines
         case("total", ["Total", None, 30], None),
         case("total, spaced", ["Total", None, 30], None, spaced=True),
@@ -471,7 +473,7 @@ def test_group_subtotals_and_the_total_are_not_lines(
 def test_a_second_table_is_not_counted_as_read(row: list[Any], pages_read: int) -> None:
     made = book(["P-1", "Tubo", 5])
     other = made.create_sheet("Outra")
-    other.append(HEADER)
+    other.append(["X", "Y", "Z"])  # no titles: not a rival of the table
     other.append(row)
 
     reading = reading_of(made, columns())
@@ -485,7 +487,7 @@ def test_a_second_table_is_not_counted_as_read(row: list[Any], pages_read: int) 
 def test_a_number_that_nobody_sees_leaves_its_tab_read(hidden: str) -> None:
     made = book(["P-1", "Tubo", 5])
     other = made.create_sheet("Outra")
-    other.append(HEADER)
+    other.append(["X", "Y", "Z"])  # no titles: not a rival of the table
     other.append(["X-1", "Velho", 1])
     if hidden == "row":
         other.row_dimensions[2].hidden = True
@@ -499,7 +501,7 @@ def test_a_number_that_nobody_sees_leaves_its_tab_read(hidden: str) -> None:
     assert (reading.pages_received, reading.pages_read) == (2, 2)
 
 
-def test_with_no_quantity_column_every_tab_counts_as_read() -> None:
+def test_with_no_quantity_column_a_second_table_is_still_not_read() -> None:
     made = book(["P-1", "Tubo", 5])
     other = made.create_sheet("Outra")
     other.append(HEADER)
@@ -507,7 +509,7 @@ def test_with_no_quantity_column_every_tab_counts_as_read() -> None:
 
     reading = reading_of(made, columns(quantity=None))
 
-    assert (reading.pages_received, reading.pages_read) == (2, 2)
+    assert (reading.pages_received, reading.pages_read) == (2, 1)
 
 
 @pytest.mark.parametrize(
@@ -583,9 +585,11 @@ def test_bytes_that_are_no_workbook_are_a_reading_error(content: bytes) -> None:
     assert (reading.pages_received, reading.pages_read, reading.fields) == (0, 0, [])
 
 
-def test_without_columns_nothing_is_read_but_hidden_text_is_told() -> None:
+def test_with_no_proposal_nothing_is_read_but_hidden_text_is_told() -> None:
     made = book(["P-1", "Tubo", 5])
     made.worksheets[0].row_dimensions[2].hidden = True
+    made.worksheets[0]["A1"], made.worksheets[0]["B1"] = "X", "Y"  # no titles
+    made.worksheets[0]["C1"] = "Z"
 
     reading = reading_of(made, None)
 
