@@ -35,13 +35,13 @@ for (const [kind, names] of [
 // is only for the older type definition)
 const format = (text: string, options: Intl.NumberFormatOptions) =>
   new Intl.NumberFormat("pt-BR", options).format(text as unknown as number)
-// A unit price has up to 4 decimals: rounded to 2 it would be another price
+// A unit price has up to 6 decimals: rounded to 2 it would be another price
 export const reais = (text: string) =>
   format(text, {
     style: "currency",
     currency: "BRL",
     minimumFractionDigits: 2,
-    maximumFractionDigits: 4,
+    maximumFractionDigits: 6,
   })
 export const percent = (text: string) =>
   `${format(text, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}%`

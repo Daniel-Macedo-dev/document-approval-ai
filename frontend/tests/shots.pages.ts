@@ -107,13 +107,60 @@ const partsGrey = async (page: Page) => {
   await page.addStyleTag({ content: "html { filter: grayscale(1) }" })
 }
 
+const narrow = (page: Page) => page.viewportSize()!.width < 1024
+
+// The paper is drawn, and the mark too where something on it did not pass
+const paperDrawn = async (page: Page, answer: Case) => {
+  await expect(
+    page
+      .locator('embedpdf-viewer [style*="isolation: isolate"]')
+      .locator("img, canvas")
+      .first(),
+  ).toBeAttached({ timeout: 30_000 })
+  const failed = answer.checks.some((check) => check.result !== "pass")
+  if (failed && answer.fields.length) {
+    await expect(page.getByTestId("place-mark").first()).toBeVisible()
+  }
+  // The page image at its final size arrives after the layout
+  await page.waitForTimeout(1000)
+}
+
 // A case answered by a fixed answer, not by the server
-const casePage = (answer: Case) => async (page: Page) => {
-  await serve(page, answer)
+const caseOpened = async (page: Page, answer: Case) => {
   await page.goto(`/cases/${answer.id}`)
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     answer.document.number!,
   )
+}
+
+const casePage = (answer: Case) => async (page: Page) => {
+  await serve(page, answer)
+  await caseOpened(page, answer)
+  // A case still being read shows no paper, and a phone only on demand
+  if (!narrow(page) && answer.status !== "reading") {
+    await paperDrawn(page, answer)
+  }
+}
+
+// The paper opened from the total in the table of fields
+const paperFromValue = async (page: Page) => {
+  await serve(page, answers.blocked)
+  await caseOpened(page, answers.blocked)
+  await page
+    .getByRole("cell", { name: /6\.195,00/ })
+    .first()
+    .click()
+  await paperDrawn(page, answers.blocked)
+}
+
+const paperFailed = async (page: Page) => {
+  await serve(page, answers.blocked)
+  await page.route("**/api/v1/documents/*/file", (route) =>
+    route.fulfill({ status: 404, json: { detail: "Invented failure" } }),
+  )
+  await caseOpened(page, answers.blocked)
+  if (narrow(page)) await press(page, "Ver o documento")
+  await see(page, "Não foi possível mostrar o documento.")
 }
 
 const documentMissing = async (page: Page) => {
@@ -154,6 +201,8 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["parts", "all", "admin", parts],
   ["parts", "grey", "admin", partsGrey],
   ["document", "812-blocked", "admin", casePage(answers.blocked)],
+  ["document", "812-paper", "admin", paperFromValue],
+  ["document", "paper-failed", "admin", paperFailed],
   ["document", "mixed-findings", "admin", casePage(answers.mixed)],
   ["document", "819-waiting", "admin", casePage(answers.waiting)],
   ["document", "819-posted", "admin", casePage(answers.posted)],

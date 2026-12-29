@@ -54,12 +54,13 @@ A case status is not a result: it has an icon and a word in neutral colours. Onl
 
 `/cases/{id}` shows why one document waits. The title has the document type and number, the supplier, the total and the status.
 
-- Columns: from 1024px, the paper on the left (about 60%, A4, stays in view) and the evidence on the right (at least 400px). Below that, the evidence comes first and the paper after it.
+- Columns: from 1024px, the paper on the left (about 60%, A4, stays in view) and the evidence on the right (at least 400px). Below that, only the evidence shows; the paper opens full screen from a button under the sentence, from an open check or from a field, and closing returns to where it was opened.
+- On the paper, the selected values are outlined with some air around them; the viewer keeps only its zoom, in the application's theme and language, and no control floats over the page. A selection with no place on the paper is said in words.
 - Order of the evidence: one sentence that says why it waits, with the amount and percent when the check has them, then its rule and policy; the warning about hidden text, in neutral colours; the checks, the ones that did not pass open and the passed ones closed in one line; the fields read, item by item. The decision goes at the end.
 - The sentence is the largest text of the column (24px). Everything else stays quiet.
 - Selection: one check or one field at a time, shown by a bar at its left and a fill, not by colour alone. The screen opens on the first check that did not pass. A selection scrolls into view only after the person makes it.
 - A value that was not read well is shown as printed, or as "Não informado", never formatted as a good one.
-- Money in a field or a check shows 2 to 4 decimals, as a unit price has. Only an invoice has a total in the title.
+- Money in a field or a check shows 2 to 6 decimals, as a unit price has. Only an invoice has a total in the title.
 - What could not be checked shows "—" as its difference. No code of the server reaches the screen: each has its words.
 
 ## Words

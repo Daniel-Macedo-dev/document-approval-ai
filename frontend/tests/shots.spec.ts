@@ -22,7 +22,11 @@ for (const [name, state, role, go] of wanted) {
           await go(page)
           await page.screenshot({
             path: `../shots/${name}-${state}-${width}-${theme}.png`,
-            fullPage: true,
+            // A dialog covers the window, not the page behind it. A full page
+            // capture resizes the window, which mounts a failed paper again
+            fullPage:
+              state !== "paper-failed" &&
+              (await page.getByRole("dialog").count()) === 0,
             animations: "disabled",
           })
           const overflow = await page.evaluate(

@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
-import type { Case } from "../src/client"
-import { answers, serve } from "./answers/cases"
+import type { Case, Reason } from "../src/client"
+import { answers, type Box, paper812, paper819, serve } from "./answers/cases"
 
 const open = async (page: Page, answer: Case) => {
   await serve(page, answer)
@@ -14,6 +14,224 @@ const open = async (page: Page, answer: Case) => {
 
 // What is selected, as a screen reader hears it
 const selected = (page: Page) => page.locator('[aria-current="true"]')
+
+/**
+ * Each mark, its air taken off (2 px at the sides, 1 px above and below), is at
+ * most 2 px from its box.
+ */
+const expectMarks = (page: Page, boxes: Box[]) =>
+  expect(async () => {
+    const marks = page.getByTestId("place-mark")
+    await expect(marks).toHaveCount(boxes.length, { timeout: 1000 })
+    const drawn = (await page
+      .locator('embedpdf-viewer [style*="isolation: isolate"]')
+      .boundingBox({ timeout: 1000 }))!
+    // The papers are A4, in points
+    const across = drawn.width / 595.276
+    const down = drawn.height / 841.89
+    for (const [i, [left, bottom, right, top]] of boxes.entries()) {
+      const mark = (await marks.nth(i).boundingBox())!
+      const off = [
+        mark.x + 2 - (drawn.x + left * across),
+        mark.y + 1 - (drawn.y + (841.89 - top) * down),
+        mark.x + mark.width - 2 - (drawn.x + right * across),
+        mark.y + mark.height - 1 - (drawn.y + (841.89 - bottom) * down),
+      ]
+      expect(Math.max(...off.map(Math.abs))).toBeLessThanOrEqual(2)
+    }
+  }).toPass({ timeout: 30_000 })
+
+test("The blocked invoice opens with the mark on the total, and another value moves it", async ({
+  page,
+}) => {
+  await open(page, answers.blocked)
+  await expectMarks(page, [paper812.total])
+
+  await page.getByRole("cell", { name: "17/11/2026" }).click()
+  await expectMarks(page, [paper812.issue_date])
+})
+
+test("Another case, opened inside the application, shows its own paper and mark", async ({
+  page,
+}) => {
+  await serve(page, answers.blocked)
+  await open(page, answers.duplicate)
+  await expectMarks(page, [paper819.number])
+
+  const file = page.waitForRequest((request) =>
+    request.url().endsWith(`${answers.blocked.document.id}/file`),
+  )
+  await page.locator(`a[href="/cases/${answers.blocked.id}"]`).click()
+  await file
+  await expectMarks(page, [paper812.total])
+})
+
+test("A check marks every value of what failed, not of what could not be checked", async ({
+  page,
+}) => {
+  await open(page, answers.sums)
+
+  await expectMarks(page, [
+    paper819["lines.1.quantity"],
+    paper819["lines.1.unit_price"],
+    paper819["lines.1.line_total"],
+  ])
+})
+
+test("On a phone the paper opens from a value, and the focus comes back to it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, answers.blocked)
+  await expect(page.locator("embedpdf-viewer")).toHaveCount(0)
+
+  const value = page
+    .getByRole("row")
+    .filter({ hasText: "17/11/2026" })
+    .getByRole("button")
+  await value.press("Enter")
+  await expectMarks(page, [paper812.issue_date])
+
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(value).toBeFocused()
+})
+
+// The paper says it cannot be shown, and the evidence still answers
+const expectUnshown = async (page: Page) => {
+  await expect(page.getByRole("alert")).toContainText(
+    "Não foi possível mostrar o documento.",
+  )
+  const field = page.getByRole("row").filter({ hasText: "17/11/2026" })
+  await field.getByRole("cell", { name: "17/11/2026" }).click()
+  await expect(field.locator('[aria-current="true"]')).toHaveCount(1)
+}
+
+test("A viewer that does not download leaves the evidence, and a reload brings the paper", async ({
+  page,
+}) => {
+  const script = /\/DocumentViewer[-.]/
+  await page.route(script, (route) => route.abort())
+  await open(page, answers.blocked)
+  await expectUnshown(page)
+
+  await page.unroute(script)
+  await page.getByRole("button", { name: "Recarregar a página" }).click()
+  await expectMarks(page, [paper812.total])
+})
+
+test("A file that is not a PDF says so, and the evidence stays usable", async ({
+  page,
+}) => {
+  await serve(page, answers.blocked)
+  // Added after the answer's own file, so this one is served
+  await page.route("**/api/v1/documents/*/file", (route) =>
+    route.fulfill({ contentType: "application/pdf", body: "Invented text" }),
+  )
+  await page.goto(`/cases/${answers.blocked.id}`)
+  await expectUnshown(page)
+})
+
+test("A file that is not a PDF, then a good one: one click brings the paper", async ({
+  page,
+}) => {
+  await serve(page, answers.blocked)
+  const file = "**/api/v1/documents/*/file"
+  await page.route(file, (route) =>
+    route.fulfill({ contentType: "application/pdf", body: "Invented text" }),
+  )
+  await page.goto(`/cases/${answers.blocked.id}`)
+  // Our words, not those of the viewer's own error, which has the same button
+  await expect(page.getByRole("alert")).toContainText(
+    "Não foi possível mostrar o documento.",
+  )
+  const retry = page.getByRole("button", { name: "Tentar novamente" })
+
+  // The answer's own file is served again, held until the page says it waits
+  await page.unroute(file)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(file, async (route) => {
+    await held
+    await route.fallback()
+  })
+  await retry.click()
+  await expect(
+    page.getByRole("status").filter({ hasText: "Carregando o documento" }),
+  ).toBeVisible()
+  await expect(retry).toHaveCount(0)
+  await expect(page.locator("embedpdf-viewer")).toHaveCount(0)
+
+  release()
+  await expectMarks(page, [paper812.total])
+})
+
+test("On a phone the keyboard reaches the zoom, and Escape closes its menu before the paper", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, answers.blocked)
+  const view = page.getByRole("button", { name: "Ver o documento" })
+  await view.press("Enter")
+  await expectMarks(page, [paper812.total])
+  const close = page.getByRole("button", { name: "Fechar" })
+  await expect(close).toBeFocused()
+
+  // Tab goes into the viewer, on to the button after it and around, never to
+  // the page behind. The viewer's toolbar has one stop: the zoom field
+  const viewer = page.locator("embedpdf-viewer")
+  const level = viewer.getByRole("textbox", { name: "Nível de zoom" })
+  const back = page.getByRole("button", { name: "Voltar às evidências" })
+  for (const [key, target] of [
+    ["Tab", level],
+    ["Tab", back],
+    ["Tab", close],
+    ["Shift+Tab", back],
+    ["Shift+Tab", level],
+  ] as const) {
+    await page.keyboard.press(key)
+    await expect(target).toBeFocused()
+  }
+
+  // The zoom's menu, inside the viewer
+  const zoom = viewer.getByRole("button", { name: "Zoom", exact: true })
+  await zoom.press("Enter")
+  await expect(zoom).toHaveAttribute("aria-expanded", "true")
+  await expect(viewer.getByRole("menu")).toBeVisible()
+
+  await page.keyboard.press("Escape")
+  await expect(zoom).toHaveAttribute("aria-expanded", "false")
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await expect(zoom).toBeFocused()
+
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(view).toBeFocused()
+})
+
+test("A click on a check moves the mark", async ({ page }) => {
+  await open(page, answers.blocked)
+  await expectMarks(page, [paper812.total])
+
+  await page.getByRole("button", { name: "1 conferência aprovada" }).click()
+  await page.getByRole("button", { name: /K2/ }).click()
+  await expectMarks(page, [paper812.order_number])
+})
+
+test("A price with 6 decimals is shown with all of them", async ({ page }) => {
+  await open(page, {
+    ...answers.price,
+    fields: answers.price.fields.map((field) =>
+      field.name === "lines.1.unit_price"
+        ? { ...field, value: "33.123456", original_text: "33,123456" }
+        : field,
+    ),
+  })
+
+  await expect(page.getByRole("cell", { name: /33,123456$/ })).toBeVisible()
+})
 
 test("The blocked invoice opens on the failed total, and another value can be selected", async ({
   page,
@@ -120,7 +338,8 @@ const sentKeys = `supplier recipient_cnpj supplier_cnpj supplier_name status
   taxes discount lines.1.unit_price lines.1.line_total amount item items up_to
   ordered delivered already_counted quantity sum units order_total maximum
   charged percent earlier_documents case_id number received_at payable_id
-  payment_date`.split(/\s+/)
+  payment_date pages pages_read max_items due_date valid_from valid_until
+  payment_term_days unit_price contract days clause page`.split(/\s+/)
 const sentStatuses = {
   supplier: ["active", "inactive"],
   status: `open closed cancelled received reading checking waiting_review
@@ -132,8 +351,12 @@ const sentMissing = `buyer_cnpj,supplier_cnpj,supplier_name,recipient_cnpj,
   supplier list,supplier,order,order_number,lines,lines.1.item,lines.1.quantity,
   lines.1.unit_price,lines.1.line_total,freight,other_charges,taxes,discount,
   total,counted cases,model,reading,erp,number,amendment_number,delivery of P-204,
+  contract price,one contract price,
   LINE_ROUNDING_TOLERANCE,QUANTITY_TOLERANCE,TOTAL_TOLERANCE_PERCENT,
-  UNIT_PRICE_TOLERANCE,DUE_DATE_EARLY_TOLERANCE`.split(/,\s*/)
+  UNIT_PRICE_TOLERANCE,DUE_DATE_EARLY_TOLERANCE,pages,MAX_ITEMS_PER_DOCUMENT,
+  complete reading,issue_date,due_date,due_date.2,one due date,
+  contract due date,accepted contract,payment_term_days,one payment term,
+  a change,approved contract,valid_from,valid_until`.split(/,\s*/)
 
 test("Everything the checks send has words and its own format", async ({
   page,
@@ -141,6 +364,9 @@ test("Everything the checks send has words and its own format", async ({
   const special: Record<string, string> = {
     received_at: "2026-11-21T13:00:00.123456+00:00",
     payment_date: "2026-12-20",
+    due_date: "2026-12-17",
+    valid_from: "2026-01-01",
+    valid_until: "2026-12-31",
     sum: "51.125",
   }
   const found = [
@@ -169,6 +395,9 @@ test("Everything the checks send has words and its own format", async ({
   const check = page.getByRole("region", { name: /K7/ })
   await expect(check.getByText("51,125")).toBeVisible()
   await expect(check.getByText("20/12/2026")).toBeVisible()
+  for (const date of ["17/12/2026", "01/01/2026", "31/12/2026"]) {
+    await expect(check.getByText(date)).toBeVisible()
+  }
   await expect(check.getByText(/21\/11\/2026\D+\d{2}:00/)).toBeVisible()
   await expect(check.getByText("Preço unitário (item 1)").first()).toBeVisible()
   await expect(
@@ -182,6 +411,46 @@ test("Everything the checks send has words and its own format", async ({
   for (const text of raw) {
     await expect(check.getByText(text, { exact: true }), text).toHaveCount(0)
   }
+})
+
+// Every Reason of backend/app/statuses.py: a new one needs its words
+const sentReasons = `not_registered inactive_supplier buyers_own_cnpj
+  other_recipient order_not_found order_closed order_cancelled other_supplier
+  more_than_one_order line_total_differs total_differs negative_value
+  total_not_above_zero quantity_above_allowed item_not_on_order
+  quantity_not_above_zero price_above_contract contract_not_valid_on_date
+  total_above_tolerance same_file same_number due_too_early end_before_start
+  price_not_above_zero negative_term data_missing data_unclear erp_unavailable
+  model_error order_not_valid no_supplier no_delivery_record no_contract_price
+  contracts_disagree more_than_one_due_date pages_not_read too_many_items
+  no_approved_contract`.split(/\s+/) as Reason[]
+
+test("Every reason a check sends has its own words", async ({ page }) => {
+  const [{ findings }] = answers.blocked.checks
+  await open(page, {
+    ...answers.blocked,
+    checks: [
+      {
+        rule: "K7",
+        result: "fail",
+        findings: sentReasons.map((reason) => ({
+          ...findings[0],
+          reason,
+          expected: {},
+          found: {},
+        })),
+      },
+    ],
+  })
+
+  // With nothing expected or found, the reason is each finding's only paragraph
+  const check = page.getByRole("region", { name: /K7/ })
+  const shown = check.getByRole("paragraph")
+  await expect(shown).toHaveCount(sentReasons.length)
+  await expect(
+    check.getByText(/A conferência K7|Não foi possível fazer a conferência/),
+  ).toHaveCount(0)
+  expect(new Set(await shown.allTextContents()).size).toBe(sentReasons.length)
 })
 
 test("A server error offers to try again, and then the page opens", async ({
@@ -212,6 +481,7 @@ test("The blocked invoice has no serious accessibility violation", async ({
 }) => {
   await open(page, answers.blocked)
   await expect(selected(page)).toBeVisible()
+  await expectMarks(page, [paper812.total])
 
   // Left out, and only it: the account button of the top bar, shared by every
   // screen, has a label without the name it shows (Common/UserMenu.tsx)
