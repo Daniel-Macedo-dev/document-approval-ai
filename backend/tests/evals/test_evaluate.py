@@ -2,6 +2,7 @@ import importlib.util
 import json
 import shutil
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -29,6 +30,20 @@ def evaluate(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     return module
 
 
+def change_pass_lines(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    change: Callable[[dict[str, Any]], object],
+) -> None:
+    """Points the command at a changed copy of the pass lines."""
+    pass_lines = json.loads(evaluate.PASS_LINES.read_bytes())
+    change(pass_lines)
+    path = tmp_path / "pass_lines.json"
+    path.write_bytes(json.dumps(pass_lines).encode())
+    monkeypatch.setattr(evaluate, "PASS_LINES", path)
+
+
 def take(
     evaluate: ModuleType,
     monkeypatch: pytest.MonkeyPatch,
@@ -36,6 +51,11 @@ def take(
     *names: str,
 ) -> Path:
     """Makes copies of some invoices the whole set."""
+
+    def count(pass_lines: dict[str, Any]) -> None:
+        pass_lines["kinds"]["invoice"]["documents"] = len(names)
+
+    change_pass_lines(evaluate, monkeypatch, tmp_path, count)
     folder = tmp_path / "invoices"
     for part, suffix in (("pdf", "pdf"), ("truth", "json")):
         (folder / part).mkdir(parents=True)
@@ -160,6 +180,9 @@ def test_the_committed_invoices_meet_the_measured_lines(
     invoice = result["kinds"]["invoice"]["lines"]
     assert invoice["critical_fields"]["status"] == "met"
     assert invoice["all_fields"]["status"] == "met"
+    counted = ("critical_fields", "check_fields", "all_fields")
+    counts = [(invoice[key]["right"], invoice[key]["of"]) for key in counted]
+    assert counts == [(178, 180), (761, 777), (918, 937)]
     pass_lines = json.loads(evaluate.PASS_LINES.read_bytes())
     blocks = [(result["lines"], pass_lines["lines"])]
     blocks += [
@@ -171,3 +194,132 @@ def test_the_committed_invoices_meet_the_measured_lines(
         for key, line in wanted.items():
             if not line["measured"]:
                 assert found[key] == {"status": "not measured"}
+
+
+def test_a_document_gone_from_both_folders_is_named(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    names = [f"inv-{number:02}" for number in range(1, 31)]
+    folder = take(evaluate, monkeypatch, tmp_path, *names)
+    (folder / "pdf" / "inv-07.pdf").unlink()
+    (folder / "truth" / "inv-07.json").unlink()
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 1
+    problem = (
+        "29 documents, the pass lines say 30"
+        " (missing: inv-07; not in arrival.json: none)"
+    )
+    assert result["problems"] == {"invoice": [problem]}
+    assert f"problem invoice: {problem}\n" in capsys.readouterr().out
+    lines = result["kinds"]["invoice"]["lines"]
+    assert "met" not in [line["status"] for line in lines.values()]
+
+
+def test_a_document_that_did_not_arrive_is_named(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    folder = take(evaluate, monkeypatch, tmp_path, "inv-01")
+    (folder / "pdf" / "inv-01.pdf").rename(folder / "pdf" / "inv-99.pdf")
+    (folder / "truth" / "inv-01.json").rename(folder / "truth" / "inv-99.json")
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 1
+    assert result["problems"]["invoice"][0].endswith("not in arrival.json: inv-99)")
+
+
+def test_a_damaged_truth_file_leaves_no_line_met(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    folder = take(evaluate, monkeypatch, tmp_path, "inv-01", "inv-02", "inv-05")
+    # With no truth, inv-05 adds nothing to the count of all fields
+    (folder / "truth" / "inv-05.json").write_bytes(b"{")
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 1
+    assert result["kinds"]["invoice"]["lines"]["all_fields"]["status"] == "missed"
+
+
+def test_a_kind_missing_from_the_pass_lines_is_named(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    take(evaluate, monkeypatch, tmp_path, "inv-01")
+    change_pass_lines(
+        evaluate, monkeypatch, tmp_path, lambda lines: lines["kinds"].pop("invoice")
+    )
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 1
+    assert result["problems"] == {"invoice": ["not in the pass lines"]}
+    assert "problem invoice: not in the pass lines\n" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("kind", "name", "key"),
+    [
+        ("invoice", "check_fields", "exactly"),  # not a mark
+        ("invoice", "check_fields", "at_least_precent"),  # would leave no mark
+        ("contract", "critical_fields", "mesured"),  # written for measured
+    ],
+)
+def test_a_key_that_is_not_known_is_named(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    kind: str,
+    name: str,
+    key: str,
+) -> None:
+    def add(pass_lines: dict[str, Any]) -> None:
+        line = pass_lines["kinds"][kind]["lines"][name]
+        if key == "mesured":
+            del line["measured"]
+        line[key] = 1
+
+    take(evaluate, monkeypatch, tmp_path, "inv-01")
+    change_pass_lines(evaluate, monkeypatch, tmp_path, add)
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 1
+    line = result["kinds"][kind]["lines"][name]
+    assert line == {"status": "missed", "unknown_keys": [key]}
+    printed = capsys.readouterr().out
+    assert f"{kind} {name}: missed, unknown keys: {key}\n" in printed
+
+
+@pytest.mark.parametrize(
+    ("line", "right", "of", "status"),
+    [
+        ({"at_least_percent": 95}, 95, 100, "met"),
+        ({"at_least_percent": 95}, 94, 100, "missed"),
+        ({"at_least": 29, "of": 32}, 29, 32, "met"),
+        ({"at_least": 29, "of": 32}, 28, 32, "missed"),
+        ({"at_least": 29, "of": 32}, 29, 31, "missed"),  # too few counted
+        ({"at_most": 0}, 20, 20, "met"),
+        ({"at_most": 0}, 19, 20, "missed"),
+        ({"at_most_percent": 20}, 8, 10, "met"),
+        ({"at_most_percent": 20}, 7, 10, "missed"),
+        ({}, 1, 2, "published"),
+        ({}, 0, 0, "missed"),
+    ],
+)
+def test_the_marks_of_a_line(
+    evaluate: ModuleType,
+    line: dict[str, int],
+    right: int,
+    of: int,
+    status: str,
+) -> None:
+    assert evaluate.status_of(line, right, of) == status

@@ -5,6 +5,7 @@ are filled at start with data/reference; what is there already stays.
 """
 
 import json
+import logging
 import os
 import unicodedata
 from datetime import date
@@ -18,6 +19,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 server = MCPServer("erp")
+logger = logging.getLogger(__name__)
 
 REFERENCE = Path(__file__).parents[1] / "data" / "reference"
 
@@ -67,7 +69,10 @@ def _connect() -> psycopg.Connection[dict[str, Any]]:
         user="erp",
         password=os.environ["ERP_DB_PASSWORD"],
         row_factory=dict_row,
-        connect_timeout=5,  # shorter than the client's own bound
+        # Together shorter than the client's own bound: a blocked write is
+        # cancelled here and does not go on after the client gave up
+        connect_timeout=3,
+        options="-c statement_timeout=5s",
     )
 
 
@@ -174,7 +179,8 @@ def create_payable(
 
     A write_key that already exists returns the same payable with created false,
     not an error: a step that runs again depends on it. An empty write_key, or an
-    amount that is not positive with at most 2 decimals, is an error.
+    amount that is not positive with at most 2 decimals, is an error. An order
+    that does not fit never refuses the write: an approver may accept it.
     """
     if not write_key.strip():
         raise ValueError("write_key is empty")
@@ -191,9 +197,31 @@ def create_payable(
         payment_date,
     )
     rows = created or _rows(
-        "SELECT payable_id FROM erp.payable WHERE write_key = %s", write_key
+        "SELECT payable_id, supplier_cnpj, amount FROM erp.payable"
+        " WHERE write_key = %s",
+        write_key,
     )
-    return CreatedPayable(payable_id=rows[0]["payable_id"], created=bool(created))
+    payable_id = rows[0]["payable_id"]
+    # The write key holds CNPJ and invoice number: neither goes into the log, and
+    # nor does the order number, which a caller could fill with the key
+    if not created:
+        sent = {"supplier_cnpj": supplier_cnpj, "amount": value}
+        differs = [name for name, new in sent.items() if rows[0][name] != new]
+        if differs:
+            logger.warning(
+                "payable %s already exists with another %s",
+                payable_id,
+                " and ".join(differs),
+            )
+    elif order_number is not None:
+        order = get_order(order_number)
+        if order is None or order.supplier_cnpj != supplier_cnpj:
+            logger.warning(
+                "payable %s written, but its order %s",
+                payable_id,
+                "was not found" if order is None else "is of another supplier",
+            )
+    return CreatedPayable(payable_id=payable_id, created=bool(created))
 
 
 def _reference(name: str) -> list[dict[str, str]]:

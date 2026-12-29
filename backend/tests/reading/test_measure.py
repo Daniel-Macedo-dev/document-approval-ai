@@ -7,6 +7,7 @@ import pytest
 
 from app.core.config import settings
 from app.reading import recordings
+from tests.reading import contracts
 from tests.reading.conftest import FakeModel
 
 ROOT = Path(__file__).parents[3]
@@ -151,6 +152,32 @@ def test_no_recorded_invoice_has_a_wrong_value_with_no_doubt(
     assert "30 documents" in report
     assert "no recorded answer" not in report
     assert "Wrong values with no sign of doubt:\n\n- none\n" in report
+
+
+def test_contracts_are_measured_by_the_four_fields_read(
+    measure: ModuleType, model: FakeModel, tmp_path: Path
+) -> None:
+    model.reply = contracts.truth_answer("ct-01") | {"recipient_cnpj": None}
+
+    measure.main(["--type", "contract", "--docs", "ct-01", "--out", str(tmp_path)])
+
+    report = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert report.startswith("# Reading of the contracts\n")
+    assert "| ct-01 | done | ok |" in report
+    assert "Critical fields right: 3/4 (75.0%)" in report
+    assert "Wrong values with no sign of doubt:\n\n- none\n" in report
+    assert "Unclear values that should be found:\n\n- ct-01 recipient_cnpj\n" in report
+
+
+def test_all_contracts_and_no_amendment_are_measured_by_default(
+    measure: ModuleType, model: FakeModel, tmp_path: Path
+) -> None:
+    model.reply = contracts.truth_answer("ct-01")
+
+    measure.main(["--type", "contract", "--out", str(tmp_path)])
+
+    read = sorted(path.stem for path in tmp_path.glob("*.json"))
+    assert read == contracts.names()
 
 
 def test_recording_is_refused_without_a_real_model(
