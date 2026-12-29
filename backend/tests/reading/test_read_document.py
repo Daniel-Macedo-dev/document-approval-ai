@@ -881,3 +881,73 @@ def test_a_size_is_no_quantity_when_the_next_row_holds_the_same_number(
     assert line_states(reading, "description", *NUMBERS) == (
         ["unclear"] * 3 + ["found"]
     )
+
+
+QUANTITY = ("36 cx", "lines.1.quantity")
+TOTAL = ("Total R$ 1.280,40", "total")
+
+
+def state_when_printed(
+    model: FakeModel, place: tuple[str, str], cell: str, given: str
+) -> list[FieldState]:
+    old, name = place
+    changes: dict[str, object] = (
+        {"total": given} if name == "total" else {"lines": line(1, quantity=given)}
+    )
+    model.reply = answer(**changes)
+    return state_of(read(make_pdf(printed_as(old, cell))), name)
+
+
+@pytest.mark.parametrize(
+    ("place", "cell", "given"),
+    [
+        *(
+            (QUANTITY, cell, given)
+            for cell in ("36 cx-", "36 cx -", "(36 cx)")
+            for given in ("36", "36 cx")
+        ),
+        *(
+            (TOTAL, cell, given)
+            for cell in ("R$ 50 (-)", "(-) R$ 50")
+            for given in ("50", "R$ 50")
+        ),
+        # In doubt also before the sign was looked for around the cell
+        (TOTAL, "(5,00)", "5,00"),
+        (TOTAL, "5,00 -", "5,00"),
+        (TOTAL, "- R$ 50", "50"),
+        (TOTAL, "Total (R$ 1.280,40)", "1.280,40"),
+    ],
+)
+def test_a_sign_around_the_printed_cell_puts_the_number_in_doubt(
+    model: FakeModel, place: tuple[str, str], cell: str, given: str
+) -> None:
+    assert state_when_printed(model, place, cell, given) == [FieldState.unclear]
+
+
+@pytest.mark.parametrize(
+    ("place", "cell", "given"),
+    [
+        (QUANTITY, "36 cx", "36"),
+        (QUANTITY, "36 cx", "36 cx"),
+        (TOTAL, "R$ 50", "50"),
+        (TOTAL, "R$ 50", "R$ 50"),
+    ],
+)
+def test_the_same_cell_without_a_sign_is_found(
+    model: FakeModel, place: tuple[str, str], cell: str, given: str
+) -> None:
+    assert state_when_printed(model, place, cell, given) == [FieldState.found]
+
+
+def test_a_minus_label_in_another_cell_is_no_sign(model: FakeModel) -> None:
+    page = [*invoice_page(), Write(40, 560, "(-) Desconto"), Write(390, 560, "50,00")]
+    model.reply = answer(discount="50,00")
+
+    assert state_of(read(make_pdf(page)), "discount") == [FieldState.found]
+
+
+@pytest.mark.parametrize("cell", ["Pedido PO-4471 (-)", "(-) Pedido PO-4471 -"])
+def test_an_identifier_has_no_sign(cell: str) -> None:
+    page = printed_as("Pedido PO-4471", cell)
+
+    assert state_of(read(make_pdf(page)), "order_number") == [FieldState.found]

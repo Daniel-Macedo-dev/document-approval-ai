@@ -11,10 +11,10 @@ _BEFORE = r"(?<![^\W_])(?<![^\W_][.,/-])"
 _AFTER = r"(?![^\W_])(?![.,/-][^\W_])"
 _DASH = "[-‐‑‒–—−]"  # each of them can be a minus sign
 _BREAK = re.compile("[\t\n\f]")  # where a cell of the page ends, see _gap
-# An amount may also be negative in brackets, or with a dash that ends its cell
+# An amount may also be negative in brackets that open before it and close in its
+# cell, or by a mark of the whole cell: "(-)", or a dash that ends it
 _OPENS = re.compile(r"\( ?(?:R\$[ \t]?)?$")
-_CLOSES = re.compile(r" ?\)")
-_LAST_DASH = re.compile(rf" {_DASH}(?![^\t\n\f])")
+_MARKED = re.compile(rf"\( ?{_DASH} ?\)|{_DASH}$")
 # Where two pieces of the text are one number: a space as the thousands mark, or
 # a point or comma that ends a line
 _SEAM = re.compile(
@@ -100,10 +100,13 @@ class Text:
                 continue  # only a part of a number
             if signed and signed.search(self.text, max(0, start - 8), start):
                 continue
+            opens = max(self.text.rfind(gap, 0, start) for gap in "\t\n\f") + 1
+            after = _BREAK.search(self.text, end)
+            cell = opens, after.start() if after else len(self.text)
             if amount and (
-                _LAST_DASH.match(self.text, end)
-                or _CLOSES.match(self.text, end)
-                and _OPENS.search(self.text, max(0, start - 6), start)
+                _MARKED.search(self.text[slice(*cell)])
+                or _OPENS.search(self.text, max(0, start - 6), start)
+                and ")" in self.text[end : cell[1]]
             ):
                 continue
             found = [item for item in self._chars[start:end] if item]
@@ -113,9 +116,6 @@ class Text:
                 left, bottom, right, top = zip(*(c.box for c in line), strict=True)
                 edges = min(left), min(bottom), max(right), max(top)
                 boxes.append([round(edge, 2) for edge in edges])
-            opens = max(self.text.rfind(gap, 0, start) for gap in "\t\n\f") + 1
-            after = _BREAK.search(self.text, end)
-            cell = opens, after.start() if after else len(self.text)
             x, y, size = first.box[0], first.y, first.size
             places.append(Place(page, boxes, x, y, size, (start, end), cell))
         return places
