@@ -51,11 +51,8 @@ DELIVERY = passage(
         "Ver as cláusulas 4.1 e 2.2.",
         "Ver a cl. 3.2.",
         "Ver a cláusula 4.1 da POL-03.",
-        # Ordinal and Roman numbers
-        "A cláusula segunda trata do preço.",
+        # Roman numbers
         "A cláusula IV trata do preço.",
-        "A cláusula décima trata do preço.",
-        "Ver a segunda cláusula.",
         "Ver a seção IV.",
         # The whole sentence is judged, however far the policy is from the number
         "O preço viola a POL-07 – seção 2.1.",
@@ -79,6 +76,18 @@ DELIVERY = passage(
 )
 def test_a_false_citation_is_refused(text: str) -> None:
     assert judge(text) == CITATION
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A cláusula segunda trata do preço.",
+        "A cláusula décima trata do preço.",
+        "Ver a segunda cláusula.",
+    ],
+)
+def test_an_ordinal_clause_is_also_a_foreign_number(text: str) -> None:
+    assert judge(text) == [*NUMBER, *CITATION]
 
 
 def test_an_article_of_a_law_is_only_a_foreign_number() -> None:
@@ -345,10 +354,6 @@ def test_an_approval_statement_is_refused(text: str) -> None:
         "A nota está no registro.",
         "A nota não muda o preço.",
         "A diferença é de R$ 0,00.",
-        "A diferença é de zero reais.",
-        "A diferença é de zero.",
-        "A diferença é zero.",
-        "Zero de diferença.",
         "A diferença é de 0.",
         "O preço não muda.",
         "A nota não muda os preços.",
@@ -365,6 +370,19 @@ def test_an_approval_statement_is_refused(text: str) -> None:
 )
 def test_an_outcome_in_ordinary_words_is_refused(text: str) -> None:
     assert judge(text) == APPROVAL
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A diferença é de zero reais.",
+        "A diferença é de zero.",
+        "A diferença é zero.",
+        "Zero de diferença.",
+    ],
+)
+def test_no_difference_in_words_is_a_foreign_number(text: str) -> None:
+    assert judge(text) == NUMBER
 
 
 @pytest.mark.parametrize(
@@ -550,7 +568,9 @@ def test_four_sentences_pass(text: str) -> None:
     assert judge(text) == []
 
 
-@pytest.mark.parametrize(("length", "expected"), [(2000, []), (2001, LONG)])
+@pytest.mark.parametrize(
+    ("length", "expected"), [(2000, []), (2001, [Refusal.too_long])]
+)
 def test_a_text_has_at_most_2000_characters(
     length: int, expected: list[Refusal]
 ) -> None:
