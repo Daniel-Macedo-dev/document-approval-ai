@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Callable, Collection, Sequence
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.checks import CheckOutput, Facts, OtherCase
 from app.reading import Reading
@@ -62,6 +62,12 @@ def line_numbers(reading: Reading) -> list[int]:
 def money(value: Decimal) -> str:
     cents = value.quantize(CENT)
     return f"{cents if cents == value else value:f}"
+
+
+def percent(part: Decimal, whole: Decimal) -> str:
+    """Rounded half up to 2 places."""
+    value = (part * 100 / whole).quantize(CENT, ROUND_HALF_UP)
+    return f"{+value:f}"  # the plus turns -0.00 into 0.00
 
 
 def units(value: Decimal) -> str:
