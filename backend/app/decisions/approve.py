@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 from sqlmodel import Session, select, text
@@ -49,11 +50,20 @@ def _data_of_now(session: Session, case: WorkCase) -> RefusalCode | None:
 
 
 def approve(
-    session: Session, user: User, case_id: uuid.UUID, body: DecisionCreate
+    session: Session,
+    signed_in: Callable[[], User],
+    case_id: uuid.UUID,
+    body: DecisionCreate,
 ) -> RefusalCode | None:
-    """Gives the reason of a refusal. Commits the decision or the refusal."""
+    """Gives the reason of a refusal. Commits the decision or the refusal.
+
+    `signed_in` reads who asks, or raises the 401 of a login that is not accepted.
+    """
     # One decision at a time, or two approvals could each miss the other
     session.connection().execute(text("SELECT pg_advisory_xact_lock(1)"))
+    # The wait can be long: what was read of the account before it may be old
+    session.expire_all()
+    user = signed_in()
     case = session.get(WorkCase, case_id)
     document = session.get(Document, case.document_id) if case else None
     if not case or not document or not visible(user, document):

@@ -1,11 +1,12 @@
 # ruff: noqa: ARG001  (the arguments of the routes not built yet are the contract)
 import uuid
+from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from sqlmodel import col, func, select
 
-from app.api.deps import CurrentUser, SessionDep, get_current_user
+from app.api.deps import CurrentUser, SessionDep, TokenDep, get_current_user
 from app.api.refusal import REFUSALS, RefusalRoute, Refused, not_built
 from app.decisions.approve import approve
 from app.decisions.rules import only_sent_by, visible
@@ -98,14 +99,18 @@ def read_case(id: uuid.UUID, session: SessionDep, user: CurrentUser) -> Case:
 
 @router.post("/{id}/decisions")
 def decide_case(
-    id: uuid.UUID, body: DecisionCreate, session: SessionDep, user: CurrentUser
+    id: uuid.UUID,
+    body: DecisionCreate,
+    session: SessionDep,
+    user: CurrentUser,
+    token: TokenDep,
 ) -> Case:
     """
     Record a decision about a case.
     """
     if body.action != Action.approve:
         not_built()
-    if code := approve(session, user, id, body):
+    if code := approve(session, partial(get_current_user, session, token), id, body):
         raise Refused(code, REFUSED[code])
     queue_case(id)  # if this is lost, the periodic job queues it
     return with_erp(case_view(session, session.get_one(WorkCase, id), user))
