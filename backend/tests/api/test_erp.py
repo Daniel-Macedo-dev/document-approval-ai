@@ -384,10 +384,11 @@ def test_the_client_says_that_a_stopped_erp_is_unavailable(
         call_erp("get_order", order_number="PO4471")
 
 
+@pytest.mark.parametrize("limit", [1, 7])  # 7 is above the HTTP client's default
 def test_the_client_gives_up_on_an_erp_that_never_answers(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, limit: int
 ) -> None:
-    monkeypatch.setattr(erp_client, "TIMEOUT_SECONDS", 1)
+    monkeypatch.setattr(erp_client, "TIMEOUT_SECONDS", limit)
     with socket.create_server(("127.0.0.1", 0)) as silent:
         port = silent.getsockname()[1]
         monkeypatch.setattr(settings, "ERP_URL", f"http://127.0.0.1:{port}/mcp")
@@ -396,7 +397,7 @@ def test_the_client_gives_up_on_an_erp_that_never_answers(
         with pytest.raises(erp_client.ErpUnavailable):
             call_erp("get_order", order_number="PO4471")
 
-        assert time.monotonic() - started < 4
+        assert limit - 0.5 < time.monotonic() - started < limit + 3
 
 
 @pytest.mark.usefixtures("erp_server", "erp_url")
@@ -422,3 +423,138 @@ def test_the_reference_data_is_loaded_once(erp_server: ErpServer) -> None:
 
     assert counts() == first
     assert all(count > 0 for (count,) in first)
+
+
+@pytest.mark.usefixtures("erp_server", "erp_url")
+def test_a_blocked_write_is_dropped_and_sent_again_makes_one_payable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    arguments = CALLS["create_payable"]
+    waiting = (
+        "SELECT count(*) FROM pg_locks"
+        " WHERE relation = 'erp.payable'::regclass AND NOT granted"
+    )
+    with erp_database() as erp:
+        erp.execute("LOCK TABLE erp.payable IN EXCLUSIVE MODE")
+        monkeypatch.setattr(erp_client, "TIMEOUT_SECONDS", 2)
+        with pytest.raises(erp_client.ErpUnavailable):
+            call_erp("create_payable", **arguments)
+        # The write reached the database and was still blocked there
+        assert erp.execute(waiting).fetchone() == (1,)
+        time.sleep(6)  # longer than the server's limit for one statement
+        erp.rollback()
+    time.sleep(1)  # a write that went on would be stored by now
+    assert payables() == []
+
+    monkeypatch.setattr(erp_client, "TIMEOUT_SECONDS", 10)
+    answer = call_erp("create_payable", **arguments)
+
+    assert answer["created"] is True
+    assert len(payables()) == 1
+
+
+def test_a_restarted_server_does_not_write_the_payable_again(
+    erp_server: ErpServer,
+) -> None:
+    create = ("create_payable", CALLS["create_payable"])
+
+    (first,) = ask(create)
+    erp_server.stop()
+    erp_server.start()
+    (second,) = ask(create)
+
+    assert second == {"payable_id": first["payable_id"], "created": False}
+    assert len(payables()) == 1
+
+
+@pytest.fixture
+def wide_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server started after this does not wrap the lines of its log."""
+    monkeypatch.setenv("COLUMNS", "200")
+
+
+def server_log(capfd: pytest.CaptureFixture[str]) -> str:
+    """What the server logged, which never holds the write key or a CNPJ."""
+    log = " ".join(capfd.readouterr().err.split())
+    assert CALLS["create_payable"]["write_key"] not in log
+    assert SUPPLIER not in log
+    return log
+
+
+def stored_payables() -> list[tuple[Any, ...]]:
+    """Every column, to see that nothing changed."""
+    with erp_database() as erp:
+        return erp.execute("SELECT * FROM erp.payable").fetchall()
+
+
+@pytest.mark.parametrize(
+    ("change", "warning"),
+    [
+        ({"order_number": "PO-0000"}, "was not found"),
+        (
+            {
+                "write_key": "22333444000100:819",
+                "supplier_cnpj": "22333444000100",
+            },
+            "is of another supplier",
+        ),
+        ({"order_number": "po 4471"}, None),
+        ({"order_number": None}, None),
+    ],
+)
+def test_an_order_that_does_not_fit_is_written_with_a_warning(
+    capfd: pytest.CaptureFixture[str],
+    wide_log: None,  # noqa: ARG001
+    erp_server: ErpServer,  # noqa: ARG001
+    change: dict[str, str | None],
+    warning: str | None,
+) -> None:
+    arguments = CALLS["create_payable"] | change
+
+    (answer,) = ask(("create_payable", arguments))
+
+    log = server_log(capfd)
+    assert answer["created"] is True
+    assert len(payables()) == 1
+    assert arguments["write_key"] not in log
+    assert arguments["supplier_cnpj"] not in log
+    assert log.count("written, but order") == (1 if warning else 0)
+    if warning:
+        assert f"payable {answer['payable_id']} written" in log
+        assert warning in log
+
+
+@pytest.mark.parametrize(
+    ("change", "differs"),
+    [
+        ({"amount": "590.00"}, "amount"),
+        ({"supplier_cnpj": "22333444000100"}, "supplier_cnpj"),
+        (
+            {"supplier_cnpj": "22333444000100", "amount": "590.00"},
+            "supplier_cnpj and amount",
+        ),
+        ({"amount": "5900"}, None),
+        ({"payment_date": "2027-01-15"}, None),
+    ],
+)
+def test_a_key_that_exists_with_other_data_changes_nothing(
+    capfd: pytest.CaptureFixture[str],
+    wide_log: None,  # noqa: ARG001
+    erp_server: ErpServer,  # noqa: ARG001
+    change: dict[str, str],
+    differs: str | None,
+) -> None:
+    first = CALLS["create_payable"]
+    (created,) = ask(("create_payable", first))
+    held = stored_payables()
+
+    (repeated,) = ask(("create_payable", first | change))
+
+    log = server_log(capfd)
+    assert repeated == {"payable_id": created["payable_id"], "created": False}
+    assert stored_payables() == held
+    assert "22333444000100" not in log
+    assert log.count("already exists with another") == (1 if differs else 0)
+    if differs:
+        warning = f"payable {created['payable_id']} already exists with another"
+        assert f"{warning} {differs}" in log
