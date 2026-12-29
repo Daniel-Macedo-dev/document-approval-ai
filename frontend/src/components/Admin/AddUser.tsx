@@ -38,6 +38,12 @@ import {
   passwordField,
 } from "@/i18n/validation"
 import { handleError } from "@/utils"
+import RoleFields, {
+  levelChosen,
+  levelMissing,
+  levelToSend,
+  roleShape,
+} from "./RoleFields"
 
 const formSchema = z
   .object({
@@ -45,13 +51,14 @@ const formSchema = z
     full_name: fullNameField().optional(),
     password: passwordField(),
     confirm_password: confirmField(),
-    is_superuser: z.boolean(),
+    ...roleShape,
     is_active: z.boolean(),
   })
   .refine((data) => data.password === data.confirm_password, {
     error: () => t("validation.mismatch"),
     path: ["confirm_password"],
   })
+  .refine(levelChosen, levelMissing)
 
 type FormData = z.infer<typeof formSchema>
 
@@ -70,8 +77,8 @@ const AddUser = () => {
       full_name: "",
       password: "",
       confirm_password: "",
-      is_superuser: false,
-      is_active: false,
+      role: "sender",
+      is_active: true,
     },
   })
 
@@ -89,7 +96,8 @@ const AddUser = () => {
   })
 
   const onSubmit = (data: FormData) => {
-    mutation.mutate(data)
+    const { confirm_password: _, ...user } = data
+    mutation.mutate({ ...user, approval_level: levelToSend(data) })
   }
 
   return (
@@ -184,7 +192,7 @@ const AddUser = () => {
                     </FormLabel>
                     <FormControl>
                       <Input
-                        placeholder={t("common:form.password")}
+                        placeholder={t("common:form.confirmPassword")}
                         type="password"
                         {...field}
                         required
@@ -195,23 +203,7 @@ const AddUser = () => {
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="is_superuser"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-3 space-y-0">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormLabel className="font-normal">
-                      {t("isAdmin")}
-                    </FormLabel>
-                  </FormItem>
-                )}
-              />
+              <RoleFields />
 
               <FormField
                 control={form.control}

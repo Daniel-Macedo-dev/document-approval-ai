@@ -14,12 +14,23 @@ export type UserTableData = UserPublic & {
   isCurrentUser: boolean
 }
 
+function RoleBadge({ user }: { user: UserPublic }) {
+  const { t } = useTranslation("admin")
+  const role = useWords().role[user.role]
+
+  return (
+    <Badge variant={user.role === "administrator" ? "outline" : "secondary"}>
+      {user.approval_level
+        ? t("roleWithLevel", { role, level: user.approval_level })
+        : role}
+    </Badge>
+  )
+}
+
 export function useColumns(
   onRequest: (request: UserRequest) => void,
 ): ColumnDef<DataTableFeatures, UserTableData>[] {
   const { t } = useTranslation("admin")
-  // A string, so it can be a dependency: the object of words is new every time
-  const { administrator } = useWords().role
 
   // The table renders each `cell` as a component: a new function would mount the
   // cell again and lose what is open inside it
@@ -55,13 +66,9 @@ export function useColumns(
         ),
       },
       {
-        accessorKey: "is_superuser",
+        accessorKey: "role",
         header: t("role"),
-        cell: ({ row }) => (
-          <Badge variant={row.original.is_superuser ? "outline" : "secondary"}>
-            {row.original.is_superuser ? administrator : t("user")}
-          </Badge>
-        ),
+        cell: ({ row }) => <RoleBadge user={row.original} />,
       },
       {
         accessorKey: "is_active",
@@ -94,6 +101,6 @@ export function useColumns(
         ),
       },
     ],
-    [t, administrator, onRequest],
+    [t, onRequest],
   )
 }

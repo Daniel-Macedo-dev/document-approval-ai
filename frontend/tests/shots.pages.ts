@@ -32,13 +32,25 @@ const users = async (page: Page) => {
   const baseURL = process.env.PLAYWRIGHT_BASE_URL
   const auth = await superuserToken()
   const password = "invented-password"
-  for (const [email, full_name] of [
-    ["ana@example.com", "Ana Exemplo"],
-    ["bruno.modelo@example.com", "Bruno Modelo de Nome Bastante Comprido"],
-    ["carla@example.com", ""],
-  ]) {
+  for (const [email, full_name, role, approval_level] of [
+    ["ana@example.com", "Ana Exemplo", "sender", null],
+    [
+      "bruno.modelo@example.com",
+      "Bruno Modelo de Nome Bastante Comprido",
+      "reviewer",
+      null,
+    ],
+    ["carla@example.com", "", "approver", 1],
+  ] as const) {
     const is_active = full_name !== ""
-    const body = { email, full_name, password, is_active }
+    const body = {
+      email,
+      full_name,
+      password,
+      is_active,
+      role,
+      approval_level,
+    }
     await UsersService.createUser({ baseURL, auth, body }).catch(() => {})
   }
   await open(page, "/admin", "carla@example.com")
@@ -55,6 +67,25 @@ const userAdd = async (page: Page) => {
   await users(page)
   await press(page, "Novo usuário")
   await see(page, "Definir senha *")
+}
+
+// The form of an approver, which alone has the level
+const userAddApprover = async (page: Page) => {
+  await userAdd(page)
+  // Leaving the empty e-mail field would show its error
+  await page.getByPlaceholder("E-mail").fill("dora@example.com")
+  await page.getByLabel("Papel").click()
+  await page.getByRole("option", { name: "Aprovador" }).click()
+  await page.getByLabel("Alçada").click()
+  await page.getByRole("option", { name: "Nível 2" }).click()
+  await see(page, "Nível 2")
+}
+
+const userEditApprover = async (page: Page) => {
+  await users(page)
+  await press(page, "Ações para carla@example.com")
+  await page.getByRole("menuitem", { name: "Editar usuário" }).click()
+  await see(page, "Nível 1")
 }
 
 const userDelete = async (page: Page) => {
@@ -115,6 +146,8 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["users", "list", "admin", users],
   ["users", "focus", "admin", usersFocus],
   ["users", "add", "admin", userAdd],
+  ["users", "add-approver", "admin", userAddApprover],
+  ["users", "edit-approver", "admin", userEditApprover],
   ["users", "delete", "admin", userDelete],
   ["settings", "profile", "admin", profile],
   ["settings", "password", "admin", password],
