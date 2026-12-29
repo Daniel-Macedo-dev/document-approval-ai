@@ -1,6 +1,6 @@
 import logging
 
-from sqlmodel import Session, col, create_engine, select
+from sqlmodel import Session, create_engine, select
 
 from app import crud
 from app.core.config import settings
@@ -26,7 +26,7 @@ def init_db(session: Session) -> None:
     # SQLModel.metadata.create_all(engine)
 
     # This runs at every start, so it only acts while there is no administrator
-    if session.exec(select(User).where(col(User.is_superuser))).first():
+    if session.exec(select(User).where(User.role == Role.administrator)).first():
         return
     if crud.get_user_by_email(session=session, email=settings.FIRST_SUPERUSER):
         logger.warning(
@@ -37,8 +37,6 @@ def init_db(session: Session) -> None:
     user_in = UserCreate(
         email=settings.FIRST_SUPERUSER,
         password=settings.FIRST_SUPERUSER_PASSWORD,
-        is_superuser=True,
+        role=Role.administrator,
     )
-    user = crud.create_user(session=session, user_create=user_in)
-    user.role = Role.administrator
-    session.commit()
+    crud.create_user(session=session, user_create=user_in)

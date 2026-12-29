@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.db import engine
 from app.models import TokenPayload, User
 from app.schemas.errors import RefusalCode
+from app.statuses import Role
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_STR}/login/access-token"
@@ -57,8 +58,8 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def get_current_active_superuser(current_user: CurrentUser) -> User:
-    if not current_user.is_superuser:
+def get_current_administrator(current_user: CurrentUser) -> User:
+    if current_user.role != Role.administrator:
         raise Refused(
             RefusalCode.not_allowed, "The user doesn't have enough privileges"
         )

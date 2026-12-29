@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
-import { type UserPublic, UsersService } from "@/client"
+import { type UserPublic, UsersService, type UserUpdate } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -31,6 +31,12 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { emailField, fullNameField, passwordField } from "@/i18n/validation"
 import { handleError } from "@/utils"
+import RoleFields, {
+  levelChosen,
+  levelMissing,
+  levelToSend,
+  roleShape,
+} from "./RoleFields"
 
 const formSchema = z
   .object({
@@ -38,13 +44,14 @@ const formSchema = z
     full_name: fullNameField().optional(),
     password: passwordField().optional().or(z.literal("")),
     confirm_password: z.string().optional(),
-    is_superuser: z.boolean().optional(),
+    ...roleShape,
     is_active: z.boolean().optional(),
   })
   .refine((data) => !data.password || data.password === data.confirm_password, {
     error: () => t("validation.mismatch"),
     path: ["confirm_password"],
   })
+  .refine(levelChosen, levelMissing)
 
 type FormData = z.infer<typeof formSchema>
 
@@ -67,13 +74,17 @@ const EditUser = ({ user, opener }: EditUserProps) => {
     defaultValues: {
       email: user.email,
       full_name: user.full_name ?? undefined,
-      is_superuser: user.is_superuser,
+      role: user.role,
+      approval_level: user.approval_level?.toString() as "1" | "2" | undefined,
       is_active: user.is_active,
     },
   })
 
+  // Read while rendering, or the form does not keep track of it
+  const { dirtyFields } = form.formState
+
   const mutation = useMutation({
-    mutationFn: (data: FormData) =>
+    mutationFn: (data: UserUpdate) =>
       UsersService.updateUser({ path: { user_id: user.id }, body: data }),
     onSuccess: () => {
       showSuccessToast(t("updated"))
@@ -86,12 +97,19 @@ const EditUser = ({ user, opener }: EditUserProps) => {
   })
 
   const onSubmit = (data: FormData) => {
-    // exclude confirm_password from submission data and remove password if empty
-    const { confirm_password: _, ...submitData } = data
-    if (!submitData.password) {
-      delete submitData.password
-    }
-    mutation.mutate(submitData)
+    const { email, full_name, password, role, is_active } = data
+    // Power is sent only when it was changed here: a dialog left open must not
+    // give back what someone else took away meanwhile
+    mutation.mutate({
+      email,
+      full_name,
+      ...(password && { password }),
+      ...(dirtyFields.is_active && { is_active }),
+      ...(dirtyFields.role && { role }),
+      ...((dirtyFields.role || dirtyFields.approval_level) && {
+        approval_level: levelToSend(data),
+      }),
+    })
   }
 
   return (
@@ -174,7 +192,7 @@ const EditUser = ({ user, opener }: EditUserProps) => {
                     <FormLabel>{t("common:form.confirmPassword")}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder={t("common:form.password")}
+                        placeholder={t("common:form.confirmPassword")}
                         type="password"
                         {...field}
                       />
@@ -184,23 +202,7 @@ const EditUser = ({ user, opener }: EditUserProps) => {
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="is_superuser"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-3 space-y-0">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormLabel className="font-normal">
-                      {t("isAdmin")}
-                    </FormLabel>
-                  </FormItem>
-                )}
-              />
+              <RoleFields />
 
               <FormField
                 control={form.control}
