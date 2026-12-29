@@ -60,10 +60,16 @@ class SheetColumns(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    item: ColumnLetter
-    description: ColumnLetter
-    quantity: ColumnLetter
+    item: ColumnLetter | None
+    description: ColumnLetter | None
+    quantity: ColumnLetter | None
     header_rows: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _names_a_column(self) -> Self:
+        if not (self.item or self.description or self.quantity):
+            raise ValueError("at least one of item, description and quantity")
+        return self
 
 
 class TruthField(BaseModel):
