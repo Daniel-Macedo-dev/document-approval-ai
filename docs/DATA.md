@@ -139,6 +139,8 @@ MSYS_NO_PATHCONV=1 docker compose --env-file .env.example -f compose.yml -f comp
 
 `MSYS_NO_PATHCONV=1` matters only in Git Bash. With `-e MODEL_MODE=live` the real model is asked; with `--record` too, and `data/recordings` mounted on `/app/data/recordings`, the answers are kept. `--docs inv-01,inv-12` reads some invoices and `--passes 2` reads them twice.
 
+`--type contract` measures the contracts instead: all 13 of type `contract`, or those named, as in `--docs ct-01,ct-02`. Amendments are not read yet. So far a contract gives its number, the name and CNPJ of the supplier and the CNPJ of the recipient, and only these four are compared. Its validity dates and payment term are shown as `unclear`, and it gives no lines. The options above work the same way.
+
 ### The words
 
 - **Critical fields:** supplier name, supplier CNPJ, order number, invoice number, issue date and total. Six per invoice, 180 in all.

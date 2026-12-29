@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": \"CT-031\",\n  \"supplier_name\": \"Metalúrgica Fictícia do Vale Ltda.\",\n  \"supplier_cnpj\": \"00.000.014/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"valid_from\": \"01/01/2026\",\n  \"valid_until\": \"31/12/2026\",\n  \"payment_term_days\": \"30 dias\",\n  \"lines\": [\n    {\n      \"item\": \"P-204\",\n      \"description\": \"Flange usinada P-204\",\n      \"unit_price\": \"R$ 118,00\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-29T20:51:14.9869807Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 2577165400,
+        "load_duration": 6499400,
+        "prompt_eval_count": 858,
+        "prompt_eval_duration": 534217999,
+        "eval_count": 197,
+        "eval_duration": 1995122000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": \"CT-031\",\n  \"supplier_name\": \"Metalúrgica Fictícia do Vale Ltda.\",\n  \"supplier_cnpj\": \"00.000.014/0001-00\",\n  \"recipient_cnpj\": \"11.111.111/0001-11\",\n  \"valid_from\": \"01/01/2026\",\n  \"valid_until\": \"31/12/2026\",\n  \"payment_term_days\": \"30 dias\",\n  \"lines\": [\n    {\n      \"item\": \"P-204\",\n      \"description\": \"Flange usinada P-204\",\n      \"unit_price\": \"R$ 118,00\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-29T20:51:14.9869807Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 2577165400,
+            "load_duration": 6499400,
+            "prompt_eval_count": 858,
+            "prompt_eval_duration": 534217999,
+            "eval_count": 197,
+            "eval_duration": 1995122000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c392-4357-7412-9894-b33a9e5b374e-0",
+          "usage_metadata": {
+            "input_tokens": 858,
+            "output_tokens": 197,
+            "total_tokens": 1055
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
