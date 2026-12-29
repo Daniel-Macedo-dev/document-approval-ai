@@ -437,7 +437,7 @@ For K4 and K6, a case belongs to an order when it names that order (also when it
 **Choice:** an amendment that would end before it starts could never apply, so it fails instead of being approved with no effect.
 **Choice:** a weekend does not change the check. It changes only the payment date of the payable: Saturday or Sunday moves to the next Monday. Holidays are not considered.
 **Rounding:** none; whole days. Tolerance DUE_DATE_EARLY_TOLERANCE is zero days. **Policy:** POL-05 2.1 to 2.5 and 3.1 to 3.3; POL-03 3.3 and 4.3.
-**Screen:** expected the contract due date and "all N pages" (contract or amendment: "complete and possible values", and the approved contract for an amendment); found the due date or values and pages read; difference in days or pages, "end before start", "price of zero or less", "negative term" or "no approved contract"; rule POL-05 2.2 (date) or 3.1 (reading), POL-03 3.3 (values) or 4.3 (amendment).
+**Screen:** expected the contract due date and "all N pages" (contract or amendment: "complete and possible values", and the approved contract for an amendment); found the due date or values and pages read; difference in days, "end before start", "price of zero or less" or "negative term"; rule POL-05 2.2 (date) or 3.1 (reading), POL-03 3.3 (values) or 4.3 (amendment).
 
 **Worked sum:** issued 17/11/2026, term 30 days: `17/11/2026 + 30 = 17/12/2026`. Due date 17/12/2026. Pages read 1 of 1, 1 item line. **pass**.
 **Turns:** due date 16/12/2026 → 1 day early → **fail**.

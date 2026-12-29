@@ -5,13 +5,12 @@ import pytest
 from app.checks import BUILT
 from app.statuses import CHECKS, Rule
 from tests.checks import labelled
+from tests.data import dataset
 
-HERE = (Rule.K1, Rule.K2, Rule.K3, Rule.K4, Rule.K5, Rule.K6, Rule.K7)
 CASES = [
     (entry, rule)
     for entry in labelled.entries()
     for rule in CHECKS[labelled.truth(entry).type]
-    if rule in HERE
 ]
 
 
@@ -23,5 +22,10 @@ def test_the_result_is_the_labelled_one(entry: str, rule: Rule) -> None:
 
 
 def test_every_labelled_document_is_compared() -> None:
-    assert {entry for entry, _ in CASES} == set(labelled.entries())
-    assert len(labelled.entries()) >= 30
+    labelled_files = {
+        f"{path.parent.parent.name}/{path.stem}"
+        for path in dataset.DATA.glob("*/truth/*.json")
+    }
+
+    assert {entry for entry, _ in CASES} == set(labelled.entries()) == labelled_files
+    assert len(labelled_files) == 63
