@@ -68,6 +68,16 @@ A case status is not a result: it has an icon and a word in neutral colours. Onl
 - What could not be checked shows "—" as its difference. No code of the server reaches the screen: each has its words.
 - The mark on the paper has its own colour for the outline, so it is found on white and on a dark head; only its tint is mixed with the page, and it is light, so that light text on a dark head stays bright.
 
+## Delivery sheet
+
+A sheet is not a PDF, so the lines that were read stand where the paper would, with no viewer and no full screen.
+
+- The block has a heading, the button that downloads the file, the delivery date and the order numbers, then a table: line, item, description, quantity. Each value has its cell under it, in secondary text. Only what the server answers is shown.
+- From 1024px it stays in view like the paper, and many lines scroll inside the table. Below that it follows the sentence.
+- A selected value or check marks its cells with the same bar and fill. The table scrolls to the first one; below 1024px the page does.
+- A value that was not read well is shown as printed, with its state.
+- The fields read keep only the header of the sheet.
+
 ## Decision
 
 - A bar at the bottom of the evidence column, in view while the column scrolls. What takes the focus or is selected is never left under it.

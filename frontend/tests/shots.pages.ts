@@ -10,6 +10,7 @@ import {
   serve,
   serveDecisions,
   serveMissing,
+  sheets,
   toApprove,
   toDecide,
   toReview,
@@ -149,8 +150,11 @@ const caseOpened = async (page: Page, answer: Case) => {
 const casePage = (answer: Case) => async (page: Page) => {
   await serve(page, answer)
   await caseOpened(page, answer)
-  // A case still being read shows no paper, and a phone only on demand
-  if (!narrow(page) && answer.status !== "reading") {
+  // A case still being read shows no paper, a sheet none at all, and a phone
+  // only on demand
+  const noPaper =
+    answer.status === "reading" || answer.document.type === "delivery_sheet"
+  if (!narrow(page) && !noPaper) {
     await paperDrawn(page, answer)
   }
 }
@@ -444,6 +448,10 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["document", "mark-cnpj-window", "admin", markOn(cnpj)],
   ["document", "mark-number-grey-window", "admin", markOn("000812", true)],
   ["document", "mark-cnpj-grey-window", "admin", markOn(cnpj, true)],
+  ["document", "sheet-waiting", "admin", casePage(sheets.waiting)],
+  ["document", "sheet-unclear", "admin", casePage(sheets.unclear)],
+  ["document", "sheet-no-line", "admin", casePage(sheets.empty)],
+  ["document", "sheet-long", "admin", casePage(sheets.long)],
   ["queue", "full", "admin", queue(full, "Nota fiscal 000810")],
   ["queue", "edges", "admin", queue(edges, "Nota fiscal 000827")],
   ["queue", "empty", "admin", queue(empty, "Nenhum documento na fila")],
