@@ -10,6 +10,7 @@ import io
 import re
 import unicodedata
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from decimal import Decimal
 from functools import reduce
 from typing import Any, NamedTuple
@@ -43,7 +44,22 @@ openpyxl = importlib.import_module("openpyxl")
 _KEYS = FIELD_NAMES[DocumentType.delivery_sheet].lines
 _TOTAL = re.compile(r"(total|subtotal|sub-total|totais|soma)\b")
 _NOTES = {word for word in _OTHER if word.startswith("obs")}
-Quantities = list[Decimal | None]  # None: one that could not be read
+
+
+@dataclass
+class _Span:
+    """Lines one after another, added up as they come."""
+
+    total: Decimal = Decimal(0)  # of the quantities that could be read
+    count: int = 0
+    unknown: bool = False  # one could not be read: the sum is not known
+
+    def add(self, quantity: Decimal | None) -> None:
+        self.count += 1
+        if quantity is None:
+            self.unknown = True
+        else:
+            self.total += quantity
 
 
 class ColumnNotFound(ValueError):
@@ -236,7 +252,7 @@ def _starts_total(text: str) -> bool:
 
 
 def _is_total(
-    cells: dict[int, Cell], names: list[int], number: Decimal, spans: list[Quantities]
+    cells: dict[int, Cell], names: list[int], number: Decimal, spans: list[_Span]
 ) -> bool:
     """Whether the number of a row only repeats the sum of lines above it."""
     present = [column for column in names if column in cells]
@@ -248,9 +264,7 @@ def _is_total(
         return False
     least = 1 if worded else 2  # with no word, one lot like the last is a line
     return any(
-        len(span) >= least
-        and None not in span  # the sum is not known
-        and sum(quantity for quantity in span if quantity is not None) == number
+        span.count >= least and not span.unknown and span.total == number
         for span in spans
     )
 
@@ -302,8 +316,8 @@ def _fields(tab: Tab, columns: SheetColumns) -> list[ReadField]:
     for (row, column), cell in tab.shown.items():
         rows.setdefault(row, {})[column] = cell
     lines: list[int] = []
-    above: Quantities = []  # of the lines so far that have something there
-    since = 0  # in `above`, where the lines after the last total start
+    above = _Span()  # the lines so far that have something in the quantity column
+    since = _Span()  # those of them after the last total
     together = True
     titles = {
         (column, cell.text.casefold())
@@ -321,12 +335,12 @@ def _fields(tab: Tab, columns: SheetColumns) -> list[ReadField]:
             continue  # the header, printed again
         if filled := cells.get(places.get("quantity", 0)):
             number = _quantity(filled)
-            spans = [above, above[since:]]
-            if number is not None and _is_total(cells, names, number, spans):
-                since = len(above)
+            if number is not None and _is_total(cells, names, number, [above, since]):
+                since = _Span()
             else:
                 lines.append(row)
-                above.append(number)
+                above.add(number)
+                since.add(number)
         elif _is_unfilled_line(tab, row, cells, names, together):
             lines.append(row)
     return [
