@@ -16,6 +16,7 @@ from app.flow import erp as erp_client
 from app.initial_data import load_policies
 from app.models import User, UserCreate
 from tests.utils.erp import URL, ErpServer, empty_erp
+from tests.utils.scratch import APPLICATION
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -44,6 +45,22 @@ def bounded_test(request: pytest.FixtureRequest) -> Generator[None]:
     yield
     faulthandler.cancel_dump_traceback_later()
     os.close(stderr)
+
+
+@pytest.fixture(autouse=True)
+def as_the_application() -> Generator[None]:
+    """Every new connection has just the rights of the application's user: the
+    engine's, the job queue's and the checkpointer's. libpq reads PGOPTIONS.
+
+    A fixture of a wider scope, such as `libraries`, runs before this one, as the
+    owner. A statement of a test that only the owner may run is made after
+    SET LOCAL ROLE NONE.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("PGOPTIONS", f"{os.environ['PGOPTIONS']} -c role={APPLICATION}")
+        engine.dispose()
+        yield
+    engine.dispose()
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -90,6 +107,7 @@ def sender() -> Generator[uuid.UUID]:
     yield user_id
     with Session(engine) as session:
         session.connection().execute(text("SET LOCAL lock_timeout = '10s'"))
+        session.connection().execute(text("SET LOCAL ROLE NONE"))  # to TRUNCATE
         session.connection().execute(
             text("TRUNCATE document, work_case, sheet_layout CASCADE")
         )
