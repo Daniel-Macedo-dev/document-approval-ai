@@ -314,6 +314,37 @@ test.describe("Admin user management", () => {
     ).not.toBeVisible()
   })
 
+  test("A user with history is not deleted, and the screen says what to do", async ({
+    page,
+  }) => {
+    const password = randomPassword()
+    const { email } = await createUser({ email: randomEmail(), password })
+    await narrowList(page, (listed) => listed === email)
+    await page.route("**/api/v1/users/*", (route) => {
+      if (route.request().method() !== "DELETE") return route.fallback()
+      return route.fulfill({
+        status: 403,
+        json: {
+          code: "has_history",
+          detail:
+            "This user has history and cannot be deleted. Switch the account off.",
+        },
+      })
+    })
+    await page.goto("/admin")
+
+    const userRow = page.getByRole("row").filter({ hasText: email })
+    await userRow.getByRole("button").click()
+    await page.getByRole("menuitem", { name: "Excluir usuário" }).click()
+    await page.getByRole("button", { name: "Excluir" }).click()
+
+    await expect(
+      page.getByText(
+        "Este usuário tem histórico e não pode ser excluído. Desative a conta.",
+      ),
+    ).toBeVisible()
+  })
+
   test("Cancel user creation", async ({ page }) => {
     await page.goto("/admin")
 

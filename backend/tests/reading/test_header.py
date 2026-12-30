@@ -50,7 +50,8 @@ def header_of(*rows: list[Any]) -> SheetHeader:
 
 
 def lines(reading: Reading) -> list[tuple[str | None, str | None]]:
-    return [(f.cell, f.value) for f in reading.fields]
+    """(cell, value) of the lines, without the date above the table."""
+    return [(f.cell, f.value) for f in reading.fields if f.name.startswith("lines.")]
 
 
 def merged_header(rows: list[list[Any]], *ranges: str) -> SheetHeader:
@@ -93,7 +94,8 @@ def test_a_sheet_with_no_columns_given_is_read_with_the_proposed_ones(
     confirmed = asyncio.run(read_sheet(content, documents.truth(name).columns))
 
     assert proposal.status == RunStatus.done
-    assert proposal == confirmed
+    fields = [read_header(content).delivered_on, *confirmed.fields]
+    assert proposal == confirmed.model_copy(update={"fields": fields})
 
 
 @pytest.mark.parametrize(
@@ -562,7 +564,7 @@ def test_a_second_tab_with_the_same_header_is_not_counted_as_read() -> None:
     for columns in (None, NAMED):
         reading = reading_of(made, columns)
 
-        assert {f.page for f in reading.fields} == {1}
+        assert {f.page for f in reading.fields if f.name.startswith("lines.")} == {1}
         assert (reading.pages_received, reading.pages_read) == (2, 1)
 
 
