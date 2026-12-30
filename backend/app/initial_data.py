@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sqlmodel import Session, select
 
+from app.api.routes.policy import NUMBER, _written
 from app.core.db import engine, init_db
 from app.models import Policy, PolicyLimit, PolicyPassage
 from app.policies import _in_force
@@ -28,7 +29,11 @@ LIMITS = (
 
 
 def load_policies(session: Session) -> None:
-    """Adds the policies and limits that are missing. Changes none that exist."""
+    """Adds the policies and limits that are missing. Changes none that exist.
+
+    Raises, and commits nothing, when the sentence in force of a missing limit
+    does not hold its starting value.
+    """
     for path in sorted(POLICIES_DIR.glob("POL-*.md")):
         heading, version, *lines = path.read_text(encoding="utf-8").splitlines()
         code, title = heading.removeprefix("# ").split(" — ", 1)
@@ -49,15 +54,20 @@ def load_policies(session: Session) -> None:
     for limit, value, code, section in LIMITS:
         if session.get(PolicyLimit, limit):
             continue
-        passage_id = session.exec(
-            select(PolicyPassage.id).where(
+        found = session.exec(
+            select(PolicyPassage).where(
                 PolicyPassage.policy_id == in_force[code],
                 PolicyPassage.section == section,
             )
-        ).one()
-        session.add(
-            PolicyLimit(code=limit, value=Decimal(value), passage_id=passage_id)
-        )
+        ).first()
+        written = _written(limit, Decimal(value))
+        # A limit is never added beside a sentence that says something else
+        if found is None or written not in NUMBER.findall(found.text):
+            raise RuntimeError(
+                f"Limit {limit} is missing and was not added: section {section} of "
+                f"policy {code} in force does not hold its starting value {written}"
+            )
+        session.add(PolicyLimit(code=limit, value=Decimal(value), passage_id=found.id))
     session.commit()
 
 
