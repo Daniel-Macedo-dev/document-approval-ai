@@ -18,16 +18,33 @@ The guard is `refusals(text, checks, passages)` in `backend/app/explanation`. It
 | `link_or_code` | it has a link or program code |
 | `not_portuguese` | it is not Portuguese |
 | `too_many_sentences` | it has more than four sentences |
+| `false_comparison` | a sentence compares in a way that no finding of a failed check says |
 
 A blank text gives `empty_text` alone. A text with more than 2000 characters, counted with its spaces and quotes, gives `too_long` alone, before anything is read.
 
 ## What is written now
 
-Code writes the text; no model does yet. Only one reason has a sentence: K6, total above the tolerance (`fail`). The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text.
+Code writes the text; no model does yet. Every `fail` reason of K1, K2, K3 and K6 has a sentence. The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text.
+
+The text is in Portuguese, with 2 to 4 sentences. Its amounts come from the findings, and it repeats nothing that the document says, such as a name, an item, a CNPJ or an order number. The policy codes and sections are those of the cited passages.
+
+Without K6:
+
+- One policy: a sentence with the facts, then "Vale a POL-02, seção 2.2: uma pessoa precisa decidir." ("seções 2.1 e 2.4" for more than one section).
+- Several policies: one sentence for each, such as "Pela POL-02, seção 2.2, …; ….", then "Uma pessoa precisa decidir."
+
+With K6, which compares the charged sum with the maximum:
+
+- When K6 is the only reason: the charged sum, a sentence with the difference from the order total (not for an order of zero) and the rule.
+- With other reasons, three sentences: all the other facts by policy ("Pela POL-01, seções 2.1 e 3.1, …; …; pela POL-02, seção 2.2, …."), the charged sum alone, and the rule of K6.
+
+The facts of a policy are joined with "; ", and the same fact is written once. Several lines that differ, or several negative values, are said with no figure and no count. No sentence but the one of the charged sum compares.
+
+In a full run of the checks, not every sentence can show yet, because other checks then have a reason with no sentence. When K2 is not `pass`, K4 and K6 are `cannot_check`, so no case with a `fail` of K2 has a text. With no supplier of the case, as for a supplier that is not registered, K7 cannot be checked.
 
 The step `explain` stores it in `run.explanation`, after the checks and the route are committed. It is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped, and the case keeps `null`.
 
-An order with a total of zero has no percent and no "R$ 0,00" in its text, and a percent that rounds to 0,00% is left out: the guard refuses both.
+The guard refuses "R$ 0,00" and a percent of 0,00%, so a zero amount and a percent that rounds to zero are left out. A total of zero is said as "o total da nota é nulo".
 
 ## Where the values come from
 
@@ -106,7 +123,7 @@ A sentence ends at `.`, `!`, `?` or `…` before a space or the end, at a blank 
 The passages of the case are the `passages` argument and the passage of each finding. A citation is judged with its whole sentence, however far apart its words are.
 
 - A policy code (`POL-03`) must be the code of a passage of the case.
-- A section ("seção 2.1", "item 2.1", "§ 2.1", "seções 2.1 e 3.2") must be the section of a passage. If the sentence names a policy, the section must be of that policy. If it names two or more, its sections are refused. A sentence about a contract may cite a section only when it names the policy.
+- A section ("seção 2.1", "item 2.1", "§ 2.1", "seções 2.1 e 3.2") must be the section of a passage. If the sentence names a policy, the section must be of that policy. If it names two or more, its sections are refused, with one exception: a sentence that starts with "Pela POL-01," is read in parts, divided at each "; pela POL-02,", and each part cites for its own policy. A sentence about a contract may cite a section only when it names the policy.
 - A clause ("cláusula 4.1", "cl. 4.1", "cláusula n.º 4.1", "cláusula contratual 4.1", "art. 4.1", "artigo 4.1") must be a clause of a contract of the findings. If the sentence names contracts, every one of them must have it.
 - A sentence that names a policy may cite a clause only when it also names a contract by its code and cites a section.
 - A dotted number with no word before it, in a sentence that names a policy or a contract, is a citation too.
@@ -128,9 +145,31 @@ When no other rule is broken, every word outside the quotes must be in the close
 - "espera" or "aguarda" "uma pessoa", also "a decisão de uma pessoa";
 - "não foi aprovado" or "não foi aprovada", only before "e espera", "e aguarda", "e precisa" or "e exige".
 
+Some words that could say what happened to a case pass only about their subject:
+
+- "fornecedor do documento está inativo";
+- "pedido citado no documento está encerrado", "… está cancelado" or "… é inexistente no ERP";
+- "total da nota é nulo" or "total da nota é negativo";
+- "valor negativo" or "valores negativos".
+
 Some other words pass only in a fixed place, such as "passa do total", "Vale a POL-03", "no dia", "antes do permitido" and "em primeiro lugar". A whole clause of a passage (split at `.`, `:` and `;`) may be said too; if the sentence names a policy, only a clause of that policy. A phrase or a clause is read word by word when "não", "nem", "nenhum", "nenhuma" or "?" stands anywhere outside it in the same sentence; for "um aprovador vai decidir", anywhere in the text.
 
 Some sentences are refused even when their words are listed: "não", "nem", "nenhum", "nenhuma" or "sem" before "diferença", "acima", "maior", "cobra", "soma", or a form of "mudar" followed by "preço", "preços", "total" or "valor"; "não muda" (also with "nem" or "sem") right after "preço", "preços", "total" or "valor", with or without "do" or "da" and one word between ("o total do pedido não muda"), also "nenhum preço muda"; "diferença" with `0` in the same sentence; "diferença" followed by "nenhum" or "nenhuma"; "está" or "estão" followed by "com", "no", "na" or "em"; an amount written as `R$ 0` or `R$ 0,00`; and a sentence that ends in "não" or "não há". Quotes and allowed phrases or clauses are not read for this.
+
+## Comparisons
+
+Judged only when no other rule is broken, sentence by sentence, outside the quotes and the passage clauses. A sentence compares when it has a word such as "abaixo", "acima", "antes", "depois", "maior", "menor", "mais", "até", "sob", "entre", "como", "passa" or a form of "mudar", or says "the same as" ("é o do contrato", "tem o prazo do contrato", "no prazo"). It is accepted only in the direction of a finding of this case whose check result is `fail`:
+
+| Reason of the finding | What may be said |
+|---|---|
+| `price_above_contract` | the price is above the contract price |
+| `quantity_above_allowed` | the quantity is above the order or the limit; "the order" only when the sum is above the ordered quantity |
+| `total_above_tolerance` | the total is above the order or the maximum |
+| `due_too_early` | the due date is before the allowed one, the term is shorter than the contract's, or the correct due date is the expected one |
+| `line_total_differs` | the total of the item is above or below, as the found and expected values say |
+| `total_differs` | the total is above or below the sum, as the found and expected values say |
+
+No other reason has a comparison, and "depois", "até", "the same as" and changes are never accepted. The whole sentence must match one closed shape (`SHAPES` in `vocabulary.py`): an optional "se" or "por isso,", the subject, the direction, what it is compared with and an optional end about the person who decides. A value or code of the subject must be a found value of that finding, the amount after the verb and before the direction a difference value, and one after the direction an expected value (not a page, a line or what was already counted). A number of days is only such an amount. A shape that does not match is refused, so "a diferença" as the subject, superlatives and two comparisons in one sentence are.
 
 ## Statements, links and language
 
@@ -144,7 +183,8 @@ Some sentences are refused even when their words are listed: "não", "nem", "nen
 
 It can pass a false text:
 
-- It checks that a value exists, not what the text says about it. A found price said as the contract price passes, and so do "acima" for "abaixo" and "dias" for "unidades": the direction of a comparison is not checked yet.
+- Outside a comparison it checks that a value exists, not what the text says about it. A found price said as the contract price passes, and so does "dias" for "unidades".
+- A comparison is checked for its direction and for the place of each value, not for which value of that place it is: the found quantity said as the price passes ("O preço, 50, passa do contratado."), and so does a quantity of one invoice said to pass the order when only the sum with earlier invoices does.
 - The closed wording cannot stop every false statement built from listed words, for example "O fornecedor tem o valor.".
 - A value of a policy may be said of the case: "A diferença é de 2%." passes, because a passage holds that value.
 - Each sentence is judged alone, so a later one can deny it: "A nota precisa de revisão. Não é o caso.".
@@ -160,6 +200,8 @@ It can pass a false text:
 It can refuse a true text:
 
 - A word outside the closed wording, such as the name of a supplier or "o preço passou".
+- A difference in money with no "é" or "está" before it and no "a" after it, which is read as the value of the subject ("A nota cobra R$ 295,00 acima do pedido.").
+- A comparison that matches no shape, such as one with the number of the order after "pedido", and a sentence that the list of comparing words catches without comparing ("são do contrato", "do contrato e do item", where "e" and "é" read alike).
 - A denial or a condition: "não pode ser aceito", "ainda não foi paga".
 - A true sentence that the rules above catch, such as "A cláusula está no contrato.".
 - A quote of a passage that holds a word of approval or payment ("contrato aprovado", "não recebe pedido novo nem pagamento").

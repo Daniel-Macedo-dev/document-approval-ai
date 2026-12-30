@@ -1,4 +1,5 @@
-"""Scores the saved model answers of the documents against the pass lines.
+"""Scores the saved model answers of the documents, and what the checks do with
+them, against the pass lines.
 
 Run from the repository root: bash scripts/check.sh evals. It calls no model and
 needs no network. See docs/EVALUATION.md.
@@ -15,15 +16,20 @@ from typing import Any
 import anyio.to_thread
 import inspect_ai
 import measure_reading
+import route
 from inspect_ai.dataset import Sample
 from inspect_ai.scorer import Score, Scorer, Target, mean, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
 from app.core.config import settings
-from app.reading import ReadingCall, recordings
+from app.reading import Reading, ReadingCall, recordings
 from app.schemas.cases import ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
+from app.truth import TruthFile
 
+# The two lines about where a document goes
+FAULTY = "planted_faults_sent_as_consistent"
+GOOD = "good_documents_sent_to_a_person"
 PASS_LINES = Path(__file__).with_name("pass_lines.json")
 # The documents received: a kind has to measure those of its folder
 ARRIVAL = Path(__file__).parents[1] / "data" / "reference" / "arrival.json"
@@ -47,6 +53,9 @@ class Outcome:
     score: measure_reading.Score
     latency_ms: int | None  # of the model calls, as saved with the answers
     problems: list[str]
+    faults: list[str] | None  # planted in it; None when its truth file is unreadable
+    held: list[str]  # why it goes to a person; with no problem, none is consistent
+    stops: dict[str, str]  # by silent field, the checks that stop its value
 
 
 def invoices() -> list[str]:
@@ -60,8 +69,14 @@ def measure_invoice(name: str) -> Outcome:
     fields: list[ReadField] = []
     calls: list[ReadingCall] = []
     problems: list[str] = []
+    faults: list[str] | None = None
+    held: list[str] = []
+    stops: dict[str, str] = {}
+    reading: Reading | None = None
     try:
         kind, truth = measure_reading.truth_of(name)
+        path = measure_reading.INVOICES / "truth" / f"{name}.json"
+        faults = TruthFile.model_validate_json(path.read_bytes()).planted_faults
         if kind != DocumentType.invoice:
             problems.append("the truth file is not of an invoice")
     except Exception as error:
@@ -84,13 +99,23 @@ def measure_invoice(name: str) -> Outcome:
             problems += [c.status for c in calls if c.status not in SAVED_ANSWER]
         except Exception as error:
             problems.append(f"could not be read ({type(error).__name__})")
+    if reading is not None and not problems:
+        try:
+            outputs = route.run(name, reading)
+            held = route.held(reading, outputs)
+            for entry in score.silent:
+                field = entry.split(": ", 1)[0]
+                right = truth.get(field)
+                stops[field] = route.stopped_by(name, reading, outputs, field, right)
+        except Exception as error:
+            problems.append(f"the checks did not run ({type(error).__name__})")
     if problems:  # nothing of it counts as right, all of it counts as unclear
         got: measure_reading.Got = {}
         for key in {*truth, *(f.name for f in fields)}:
             got[key] = (FieldState.unclear, None, None)
         score, calls = measure_reading.score(got, truth, done=False), []
     latency = sum(c.latency_ms for c in calls) if calls else None
-    return Outcome(score, latency, problems)
+    return Outcome(score, latency, problems, faults, held, stops)
 
 
 # One more kind of document, or of answer, is one entry here (its names, how one is
@@ -151,6 +176,29 @@ def status_of(line: dict[str, Any], right: int, of: int) -> str:
     return "met" if MARKS & line.keys() else "published"
 
 
+def routed(
+    key: str, outcomes: dict[str, Outcome]
+) -> tuple[int, int, dict[str, list[str]]]:
+    """For a line about where documents go: how many are right, of how many, and the
+    misses. With its truth file unreadable a document is in neither line."""
+    faulty = key == FAULTY
+    found = {
+        name: o
+        for name, o in outcomes.items()
+        if o.faults is not None and bool(o.faults) == faulty
+    }
+    misses: dict[str, list[str]] = {}
+    for name, o in found.items():
+        reasons = o.problems or o.held
+        if faulty and not reasons:  # sent on as consistent
+            misses[name] = o.faults or []
+        elif not faulty and reasons:
+            misses[name] = reasons
+    # A document with a problem is never right
+    right = sum(name not in misses and not o.problems for name, o in found.items())
+    return right, len(found), misses
+
+
 def judge(
     key: str,
     line: dict[str, Any],
@@ -164,11 +212,12 @@ def judge(
         return {"status": "not measured"}
     if key == "silent_values":
         values = {
-            f"{name}/{field}": {"value": text, "check": "not measured"}
+            f"{name}/{field}": {"value": text, "check": o.stops[field]}
             for name, o in outcomes.items()
             for field, text in (entry.split(": ", 1) for entry in o.score.silent)
         }
-        return {"status": "published", "count": len(values), "values": values}
+        status = "published" if values else "none measured"
+        return {"status": status, "count": len(values), "values": values}
     if key == "seconds":
         times = [o.latency_ms for o in outcomes.values() if o.latency_ms is not None]
         return {
@@ -178,10 +227,13 @@ def judge(
             "slowest_5_percent": seconds(times, 95),
         }
     # A line marked as measured that nothing counts has 0 of 0, so it is missed
-    found = {n: o.score.lines.get(key, (0, [])) for n, o in outcomes.items()}
-    misses = {name: wrong for name, (_, wrong) in found.items() if wrong}
-    of = sum(count for count, _ in found.values())
-    right = of - sum(map(len, misses.values()))
+    if key in (FAULTY, GOOD):
+        right, of, misses = routed(key, outcomes)
+    else:
+        found = {n: o.score.lines.get(key, (0, [])) for n, o in outcomes.items()}
+        misses = {name: wrong for name, (_, wrong) in found.items() if wrong}
+        of = sum(count for count, _ in found.values())
+        right = of - sum(map(len, misses.values()))
     status = status_of(line, right, of)
     if incomplete and status == "met":  # never met about less than it should measure
         status = "missed"
@@ -230,7 +282,9 @@ def report(
         block["lines"] = {
             k: judge(k, v, found, short) for k, v in block["lines"].items()
         }
-    result["lines"] = {k: judge(k, v, {}) for k, v in result["lines"].items()}
+    result["lines"] = {  # over the documents of every kind
+        k: judge(k, v, outcomes, bool(problems)) for k, v in result["lines"].items()
+    }
     result["documents"] = documents
     result["problems"] = problems
     return result
@@ -246,14 +300,15 @@ def summarize(result: dict[str, Any]) -> int:
             counts = f" {line['right']}/{line['of']}" if "of" in line else ""
             if "unknown_keys" in line:
                 counts = f", unknown keys: {', '.join(line['unknown_keys'])}"
-            if "count" in line:
-                counts = f" {line['count']}"
+            if "count" in line:  # with no value, no number: nothing was measured
+                counts = f" {line['count']}" if line["count"] else ""
             if "median" in line:
                 counts = f" median {line['median']}, slowest 5% "
                 counts += f"{line['slowest_5_percent']}"
             sys.stdout.write(f"{prefix}{key}: {line['status']}{counts}\n")
             for name, value in line.get("values", {}).items():
-                sys.stdout.write(f"silent {prefix}{name}: {value['value']}\n")
+                text = f"{value['value']}; check: {value['check']}"
+                sys.stdout.write(f"silent {prefix}{name}: {text}\n")
             for name, fields in line.get("misses", {}).items():
                 sys.stdout.write(f"miss {prefix}{name} {key}: {', '.join(fields)}\n")
     for name, found in sorted(result["problems"].items()):

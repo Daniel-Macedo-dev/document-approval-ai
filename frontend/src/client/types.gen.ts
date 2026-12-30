@@ -1628,9 +1628,9 @@ export type policyReadLimitsErrors = {
      */
     403: Refusal;
     /**
-     * Not built yet
+     * No such limit
      */
-    501: Refusal;
+    404: Refusal;
 };
 
 export type policyReadLimitsError = policyReadLimitsErrors[keyof policyReadLimitsErrors];
@@ -1663,13 +1663,13 @@ export type policyUpdateLimitErrors = {
      */
     403: Refusal;
     /**
+     * No such limit
+     */
+    404: Refusal;
+    /**
      * Validation Error
      */
     422: HTTPValidationError;
-    /**
-     * Not built yet
-     */
-    501: Refusal;
 };
 
 export type policyUpdateLimitError = policyUpdateLimitErrors[keyof policyUpdateLimitErrors];

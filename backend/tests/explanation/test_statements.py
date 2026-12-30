@@ -205,7 +205,7 @@ def test_exchanged_quotes_of_two_policies_are_refused() -> None:
         f'A seção 3.2 da POL-07 diz "{TOTAL.text}"',
         f'A regra é esta: "{TOTAL.text}"',
         f'A seção 2.1 diz "{PRICE.text}" A seção 3.2 diz "{TOTAL.text}"',
-        "O preço d'este item não muda a regra.",
+        "O preço d'este item não fixa a regra.",
     ],
 )
 def test_a_true_quote_is_proved(text: str) -> None:
@@ -456,11 +456,11 @@ def test_a_payment_statement_is_refused(text: str) -> None:
     [
         "Uma pessoa precisa decidir.",
         "A nota precisa de revisão por uma pessoa.",
-        "O valor líquido do pedido não muda.",
+        "O valor líquido do pedido não fixa.",
         "O prazo de pagamento do contrato é o que vale.",
-        "O prazo para pagamento não muda.",
-        "A condição de pagamento e a forma de pagamento não mudam.",
-        "As condições de pagamento e a data de vencimento são do contrato.",
+        "O prazo para pagamento não fixa.",
+        "A condição de pagamento e a forma de pagamento não vence.",
+        "As condições de pagamento e a data de vencimento são de contrato.",
     ],
 )
 def test_a_term_of_payment_is_not_a_statement(text: str) -> None:
@@ -516,7 +516,7 @@ def test_a_text_that_is_not_portuguese_is_refused(text: str) -> None:
     "text",
     [
         "Se o preço for maior, uma pessoa precisa decidir.",
-        "Os preços mudaram e o contrato não os fixa.",
+        "Os preços citados e o contrato não os fixa.",
         "A diferença é de R$ 5,90 por peça, ou 5%.",
         "O vencimento, 16/12/2026, é 1 dia antes do permitido, 17/12/2026.",
         "O pedido PO-4471 soma R$ 5.900,00.",
@@ -550,18 +550,18 @@ def test_more_than_four_sentences_are_refused(text: str) -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "O preço mudou. O total mudou. A regra vale. Uma pessoa precisa decidir.",
+        "O preço vence. O total vence. A regra vale. Uma pessoa precisa decidir.",
         # Decimals and abbreviations end no sentence
-        "A nota da empresa Ltda. do Sr. fornecedor passou do total de R$ 6.195,00. "
+        "A nota da empresa Ltda. do Sr. fornecedor tratam do total de R$ 6.195,00. "
         "Ver a cl. 4.1. do contrato CT-031. Ver o art. da regra, na pág. 2, p. 2, "
         "inc. da regra n. 2. Uma pessoa precisa decidir.",
         # A wrapped line is not a new sentence
-        "O preço passou\ndo contratado. O total mudou. A regra vale. Uma pessoa\n"
+        "O preço passou\ndo contratado. O total vence. A regra vale. Uma pessoa\n"
         "precisa decidir.",
         # The number of a list item is not a sentence
-        "1. O preço mudou\n2. O total mudou\n1. O prazo mudou\n2. A regra vale",
+        "1. O preço vence\n2. O total vence\n1. O prazo vence\n2. A regra vale",
         # Long sentences, within the length limit
-        ("O preço mudou e " * 20 + "o total mudou. ") * 4,
+        ("O preço vence e " * 20 + "o total vence. ") * 4,
     ],
 )
 def test_four_sentences_pass(text: str) -> None:
@@ -574,12 +574,12 @@ def test_four_sentences_pass(text: str) -> None:
 def test_a_text_has_at_most_2000_characters(
     length: int, expected: list[Refusal]
 ) -> None:
-    assert judge("O preço mudou.".ljust(length)) == expected
+    assert judge("O preço vence.".ljust(length)) == expected
 
 
 def test_the_end_of_a_sentence_inside_a_quote_does_not_split_it() -> None:
     text = (
-        "Uma pessoa precisa decidir. O preço mudou. O total mudou. A seção 2.1 diz "
+        "Uma pessoa precisa decidir. O preço vence. O total vence. A seção 2.1 diz "
         "“Toda entrega é conferida. A soma não passa do pedido” e a regra vale."
     )
 
@@ -598,3 +598,92 @@ def test_the_end_of_a_sentence_inside_a_quote_does_not_split_it() -> None:
 )
 def test_each_broken_rule_gives_its_code(text: str, expected: list[Refusal]) -> None:
     assert judge(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Each word added for the text of code
+        "O fornecedor está sem cadastro.",
+        "O fornecedor tem cadastro no ERP.",
+        "O documento tem o CNPJ da própria empresa.",
+        "O documento tem o CNPJ do destinatário.",
+        "O CNPJ do documento difere do CNPJ da empresa.",
+        "O fornecedor tem o pedido citado.",
+        "O documento cita um pedido.",
+        "O pedido é de outro fornecedor.",
+        "O documento tem o total informado.",
+        "O documento tem o total calculado.",
+        "O documento tem uma linha.",
+        "O documento cita vários pedidos.",
+        "O documento tem várias linhas.",
+        # Each phrase
+        "A nota tem vários valores negativos.",
+        "O fornecedor do documento está inativo.",
+        "O pedido citado no documento está encerrado.",
+        "O pedido citado no documento está cancelado.",
+        "O pedido citado no documento é inexistente no ERP.",
+        "O total da nota é nulo.",
+        "O total da nota é negativo.",
+        "A nota tem um valor negativo.",
+    ],
+)
+def test_the_wording_of_the_text_of_code_passes(text: str) -> None:
+    assert judge(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # The words of a phrase, said of something else
+        "O documento foi cancelado.",
+        "O pedido está cancelado.",
+        "O documento está encerrado.",
+        "O caso está inativo.",
+        "O fornecedor está inativo.",
+        "A nota é inexistente.",
+        "O documento é inexistente no ERP.",
+        "A nota é nula.",
+        "O documento é nulo.",
+        "O documento foi negativo.",
+        "O pedido e o documento são negativos.",
+        "O documento tem valores.",
+    ],
+)
+def test_a_word_of_a_phrase_is_refused_elsewhere(text: str) -> None:
+    assert judge(text) == APPROVAL
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Pela POL-03, seção 2.1, o documento cita um pedido; pela POL-07, seção 3.2, "
+        "o fornecedor tem cadastro.",
+        "Pela POL-03, seção 2.1, o documento cita um pedido; o fornecedor tem "
+        "cadastro; pela POL-07, seção 3.2, o documento tem uma linha.",
+    ],
+)
+def test_each_part_of_a_sentence_by_policy_cites_its_own_section(text: str) -> None:
+    assert judge(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Sections of the other policy
+        "Pela POL-03, seção 3.2, o documento cita um pedido; pela POL-07, seção 2.1, "
+        "o fornecedor tem cadastro.",
+        "Pela POL-03, o documento cita um pedido; pela POL-07, seção 2.1, o "
+        "fornecedor tem cadastro.",
+        # A part that names two policies
+        "Pela POL-03, seção 2.1, o documento cita um pedido; pela POL-07 e a POL-03, "
+        "seção 3.2, o fornecedor tem cadastro.",
+        # Not the shape: no "Pela" first, or no ";" between the parts
+        "A POL-03, seção 2.1, o documento cita um pedido; pela POL-07, seção 3.2, o "
+        "fornecedor tem cadastro.",
+        "Pela POL-03, seção 2.1, o documento cita um pedido, pela POL-07, seção 3.2, "
+        "o fornecedor tem cadastro.",
+    ],
+)
+def test_a_section_of_two_policies_is_refused_in_any_other_shape(text: str) -> None:
+    assert judge(text) == CITATION
