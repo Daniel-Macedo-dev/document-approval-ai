@@ -314,7 +314,7 @@ For K4 and K6, a case belongs to an order when it names that order (also when it
 
 **Choice:** no number is `cannot_check`, because there is nothing to compare; two numbers are `fail`, because POL-02 2.1 allows one.
 **Rounding:** none. **Policy:** POL-02 2.1 to 2.3.
-**Screen:** expected "one open order of this supplier"; found the number(s), the order's supplier and status; difference "not found", "closed", "cancelled", "other supplier" or "more than one order"; rule POL-02 2.2.
+**Screen:** expected "one open order of this supplier"; found the number(s), the order's supplier and status; difference "not found", "closed", "cancelled", "other supplier" or "more than one order"; rule POL-02 2.2, or 2.1 for "more than one order".
 
 **Worked sum:** the invoice names PO-4471. The ERP has PO-4471, open, of Metalúrgica Fictícia do Vale Ltda. Orders named: 1. **pass**.
 **Turns:** PO-4471 → PO-4472, which does not exist → **fail**.
