@@ -49,6 +49,7 @@ jobs:
       - run: bash scripts/check.sh client
       - run: bash scripts/check.sh flow
       - run: bash scripts/check.sh data
+      - run: bash scripts/check.sh evals
 
   browser:
     if: github.event_name == 'pull_request'

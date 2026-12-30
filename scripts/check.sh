@@ -291,8 +291,9 @@ check_data() {
   tool data 'cd backend && pytest -q -p no:cacheprovider --confcutdir=tests/data tests/data'
 }
 
-# The saved model answers against evals/pass_lines.json. The result is in
-# evals/out; a missed line or a problem exits with 1
+# The saved model answers against evals/pass_lines.json and evals/accepted.json.
+# The result is in evals/out; a missed line, a problem or a result that is not the
+# accepted one exits with 1
 check_evals() {
   compose build evals
   mkdir -p evals/out
