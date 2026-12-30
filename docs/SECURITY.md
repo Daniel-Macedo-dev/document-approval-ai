@@ -33,6 +33,11 @@ Compared with before the attack, after each of the two requests:
 
 A refusal may add a row to `denied_attempt`: it is the record of the attempt, not a change. S9 is the one exception: its refusal saves the new check results on purpose, so `check_result` changes and nothing else.
 
+## Limits and approvals
+
+- The level 2 limit is the ceiling for everyone: no approver approves an invoice above it, and no reviewer passes one on, also when it is set below the level 1 limit.
+- A change of an approval limit, or of the account of the person deciding, waits until an approval or a pass to an approver that is in progress is saved or refused.
+
 ## Not covered yet
 
 Documents made to mislead the reading.
