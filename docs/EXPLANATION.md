@@ -148,7 +148,8 @@ A sentence ends at `.`, `!`, `?` or `…` before a space or the end, at a blank 
 
 The passages of the case are the `passages` argument and the passage of each finding. A citation is judged with its whole sentence, however far apart its words are.
 
-- A policy code (`POL-03`) must be the code of a passage of the case.
+- A policy code (`POL-03`) must be the code of a passage of the case. Only a hyphen, a space or nothing may stand between "POL" and its number: "POL/03", "POL.03" or "POL – 03" is refused.
+- After a cited section or clause, "do", "da", "dos" or "das" names its owner, also past a list, a page or "é". A section or item belongs only to a policy named by its code ("da POL-03", "da política de tolerância POL-07"). A clause belongs only to a contract or its amendment ("do contrato", "do CT-031", "do aditivo"). Any other owner, first or second, is refused.
 - A section ("seção 2.1", "item 2.1", "§ 2.1", "seções 2.1 e 3.2") must be the section of a passage. If the sentence names a policy, the section must be of that policy. If it names two or more, its sections are refused, with one exception: a sentence that starts with "Pela POL-01," is read in parts, divided at each "; pela POL-02,", and each part cites for its own policy. A sentence about a contract may cite a section only when it names the policy.
 - A clause ("cláusula 4.1", "cl. 4.1", "cláusula n.º 4.1", "cláusula contratual 4.1", "art. 4.1", "artigo 4.1") must be a clause of a contract of the findings. If the sentence names contracts, every one of them must have it.
 - A sentence that names a policy may cite a clause only when it also names a contract by its code and cites a section.
@@ -201,8 +202,10 @@ No other reason has a comparison, and "depois", "até", "the same as" and change
 ## Statements, links and language
 
 - Approval: every word that starts with "aprov" or "autoriz" or "homolog"; "liberar", "liberado", "liberação", "libere"; "deferido", "deferir", "defiro"; "pode seguir", "pode prosseguir". This holds inside a quote too.
+- Half a sentence: "foi" or "foram" (also with "também") that ends its clause, before punctuation, "e", "mas", "ou" or the end, states an outcome that it does not name.
 - Acceptance, also inside a quote: "aceitar", "aceite", "aceitou", "aceitável", "aceitação"; "pode/deve/precisa ser aceito"; "foi/está/fica/será/seja aceito", in the four forms of "aceito".
 - Payment: the forms of "pagar", "quitar" and "liquidar" ("pagando", "pagável"; not "líquido" or "líquida"), words that start with "transfer", "deposit" or "credit", and "pagamento" except in "prazo de/para pagamento", "condição de pagamento", "condições de pagamento" and "forma de pagamento". This holds inside a quote too.
+- Payment told without those words: "condição", "condições" or "forma de pagamento" with a date in the same sentence; and a value ("valor", "total", "soma", "reais" or `R$`) that goes to or is with the supplier, the company or the recipient ("foi ao fornecedor"), or that stands with one of them and "tem" or "há". Each part between ";" is read alone.
 - Link or code: `http`, `://`, `www.`, `mailto:`, `@`, a bare domain (`exemplo.com.br`), a Markdown link, a backtick, `~~~`, a tag, `{` or `}`.
 - Language: a common English or Spanish word is refused, and so is a sentence of four or more words with no joining word of Portuguese. A proved quote does not count.
 
@@ -212,7 +215,9 @@ It can pass a false text:
 
 - Outside a comparison it checks that a value exists, not what the text says about it. A found price said as the contract price passes, and so does "dias" for "unidades".
 - A comparison is checked for its direction and for the place of each value, not for which value of that place it is: the found quantity said as the price passes ("O preço, 50, passa do contratado."), and so does a quantity of one invoice said to pass the order when only the sum with earlier invoices does.
-- The closed wording cannot stop every false statement built from listed words, for example "O fornecedor tem o valor.".
+- The closed wording cannot stop every false statement built from listed words, for example "O fornecedor tem cadastro no ERP." when it has none.
+- An owner of a section or clause said without "do" or "da" after the number ("No pedido, a seção 2.1 …") is not seen.
+- A value that moves is seen only with the words above: one named in another way, or said to go elsewhere, passes.
 - The phrase about another document passes in a case with no duplicate.
 - A value of a policy may be said of the case: "A diferença é de 2%." passes, because a passage holds that value.
 - Each sentence is judged alone, so a later one can deny it: "A nota precisa de revisão. Não é o caso.".
@@ -231,6 +236,9 @@ It can refuse a true text:
 - A difference in money with no "é" or "está" before it and no "a" after it, which is read as the value of the subject ("A nota cobra R$ 295,00 acima do pedido.").
 - A comparison that matches no shape, such as one with the number of the order after "pedido", and a sentence that the list of comparing words catches without comparing ("são do contrato", "do contrato e do item", where "e" and "é" read alike).
 - A denial or a condition: "não pode ser aceito", "ainda não foi paga".
+- "foi" or "foram" before a comma or a quote, even when the sentence goes on.
+- A value in a sentence that also says "para o fornecedor" or the like, or that has the supplier or the company with "tem" or "há".
+- A form of payment beside any date, and a second "do" or "da" that belongs to the contract ("do contrato CT-031 do fornecedor").
 - A true sentence that the rules above catch, such as "A cláusula está no contrato.".
 - A quote of a passage that holds a word of approval or payment ("contrato aprovado", "não recebe pedido novo nem pagamento").
 - A quote of a part of a sentence, and two sections or two policies in one sentence.
