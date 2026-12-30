@@ -17,7 +17,7 @@ from app.reading import Reading
 from app.statuses import DocumentType
 from tests.flow.story import reading_of
 
-HOLD = os.environ.get("HOLD")  # "read", "post", "before_write" or "written"
+HOLD = os.environ.get("HOLD")  # "read", "check", "post", "before_write" or "written"
 SECONDS = float(os.environ.get("HOLD_SECONDS", "300"))
 
 
@@ -29,11 +29,24 @@ async def reached(point: str) -> None:
         await asyncio.sleep(SECONDS)
 
 
-async def read_document(content: bytes, type: DocumentType) -> Reading:  # noqa: ARG001
+real_read = reading.read_document
+
+
+async def read_document(content: bytes, type: DocumentType) -> Reading:
     await reached("read")
+    if type == DocumentType.delivery_sheet:  # read by code, with no model
+        return await real_read(content, type)
     if type == DocumentType.contract:  # a number that no stored contract has
         return reading_of("contracts/ct-01", number="CT-032")
     return reading_of("inv-12")
+
+
+real_check = graph.check
+
+
+def check(state: graph.State, *, retry_erp: bool = False) -> None:
+    asyncio.run(reached("check"))  # the reading is committed
+    real_check(state, retry_erp=retry_erp)
 
 
 real_post = graph.post
@@ -60,7 +73,8 @@ async def call(tool: str, /, **arguments: Any) -> Any:
 
 async def main() -> None:
     reading.read_document = read_document
-    graph.post = post  # build() takes the step from the module each time
+    graph.check = check  # build() takes each step from the module each time
+    graph.post = post
     erp.call = call
     async with tasks.app.open_async():
         # The job rows stay, so that a test can see how often a job ran
