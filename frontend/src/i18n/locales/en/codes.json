@@ -43,7 +43,7 @@
     "above_limit": "The total is over your approval limit",
     "data_changed": "The data changed. Check the new values",
     "erp_unavailable": "The ERP did not answer. Try again",
-    "has_history": "This user has a history and cannot be deleted. Switch the account off instead.",
+    "has_history": "This user has a history and cannot be deleted. Edit the user and untick “Is active?” instead.",
     "not_allowed": "You are not allowed to do this",
     "not_found": "Document not found",
     "not_implemented": "This function is not ready yet",
