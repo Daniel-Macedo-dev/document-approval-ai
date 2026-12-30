@@ -170,7 +170,7 @@ They were measured and missed.
 - **Sheets, the 15 values left out.** 13 supplier CNPJ and 2 buyer CNPJ. None is a wrong value shown as right. No check objects to their absence.
 - **Sheets, good ones held.** `ent-02` and `ent-04`, both by the unclear order number (K2, K4, K7).
 - **Contracts, critical fields.** 47 of the 49 misses are in the 5 amendments, which no code reads yet. The other 2 are the payment term of `ct-03` and `ct-12`, which also hold these two documents (K8).
-- **Contracts, all fields.** 112 of the 186 misses are the clause of a price line, which is not read yet; the other 74 are the fields of the amendments, besides the 2 payment terms.
+- **Contracts, all fields.** 112 of the 186 misses are the clause of a price line, which is not read yet; the other 74 are 72 fields of the amendments and the 2 payment terms.
 - **Contracts, good ones held.** The 5 amendments and `ct-03` and `ct-12`.
 
 ### What these counts do not prove

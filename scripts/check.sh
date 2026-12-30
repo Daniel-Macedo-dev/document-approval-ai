@@ -190,7 +190,7 @@ start_app() {
   compose up -d --wait backend worker erp
 }
 
-# The approved contract that the path test needs: nothing reads contracts yet
+# The approved contract that the path test needs: that test sends only invoices
 seed_story() {
   compose exec -T backend python - <frontend/tests/seed_story.py
 }
