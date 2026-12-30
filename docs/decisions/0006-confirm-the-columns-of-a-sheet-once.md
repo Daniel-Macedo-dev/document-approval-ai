@@ -19,16 +19,15 @@ Code proposes, a person confirms once. A layout is known by the titles of its co
 What is built today:
 
 - Code proposes the columns from the header ([`header.py`](../../backend/app/reading/header.py)) and reads the lines from them. No line and no quantity comes from a model.
-- A table for confirmed layouts exists.
+- A table for confirmed layouts exists, and the checks use it. No quantity of a sheet counts before its columns are confirmed: the check of quantities cannot check, and the sheet waits for review.
 
 What is not built:
 
 - There is no screen to confirm the columns, and the API route for it answers "not built".
-- No check asks whether the columns were confirmed. A sheet read with proposed columns can pass its checks and wait for approval without a person having looked at them.
 
 What was measured ([DATA.md](../DATA.md#delivery-sheets)): on the 15 test sheets, without a model, 45 of 45 column letters and 15 of 15 header rows are right, and no wrong one is given. These sheets were used to write the words that code knows, so the counts say nothing about a sheet of another form.
 
 ## Consequences
 
-- Once built, the first sheet of each new layout waits for a person.
-- Under a layout that nobody tried, code can still propose a wrong quantity column. Until the confirmation is built, the person who approves has to check this in the sheet itself.
+- The first sheet of each new layout waits for a person. Until the confirmation is built, every sheet waits.
+- Under a layout that nobody tried, code can still propose a wrong quantity column, so the person who confirms has to check it against the sheet itself.
