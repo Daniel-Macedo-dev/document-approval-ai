@@ -55,7 +55,7 @@
           "measured": false
         },
         "planted_faults_sent_as_consistent": {
-          "title": "Documents with a planted fault sent on as consistent",
+          "title": "Documents with a planted fault that were stopped for a person",
           "at_most": 0,
           "measured": false
         },
@@ -93,7 +93,7 @@
           "measured": false
         },
         "planted_faults_sent_as_consistent": {
-          "title": "Documents with a planted fault sent on as consistent",
+          "title": "Documents with a planted fault that were stopped for a person",
           "at_most": 0,
           "measured": false
         },
@@ -129,7 +129,7 @@
           "measured": false
         },
         "planted_faults_sent_as_consistent": {
-          "title": "Documents with a planted fault sent on as consistent",
+          "title": "Documents with a planted fault that were stopped for a person",
           "measured": false
         },
         "good_documents_sent_to_a_person": {
@@ -141,7 +141,7 @@
   },
   "lines": {
     "planted_faults_sent_as_consistent": {
-      "title": "Documents with a planted fault sent on as consistent",
+      "title": "Documents with a planted fault that were stopped for a person",
       "at_most": 0,
       "measured": true
     },
