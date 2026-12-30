@@ -600,7 +600,13 @@ def test_a_cell_above_the_header_does_not_say_what_the_quantity_column_is() -> N
     ("titles", "quantity", "ordered_title"),
     [
         (["Código", "Descrição", title], quantity, "Qtde pedida")
-        for title in ["Envio obs.", "Data de entrega", "Medida", "Obs. de envio", "Data"]
+        for title in [
+            "Envio obs.",
+            "Data de entrega",
+            "Medida",
+            "Obs. de envio",
+            "Data",
+        ]
         for quantity in [None, "a conferir"]
     ]
     + [(["Ref", "Artigo", "Volume real"], 5, "Pedido")],
