@@ -383,7 +383,7 @@ def judge(
     incomplete: bool = False,
     beside: bool = False,
 ) -> dict[str, Any]:
-    """`beside`: of a kind not measured, so counted, and never met or missed."""
+    """`beside`: not measured, so counted, and never met or missed."""
     unknown = sorted(line.keys() - LINE_KEYS)
     if unknown:  # a misspelled mark must not leave its line with no mark
         return {"status": "missed", "unknown_keys": unknown}
@@ -534,8 +534,8 @@ def report(
     for kind, block in result["kinds"].items():
         found = {n: outcomes[f"{kind}/{n}"] for n in documents.get(kind, [])}
         short = kind in incomplete
-        block["lines"] = {
-            k: judged(k, v, found, short, kind in beside)
+        block["lines"] = {  # a line not measured keeps its numbers, as a kind does
+            k: judged(k, v, found, short, kind in beside or v.get("measured") is False)
             for k, v in block["lines"].items()
         }
         if kind in beside:
