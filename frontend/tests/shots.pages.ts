@@ -5,13 +5,17 @@ import {
   answers,
   approvedAs,
   changed,
+  columnsConfirmed,
+  columnsNoSupplier,
   decidedAs,
   missingId,
   serve,
+  serveColumns,
   serveDecisions,
   serveMissing,
   sheets,
   toApprove,
+  toConfirm,
   toDecide,
   toReview,
 } from "./answers/cases"
@@ -345,6 +349,30 @@ const refused = async (page: Page) => {
   await expect(page.getByRole("alert")).toContainText("foi recusado")
 }
 
+// A sheet as a person of a role opens it. With "confirm", after the press on the
+// button, and the words that show what became of it
+const columns =
+  (
+    answer: Case,
+    role: "reviewer" | "sender",
+    decide?: (route: Route, now: { answer: Case }) => unknown,
+    text?: string,
+  ) =>
+  async (page: Page) => {
+    const now = { answer }
+    await serveColumns(page, now, (route) => decide?.(route, now))
+    await serveUser(page, role)
+    await caseOpened(page, answer)
+    await see(page, "Colunas desta planilha")
+    if (decide) await press(page, "Confirmar colunas")
+    if (text) await see(page, text)
+  }
+
+const columnsChanged = (route: Route, now: { answer: Case }) => {
+  now.answer = columnsConfirmed
+  return refuse(route, "data_changed")
+}
+
 type Go = (page: Page) => Promise<unknown>
 
 // The one list of captures (page, state, role, how to reach it): a new screen
@@ -462,6 +490,53 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["document", "sheet-unclear", "admin", casePage(sheets.unclear)],
   ["document", "sheet-no-line", "admin", casePage(sheets.empty)],
   ["document", "sheet-long", "admin", casePage(sheets.long)],
+  ["document", "columns-proposal", "admin", columns(toConfirm, "reviewer")],
+  [
+    "document",
+    "columns-sending",
+    "admin",
+    columns(toConfirm, "reviewer", () => {}, "Confirmando…"),
+  ],
+  [
+    "document",
+    "columns-refused",
+    "admin",
+    columns(
+      toConfirm,
+      "reviewer",
+      (route) => refuse(route, "not_allowed"),
+      "Estas colunas não podem ser confirmadas. Devolva a planilha ou encaminhe-a com um motivo.",
+    ),
+  ],
+  [
+    "document",
+    "columns-data-changed",
+    "admin",
+    columns(
+      toConfirm,
+      "reviewer",
+      columnsChanged,
+      "Colunas confirmadas: código A, descrição B, quantidade C.",
+    ),
+  ],
+  [
+    "document",
+    "columns-no-supplier",
+    "admin",
+    columns(columnsNoSupplier, "reviewer"),
+  ],
+  [
+    "document",
+    "columns-confirmed",
+    "admin",
+    columns(columnsConfirmed, "reviewer"),
+  ],
+  [
+    "document",
+    "columns-not-reviewer",
+    "admin",
+    columns(sheets.waiting, "sender"),
+  ],
   ["queue", "full", "admin", queue(full, "Nota fiscal 000810")],
   ["queue", "edges", "admin", queue(edges, "Nota fiscal 000827")],
   ["queue", "empty", "admin", queue(empty, "Nenhum documento na fila")],
