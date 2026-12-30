@@ -52,9 +52,14 @@ def total_as_read(reading: Reading) -> Decimal | None:
 
 
 def _above(session: Session, total: Decimal | None, level: int | None) -> bool:
-    """Above the limit of this level. Without a limit, everything is."""
-    limit = session.get(PolicyLimit, f"APPROVAL_LIMIT_LEVEL_{level}")
-    return limit is None or (total is not None and total > limit.value)
+    """Above the limit of this level, or above that of level 2, the ceiling for
+    everyone (POL-08 2.3). Without either limit, everything is.
+    """
+    own = session.get(PolicyLimit, f"APPROVAL_LIMIT_LEVEL_{level}")
+    ceiling = session.get(PolicyLimit, "APPROVAL_LIMIT_LEVEL_2")
+    if own is None or ceiling is None:
+        return True
+    return total is not None and total > min(own.value, ceiling.value)
 
 
 def _safe_payable(
