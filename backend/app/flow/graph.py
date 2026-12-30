@@ -31,12 +31,13 @@ from app.core.config import settings
 from app.core.db import engine
 from app.decisions.rules import total_as_read
 from app.explanation import explain
+from app.explanation.model import by_model
 from app.flow import erp
 from app.flow.facts import gather
 from app.flow.store import record_checks, run_checks, save_reading, stored_reading
 from app.flow.view import case_checks, for_every_reader
-from app.models import Document, Run, WorkCase, get_datetime_utc
-from app.reading import Reading
+from app.models import Document, ModelCall, Run, WorkCase, get_datetime_utc
+from app.reading import Reading, ReadingCall
 from app.statuses import CaseStatus, DocumentType, RunStatus, change_status
 
 logger = logging.getLogger(__name__)
@@ -105,24 +106,54 @@ def check(state: State, *, retry_erp: bool = False) -> None:
         session.commit()
 
 
+def _unexplained(
+    session: Session, case_id: uuid.UUID, *, lock: bool = False
+) -> Run | None:
+    """The run of a waiting case that was not asked why it waits."""
+    case = session.get_one(WorkCase, case_id, with_for_update=lock)
+    if case.status not in WAITING or not case.current_run_id:
+        return None
+    run = session.get_one(Run, case.current_run_id)
+    return run if run.explanation is None else None
+
+
 def explain_step(state: State) -> None:
-    """Stores why the case waits, when that can be said. The route is committed."""
-    with Session(engine) as session:
-        # Locked until the commit: a second worker then finds the text, and
-        # save_checks cannot replace the results that the text is made from
-        case = session.get_one(
-            WorkCase, uuid.UUID(state["case_id"]), with_for_update=True
-        )
-        if case.status not in WAITING or not case.current_run_id:
+    """Stores why the case waits, when that can be said. The route is committed.
+
+    The text is made with no lock and no open transaction, as the model may take
+    minutes. It is stored only if it still tells what the case holds, and only one
+    of the workers that made one stores it.
+    """
+    case_id = uuid.UUID(state["case_id"])
+    while True:
+        with Session(engine) as session:
+            run = _unexplained(session, case_id)
+            if not run:
+                return
+            run_id = run.id
+            checks = for_every_reader(session, case_checks(session, run_id))
+        explanation = explain(checks)
+        call: ReadingCall | None = None
+        if explanation and settings.EXPLANATION_BY_MODEL:
+            explanation, call = by_model(checks, explanation)
+        with Session(engine) as session:
+            run = _unexplained(session, case_id, lock=True)
+            if not run:
+                return
+            # New results came while the text was made: it is made again
+            if run.id != run_id or checks != for_every_reader(
+                session, case_checks(session, run_id)
+            ):
+                continue
+            # {} says that nothing can be said; NULL, that these results were not asked
+            run.explanation = explanation.model_dump(mode="json") if explanation else {}
+            session.add(run)
+            if call:
+                session.add(
+                    ModelCall(run_id=run_id, cost=Decimal(0), **call.model_dump())
+                )
+            session.commit()
             return
-        run = session.get_one(Run, case.current_run_id)
-        if run.explanation is not None:
-            return
-        explanation = explain(for_every_reader(session, case_checks(session, run.id)))
-        # {} says that nothing can be said; NULL, that these results were not asked
-        run.explanation = explanation.model_dump(mode="json") if explanation else {}
-        session.add(run)
-        session.commit()
 
 
 def wait(state: State) -> None:
