@@ -207,7 +207,7 @@ The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`,
 
 ### Files that are refused
 
-The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. The worker reads a sheet by code. The model is asked only for a supplier name that code leaves missing, never for a quantity, and never when the columns are given. No quantity counts before [the columns are confirmed](#columns-of-a-delivery-sheet).
+The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. The worker reads a sheet by code. The model is asked only for a supplier name, a sheet number, an order number or a delivery date that code leaves missing, never for a quantity, and never when the columns are given. No quantity counts before [the columns are confirmed](#columns-of-a-delivery-sheet).
 
 A refused file is answered 403 `unsafe_file`. It makes no case and it is not stored. An upload that the database cannot record, such as one whose account was deleted meanwhile, is answered 403 `not_allowed`, also with no case and no new file. `detail` of `unsafe_file` is one of:
 
