@@ -83,12 +83,14 @@ A sheet is not a PDF, so the lines that were read stand where the paper would, w
 
 - A bar at the bottom of the evidence column, in view while the column scrolls. What takes the focus or is selected is never left under it.
 - It shows only the actions the server allows. With none there is no bar; what has just happened may stay.
-- Beside the one filled button: the supplier, and the total that will be posted (only an invoice has one).
-- What happened is said in the bar, with an icon, in neutral colours. With no answer from the server it says neither that it failed nor that it worked: the case is loaded again, and only then is the button offered; the bar names the status the case has.
-- An approval is only of values the person had in front of them before the press. The second click of a double click sends nothing, and a case that may be approved is not loaded again by coming back to the tab or to the network.
-- A case opened again shows the values kept from before, and offers the button only when the fresh ones are there.
-- When the values on the screen are no longer the ones the person had, however they arrived, the bar says that the data changed, also with no action to offer. Not while an approval is being posted.
-- When the button that was pressed goes and comes back, the focus is on what happened, not on the button. It moves there once for each decision or retry, never again at a later load.
+- "Reject" and "Send back" are outline, neutral buttons. The one filled button is at the right: "Approve", or "Pass to approver" for a reviewer, when offered. No green or red.
+- Beside the buttons: the supplier, and the total (only an invoice has one). On a phone the buttons go under them.
+- Every action but "Approve" asks for a reason in a dialog titled with the action and the document. Spaces are no reason. The text is kept until a decision is recorded, also after a refusal or no answer.
+- What happened is said in the bar, with an icon, in neutral colours. With no answer from the server it says neither that it failed nor that it worked: the case is loaded again, and only then are the buttons offered; the bar names the status the case has.
+- A decision is only about values the person had in front of them: at the press to approve, or when the dialog opened. The second click of a double click sends nothing, and a case that may be decided is not loaded again by coming back to the tab or to the network.
+- A case opened again shows the values kept from before, and offers the buttons only when the fresh ones are there.
+- When the values on the screen are no longer the ones the person had, however they arrived, the bar says that the data changed, also with no action to offer. Not once the case is decided, nor right after this screen passed it to the approver.
+- When the button that was pressed goes, even if it comes back, the focus is on what happened, not on the button. It moves there once for each decision or retry, never again at a later load.
 
 ## Words
 
