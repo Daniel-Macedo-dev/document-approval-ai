@@ -11,9 +11,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import psycopg
 import pytest
-from mcp import Client
+from mcp.shared.exceptions import MCPError
 from sqlalchemy import make_url
 
 from app.core.config import settings
@@ -25,6 +26,7 @@ from tests.utils.erp import (
     ErpServer,
     bounded,
     erp_database,
+    erp_session,
     running_erp,
 )
 
@@ -117,7 +119,7 @@ def call_tools(*calls: tuple[str, dict[str, Any]]) -> list[Any]:
     """The results of the tools, called one after the other."""
 
     async def call_each() -> list[Any]:
-        async with Client(URL) as client:
+        async with erp_session() as client:
             return [await client.call_tool(*call) for call in calls]
 
     return bounded(lambda: asyncio.run(call_each()))
@@ -139,13 +141,17 @@ def payables() -> list[tuple[Any, ...]]:
         ).fetchall()
 
 
-@pytest.mark.usefixtures("erp_server")
-def test_the_erp_server_names_five_tools() -> None:
+def listed_tools(key: str = settings.ERP_WRITE_KEY) -> list[Any]:
     async def list_tools() -> list[Any]:
-        async with Client(URL) as client:
+        async with erp_session(key) as client:
             return (await client.list_tools()).tools
 
-    tools = bounded(lambda: asyncio.run(list_tools()))
+    return bounded(lambda: asyncio.run(list_tools()))
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_the_erp_server_names_five_tools() -> None:
+    tools = listed_tools()
 
     assert {tool.name: set(tool.input_schema["properties"]) for tool in tools} == {
         name: set(arguments) for name, arguments in CALLS.items()
@@ -240,11 +246,7 @@ def test_a_name_that_two_suppliers_share_is_null() -> None:
 
 @pytest.mark.usefixtures("erp_server")
 def test_the_supplier_tool_says_when_a_name_answers_null() -> None:
-    async def list_tools() -> list[Any]:
-        async with Client(URL) as client:
-            return (await client.list_tools()).tools
-
-    tools = bounded(lambda: asyncio.run(list_tools()))
+    tools = listed_tools()
     description = next(t.description for t in tools if t.name == "get_supplier")
 
     assert "exactly one" in " ".join((description or "").split())
@@ -276,7 +278,7 @@ def test_the_write_key_alone_makes_the_payable_one() -> None:
 @pytest.mark.usefixtures("erp_server")
 def test_two_calls_at_once_with_one_key_make_one_payable() -> None:
     async def create() -> Any:
-        async with Client(URL) as client:
+        async with erp_session() as client:
             return await client.call_tool("create_payable", CALLS["create_payable"])
 
     async def create_two() -> list[Any]:
@@ -470,8 +472,10 @@ def wide_log(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def server_log(capfd: pytest.CaptureFixture[str]) -> str:
-    """What the server logged, which never holds the write key or a CNPJ."""
+    """What the server logged: no access key, write key of a payable or CNPJ."""
     log = " ".join(capfd.readouterr().err.split())
+    assert settings.ERP_READ_KEY not in log
+    assert settings.ERP_WRITE_KEY not in log
     assert CALLS["create_payable"]["write_key"] not in log
     assert SUPPLIER not in log
     return log
@@ -563,3 +567,158 @@ def test_a_key_that_exists_with_other_data_changes_nothing(
     if differs:
         warning = f"payable {created['payable_id']} already exists with another"
         assert f"{warning} {differs}" in log
+
+
+READING_TOOLS = set(CALLS) - {"create_payable"}
+
+
+@pytest.mark.parametrize(
+    ("method", "params"),
+    [
+        ("tools/list", {}),
+        (
+            "tools/call",
+            {"name": "create_payable", "arguments": CALLS["create_payable"]},
+        ),
+    ],
+    ids=["list", "create"],
+)
+def test_a_request_without_a_valid_key_is_refused_and_logged(
+    capfd: pytest.CaptureFixture[str],
+    wide_log: None,  # noqa: ARG001
+    erp_server: ErpServer,
+    method: str,
+    params: dict[str, Any],
+) -> None:
+    # No key, another key, a key with more letters and a key without "Bearer"
+    refused: list[dict[str, str]] = [
+        {},
+        {"Authorization": "Bearer wrong-key"},
+        {"Authorization": f"Bearer {settings.ERP_WRITE_KEY}x"},
+        {"Authorization": settings.ERP_WRITE_KEY},
+    ]
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+    erp_server.stop()
+    erp_server.start()
+
+    with httpx2.Client(timeout=10) as http:
+        responses = [http.post(URL, json=body, headers=sent) for sent in refused]
+
+    assert [response.status_code for response in responses] == [401] * len(refused)
+    assert not any(settings.ERP_WRITE_KEY in response.text for response in responses)
+    log = server_log(capfd)
+    assert log.count("refused") == len(refused)  # one line for each
+    assert "wrong-key" not in log
+    assert payables() == []
+
+
+@pytest.mark.usefixtures("erp_server")
+def test_the_read_key_sees_only_the_four_reading_tools() -> None:
+    assert {tool.name for tool in listed_tools(settings.ERP_READ_KEY)} == READING_TOOLS
+    assert {tool.name for tool in listed_tools()} == set(CALLS)
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("create_payable", CALLS["create_payable"]),
+        ("create_payable", CALLS["create_payable"] | {"amount": "NaN"}),
+        ("create_payable", {}),
+        # A name is the caller's text: it can be anything, also a key
+        (settings.ERP_WRITE_KEY, {}),
+    ],
+    ids=["valid", "bad-amount", "no-arguments", "unknown-tool"],
+)
+def test_the_read_key_calls_nothing_but_the_reading_tools(
+    capfd: pytest.CaptureFixture[str],
+    wide_log: None,  # noqa: ARG001
+    erp_server: ErpServer,
+    tool: str,
+    arguments: dict[str, Any],
+) -> None:
+    async def refusal() -> str:
+        async with erp_session(settings.ERP_READ_KEY) as client:
+            try:
+                result = await client.call_tool(tool, arguments)
+            except MCPError as error:
+                return error.message
+            raise AssertionError(f"not refused: {result}")
+
+    erp_server.stop()
+    erp_server.start()
+
+    message = bounded(lambda: asyncio.run(refusal()))
+
+    assert message == "this key may only read"
+    log = server_log(capfd)
+    assert log.count("refused") == 1
+    assert payables() == []
+
+
+@pytest.mark.parametrize("tool", list(CALLS))
+@pytest.mark.usefixtures("erp_server", "erp_url")
+def test_the_client_sends_the_write_key_only_to_create_payable(
+    monkeypatch: pytest.MonkeyPatch, tool: str
+) -> None:
+    sent: set[str | None] = set()
+    send = httpx2.AsyncClient.send
+
+    async def watched(
+        self: httpx2.AsyncClient, request: httpx2.Request, **options: Any
+    ) -> httpx2.Response:
+        sent.add(request.headers.get("authorization"))
+        return await send(self, request, **options)
+
+    monkeypatch.setattr(httpx2.AsyncClient, "send", watched)
+
+    call_erp(tool, **CALLS[tool])
+
+    key = settings.ERP_WRITE_KEY if tool == "create_payable" else settings.ERP_READ_KEY
+    assert sent == {f"Bearer {key}"}
+
+
+@pytest.mark.parametrize(
+    ("read", "write"),
+    [
+        (None, "only-write-key"),
+        ("", "only-write-key"),
+        (" \t ", "only-write-key"),
+        ("only-read-key", None),
+        ("only-read-key", ""),
+        ("only-read-key", "  "),
+        ("one-key-for-both", "one-key-for-both"),
+        ("one-key-for-both", "one-key-for-both "),
+    ],
+    ids=repr,
+)
+def test_the_erp_server_does_not_start_without_two_different_keys(
+    read: str | None, write: str | None
+) -> None:
+    keys = {"ERP_READ_KEY": read, "ERP_WRITE_KEY": write}
+    env = {name: value for name, value in os.environ.items() if name not in keys}
+    env |= {name: value for name, value in keys.items() if value is not None}
+    with socket.create_server(("127.0.0.1", 0)) as database:
+        # libpq would connect here instead of the address of erp-db
+        env |= {
+            "PGHOSTADDR": "127.0.0.1",
+            "PGPORT": str(database.getsockname()[1]),
+            "ERP_DB_PASSWORD": ERP_PASSWORD,
+        }
+        finished = subprocess.run(
+            [sys.executable, "-m", "erp.server"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        database.setblocking(False)
+        with pytest.raises(BlockingIOError):  # it never asked for the database
+            database.accept()
+
+    output = finished.stdout + finished.stderr
+    assert finished.returncode != 0
+    assert "ERP_READ_KEY and ERP_WRITE_KEY" in output
+    assert not any(
+        key.strip() in output for key in (read, write) if key and key.strip()
+    )

@@ -60,7 +60,7 @@ The models define these tables, except `activity` and `transaction`, which come 
 | `user` | `email`, `full_name`, `hashed_password`, `is_active`, `created_at`, `role` (who is an administrator, and nothing else says it) and `approval_level` (1 or 2 for an approver, empty for the others) |
 | `document` | `fingerprint`, `type`, `file_name`, `uploaded_by`, `received_at`, `number`, `pages_received`, `pages_read` |
 | `work_case` | `document_id`, `status`, `current_run_id`, and `supplier_cnpj`, `order_number` (normalised) and `total`, copied from the current run when its checks end |
-| `run` | `case_id`, `model`, `prompt_version`, `started_at`, `finished_at`, `status` (`running`, `done`, `model_error`, `reading_error`), `hidden_text` (page and words), `explanation` (`text`, `source`: `model` or `code`, `passages`: the cited ones) |
+| `run` | `case_id`, `model`, `prompt_version`, `started_at`, `finished_at`, `status` (`running`, `done`, `model_error`, `reading_error`), `hidden_text` (page and words), `explanation` (`text`, `source`: `model` or `code`, `passages`: the cited ones; `{}` when nothing can be said) |
 | `extracted_field` | `run_id`, `field`, `original_text`, `value`, `page`, `state` (`found`, `missing`, `unclear`), `boxes` (PDF points) or `cell` (sheet) |
 | `contract_term` | `case_id`, `supplier_cnpj`, `contract_number`, `amendment_number` (0 = original), `item`, `max_price`, `valid_from`, `valid_until`, `payment_term_days`, `clause`, `page` |
 | `policy` | `code`, `version`, `title` |
@@ -143,7 +143,21 @@ The limits of the record:
 
 - The password hash is never recorded, so a change of password alone leaves no line.
 - A `TRUNCATE` leaves no line.
-- The application still connects as the owner of the database, so whoever has that access can change or delete the record. A separate database user is planned.
+- Whoever logs in as the owner of the database can still change or delete the record, or switch it off.
+
+### Database users
+
+The API and the worker log in as `approval_app`, with the password of `APP_DB_PASSWORD`. Only the `prestart` service logs in as the owner of the database (`postgres`, `POSTGRES_PASSWORD`): it runs the migrations, makes the tables of the job queue and of the graph checkpoints, and stores the first data and the vectors of the policy passages.
+
+`approval_app` owns nothing. It reads, inserts, updates and deletes rows of the application's tables, also of those that the owner makes later, except:
+
+- `activity`: it only reads. The database's trigger writes the lines.
+- `transaction`: it reads and inserts, and the database gives each new row the id of the transaction that writes it, so no row can name the author of a later change. It still says who the author of its own transaction is.
+- `alembic_version`: it only reads.
+
+It cannot empty a table with `TRUNCATE`, change or drop a table, function or trigger, or switch a trigger off.
+
+The migration that makes the user sets its password. A later change of `APP_DB_PASSWORD` does not change it: the owner has to run `ALTER ROLE approval_app PASSWORD`.
 
 ### API
 
@@ -164,7 +178,9 @@ All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and 
 
 **Changing a limit.** A limit changes only together with its sentence. `sentence` is the current one with only the value of this limit changed; only the spaces may differ. The value is written as Brazilians write it: reais with two decimals (`10.000,00`), a percentage as short as it can be (`2` or `2,5`), counts and days as whole numbers (`1.000`). Anything else, and a negative value, is refused (422), and an unknown `code` is `not_found` (404). The change makes a new version of the policy, with the other sections as they were, and keeps the old one. The same change sent again makes no new version. The request calls no model, so the changed sentence has no vector until the next start: until then the policy search does not find it. With `MODEL_MODE=recorded` there is no saved vector for a new sentence, so the search answers "not available", also after a start. At start, a missing limit is added only when the sentence in force holds its starting value; if it does not, the start stops and names the limit and the policy.
 
-**Who may call each route** is one table, `backend/app/api/permissions.py`; "all" above means the four roles. A route with no line in it is refused for everybody. Of the other routes, `POST /login/access-token` and `GET /utils/health-check/` are public. `POST /login/test-token`, `GET`, `PATCH` and `DELETE /users/me`, `PATCH /users/me/password` and `GET /users/{user_id}` are for all, but only an administrator reads another user, and an administrator cannot delete themselves. `GET` and `POST /users/`, and `PATCH` and `DELETE /users/{user_id}`, are for the administrator. A call that the table refuses, and a read of another user by someone who is not an administrator, are kept in `denied_attempt`, with the case when the path names one that exists.
+**Who may call each route** is one table, `backend/app/api/permissions.py`; "all" above means the four roles. A route with no line in it is refused for everybody. Of the other routes, `POST /login/access-token` and `GET /utils/health-check/` are public. `POST /login/test-token`, `GET` and `PATCH /users/me`, `PATCH /users/me/password` and `GET /users/{user_id}` are for all, but only an administrator reads another user. `GET` and `POST /users/`, and `PATCH` and `DELETE /users/{user_id}`, are for the administrator. A call that the table refuses, and a read of another user by someone who is not an administrator, are kept in `denied_attempt`, with the case when the path names one that exists.
+
+**Keeping accounts.** The last active administrator always stays: nobody switches off, demotes or deletes their own account, and of two administrators who switch off or demote each other at the same moment, only one succeeds. A user with history cannot be deleted (403 `has_history`), only switched off: history is any row that names the person, such as a document, a decision, a denied attempt, a confirmed sheet layout or a line of the record of changes.
 
 **Who sees which cases.** A sender sees only the cases of the documents they sent; for any other, and for an unknown `id`, the answer is `not_found`. A reviewer, an approver and an administrator see all. In a sender's own case, a K7 finding that names an earlier case they did not send keeps its reason and `found.number`, without `case_id`, `received_at` and `status`; `seen_fingerprint` is the same for everybody. When such a case has the same file, the sender's case view lists no finding that names a case by its number, their own cases included. In the case list, a sender's row with `same_file`, also of their own case, lists `same_number` only when it comes from a payable. When the ERP does not answer, both routes still answer, with `supplier_name` and `payable` null.
 
@@ -223,7 +239,7 @@ A document with dense text can reach the time limit before the page limit, and i
 
 ### ERP tools
 
-The ERP has its own database server (`erp-db`) and user, which the application's database user cannot reach. Its MCP server (`erp`, streamable HTTP at `/mcp`) is the only way in. The API starts without it. Its tables are in [erp/schema.sql](../erp/schema.sql). Money and quantities are text; dates are `YYYY-MM-DD`. The tools answer from tables filled with `data/reference`. The client `app/flow/erp.py` raises `ErpUnavailable` when the ERP does not answer in time or a tool answers with an error.
+The ERP has its own database server (`erp-db`) and user, which the application's database users cannot reach. Its MCP server (`erp`, streamable HTTP at `/mcp`) is the only way in. The API starts without it. Its tables are in [erp/schema.sql](../erp/schema.sql). Money and quantities are text; dates are `YYYY-MM-DD`. The tools answer from tables filled with `data/reference`. The client `app/flow/erp.py` raises `ErpUnavailable` when the ERP does not answer in time or a tool answers with an error.
 
 | Tool | Answer |
 |---|---|
@@ -235,7 +251,7 @@ The ERP has its own database server (`erp-db`) and user, which the application's
 
 `order_number` may be null, in `create_payable` and in a payable, because an invoice without an order number can be approved.
 
-A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. The key is the supplier CNPJ plus the invoice number, and it alone makes sure there is one payable. An empty key, or an `amount` that is not positive with at most 2 decimals, is a tool error. `get_supplier` by name is null unless exactly one normalised name matches. Read and write use different keys; the server does not check them yet. An order never refuses a write: the server only logs a warning when the order of a new payable is not found or is of another supplier, or when a key that exists is sent with another supplier or amount. The server waits 3 s to connect to its database and cancels a statement after 5 s, so a write does not go on past that database limit. The client gives up after 10 s. When opening the session is slow, the write can still end after the client gave up; the same key makes that harmless.
+A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. The key is the supplier CNPJ plus the invoice number, and it alone makes sure there is one payable. An empty key, or an `amount` that is not positive with at most 2 decimals, is a tool error. `get_supplier` by name is null unless exactly one normalised name matches. Every request needs `ERP_READ_KEY` or `ERP_WRITE_KEY` as a bearer token; without one the answer is HTTP 401. The read key lists and calls only the four reading tools; `create_payable` needs the write key. A refusal writes nothing and leaves one warning in the server log, without keys or arguments. An order never refuses a write: the server only logs a warning when the order of a new payable is not found or is of another supplier, or when a key that exists is sent with another supplier or amount. The server waits 3 s to connect to its database and cancels a statement after 5 s, so a write does not go on past that database limit. The client gives up after 10 s. When opening the session is slow, the write can still end after the client gave up; the same key makes that harmless.
 
 ### Reader and checks
 
@@ -245,11 +261,11 @@ A `write_key` that already exists returns the same payable with `created` false,
 - `app/flow/facts.py` gathers the `Facts` of a stored case. `app/flow/store.py` stores a reading and its check results as one run of the case, and gives the case its route. A check of the type that did not run is not a `pass`.
 - `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and waits there. After a `reject` or a `send_back` the graph ends. The approval of a contract or an amendment writes its `contract_term` rows in the transaction of the decision, so they exist once; an approved delivery sheet needs no row, as K4 counts its case. After an approval the graph moves an invoice to `posting`, writes one payable (weekend due dates are paid on Monday) and moves it to `posted`; if the ERP already holds another payable under that write key (other amount, payment date or order number), the worker logs an error and the case stays `posting`. The status of the case, not the last checkpoint, says where a run starts. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and those running for over 30 minutes, and queues a job for a case that has none and is `received`, `reading`, `checking`, `posting` or an `approved` invoice, and for one that is `rejected` or `sent_back`, or an `approved` contract, amendment or delivery sheet, until its graph has ended. So a write that the ERP did not answer is tried again, with the same key and data, until it succeeds. Before an approval, a failed job is retried five times, 10 seconds apart (an ERP that does not answer is a failure too), and then the case goes to `waiting_review`, with every check `cannot_check` unless only the ERP was away. An approved case never goes back to a person. Successful jobs are removed.
 - `bash scripts/check.sh flow` kills workers in the middle of these steps, on real database and ERP containers (`backend/tests/kill`).
-- `app/flow/setup.py` makes the tables of the job queue and of the graph checkpoints at every start, after the migrations.
+- `app/flow/setup.py` makes the tables of the job queue and of the graph checkpoints at every start, after the migrations, as the owner of the database.
 
 ### Settings
 
-`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model: the answers and the vectors of the policy search come from `data/recordings`) and `FILES_DIR` (a volume for the API and the worker). See `.env.example`.
+`APP_DB_PASSWORD` (see "Database users"), `ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model: the answers and the vectors of the policy search come from `data/recordings`) and `FILES_DIR` (a volume for the API and the worker). See `.env.example`. In Compose `ERP_WRITE_KEY` reaches only the `worker` and `erp` services. The ERP server does not start with an empty key or two equal keys.
 
 ### Truth file
 

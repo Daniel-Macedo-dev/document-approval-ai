@@ -1,8 +1,14 @@
 """The database set-up that runs at every start."""
 
+import pytest
 from sqlmodel import create_engine, text
 
 from tests.utils.scratch import alembic, run_python, scratch_database
+
+
+@pytest.fixture(autouse=True)
+def as_the_application() -> None:
+    """In place of the fixture of conftest: only the owner may make a database."""
 
 
 def state(url: str) -> list[object]:
