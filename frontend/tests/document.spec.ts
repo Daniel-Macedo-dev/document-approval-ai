@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
 import type { Case, Reason } from "../src/client"
-import { answers, paper812, paper819, serve } from "./answers/cases"
+import { answers, paper812, paper819, serve, sheets } from "./answers/cases"
 import { expectMarks } from "./utils/marks"
 
 const open = async (page: Page, answer: Case) => {
@@ -451,6 +451,61 @@ test("A server error offers to try again, and then the page opens", async ({
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     answer.document.number!,
   )
+})
+
+test("A delivery sheet marks the cells of a check, and gives its file only when told to", async ({
+  page,
+}) => {
+  const answer = sheets.long
+  let asked = 0
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await serve(page, answer)
+  await page.route("**/api/v1/documents/*/file", async (route) => {
+    asked += 1
+    await held
+    await route.fulfill({ body: "Invented sheet" })
+  })
+  await page.goto(`/cases/${answer.id}`)
+
+  // Item and quantity of line 35, marked on opening with no scroll to them
+  const lines = page.getByRole("table", { name: "Linhas da planilha" })
+  const marked = lines.locator('[aria-current="true"]')
+  await expect(marked).toHaveCount(2)
+  await expect(marked.first()).not.toBeInViewport()
+  await expect(page.locator('dl [aria-current="true"]')).toHaveCount(1)
+  await expect(page.locator("embedpdf-viewer")).toHaveCount(0)
+
+  await lines.getByRole("button", { name: /P-001/ }).press("Enter")
+  await expect(marked).toHaveCount(1)
+  const check = page.getByRole("button", { name: /K4/ })
+  await check.press("Enter")
+  await expect(marked).toHaveCount(2)
+  await expect(marked.first()).toBeInViewport()
+  await expect(check).toBeInViewport()
+
+  const { violations } = await new AxeBuilder({ page })
+    .exclude('[data-testid="user-menu"]')
+    .analyze()
+  expect(
+    violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`),
+  ).toEqual([])
+
+  expect(asked).toBe(0)
+  const saved = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Baixar o arquivo" }).click()
+  await page.getByRole("button", { name: "Baixando…" }).press("Enter")
+  release()
+  expect((await saved).suggestedFilename()).toBe(answer.document.file_name)
+  expect(asked).toBe(1)
+
+  const before = await lines.textContent()
+  await page.reload()
+  await expect(lines).toHaveText(before!)
 })
 
 test("The blocked invoice has no serious accessibility violation", async ({
