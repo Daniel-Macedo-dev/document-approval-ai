@@ -6,7 +6,13 @@ from collections.abc import Iterator
 from app.explanation.claims import _CHUNKS, as_code
 from app.explanation.forms import joined
 from app.explanation.sentences import QUOTE_MARKS, Sentence, sentences
-from app.explanation.vocabulary import JOINING, NOT_APPROVED, PHRASES, WORDS
+from app.explanation.vocabulary import (
+    JOINING,
+    NOT_APPROVED,
+    NOT_KNOWN,
+    PHRASES,
+    WORDS,
+)
 from app.explanation.words import normalise, to_digits
 from app.schemas.cases import Passage
 
@@ -81,7 +87,8 @@ def statements(
 def unlisted(text: str, passages: list[Passage]) -> bool:
     """Whether a word outside the quotes is not part of the closed wording."""
     for left in without_clauses(text, passages):
-        left = PHRASES.sub(_unless_denied, NOT_APPROVED.sub(" ", left))
+        left = NOT_KNOWN.sub(" ", NOT_APPROVED.sub(" ", left))
+        left = PHRASES.sub(_unless_denied, left)
         if re.search(_ALL_CLEAR, left) or set(_words(left)) - WORDS:
             return True
     return False
