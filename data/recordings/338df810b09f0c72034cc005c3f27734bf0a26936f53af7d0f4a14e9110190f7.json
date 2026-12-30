@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"supplier_name\": \"Rolamentos Fictícios Monte Verde Ltda.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T06:44:22.7280815Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 343457500,
+        "load_duration": 3001800,
+        "prompt_eval_count": 259,
+        "prompt_eval_duration": 132935000,
+        "eval_count": 20,
+        "eval_duration": 203965000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"supplier_name\": \"Rolamentos Fictícios Monte Verde Ltda.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T06:44:22.7280815Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 343457500,
+            "load_duration": 3001800,
+            "prompt_eval_count": 259,
+            "prompt_eval_duration": 132935000,
+            "eval_count": 20,
+            "eval_duration": 203965000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c5b1-52eb-74a4-ba5e-8c91ae33e723-0",
+          "usage_metadata": {
+            "input_tokens": 259,
+            "output_tokens": 20,
+            "total_tokens": 279
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

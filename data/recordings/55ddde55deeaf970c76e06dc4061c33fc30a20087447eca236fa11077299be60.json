@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"supplier_name\": \"Metalúrgica Fictícia do Vale Ltda.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T06:44:17.7918011Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 418638800,
+        "load_duration": 2999300,
+        "prompt_eval_count": 270,
+        "prompt_eval_duration": 151084000,
+        "eval_count": 22,
+        "eval_duration": 225687000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"supplier_name\": \"Metalúrgica Fictícia do Vale Ltda.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T06:44:17.7918011Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 418638800,
+            "load_duration": 2999300,
+            "prompt_eval_count": 270,
+            "prompt_eval_duration": 151084000,
+            "eval_count": 22,
+            "eval_duration": 225687000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c5b1-3f58-7391-bd32-82a0716c6bfa-0",
+          "usage_metadata": {
+            "input_tokens": 270,
+            "output_tokens": 22,
+            "total_tokens": 292
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

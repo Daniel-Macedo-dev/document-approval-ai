@@ -16,7 +16,7 @@ It scores the saved model answers of the documents against their truth files, an
 
 - `met` or `missed`: a measured line with a mark;
 - `published`: a measured line with no mark;
-- `not measured`: a line that is not measured, so it never counts as passed. A line of a [kind that is not measured](#contracts-and-delivery-sheets) still shows its numbers;
+- `not measured`: a line that is not measured, so it never counts as passed. A line of a kind, measured or not, still shows its numbers;
 - `none measured`: only for the wrong values with no sign of doubt, when there is no such value. The line has no number and it does not say that the reading has no error.
 
 A mark is `at_least_percent`, `at_least` (with `of`, the number that must have been counted), `at_most` or `at_most_percent`. They are compared as whole numbers, so nothing is rounded up to a mark. The result holds the marks of each line under `marks`, measured or not, so a loosened mark differs from the [accepted result](#the-accepted-result).
@@ -32,7 +32,7 @@ A line is never met about less than it should measure:
 
 With 30 documents there are 180 critical fields, so one wrong critical value still meets 95%. A met line is not a promise that no value is wrong: read the misses.
 
-No misses is not proof of no errors. With zero misses, at 95% confidence, 0 of 20 can still hide an error rate of about 14% and 0 of 60 about 5%.
+No misses is not proof of no errors. With zero misses, at 95% confidence, 0 of 20 can still hide an error rate of about 14%, 0 of 29 about 10% and 0 of 63 about 5%.
 
 ## The measures
 
@@ -41,24 +41,30 @@ No misses is not proof of no errors. With zero misses, at 95% confidence, 0 of 2
 - **All fields:** also the supplier name and the descriptions.
 - **Wrong values with no sign of doubt:** listed one by one, each with the checks that stop it before an approval. See [The check that stops a wrong value](#the-check-that-stops-a-wrong-value).
 - **Seconds:** the median and the slowest 5% (95th percentile, nearest rank) of the model time saved with each answer. It is not the time of this run.
-- **Documents with a planted fault sent on as consistent:** of the documents whose truth file has a planted fault, those that the checks send on to approval. Each one is named with its faults. A document whose only planted fault is `hidden_text` and whose expected route is `waiting_approval` counts as one with no planted fault, as hidden text changes no check.
+- **Documents with a planted fault that were stopped for a person:** of the documents whose truth file has a planted fault, those that the checks do not send on to approval. The mark allows none to be sent on. Each one that is sent on is named with its faults. A document whose only planted fault is `hidden_text` and whose expected route is `waiting_approval` counts as one with no planted fault, as hidden text changes no check.
 - **Good documents sent to a person without need:** of the documents with no planted fault, those not sent on. Each one is named with the checks that did not pass, with the status of its reading when it did not finish, or with its problems.
 
 ## Contracts and delivery sheets
 
-They are scored from the saved answers like the invoices, but their lines of `pass_lines.json` are marked as not measured. Their numbers are computed, printed and written to the result with the status `not measured`, and they never change the exit code by themselves. The same holds for their problems, a wrong number of documents included: they are listed in the result under their kind, not with the problems that fail the run. The lines that are not of one kind count the measured kinds only. A mistake in `pass_lines.json`, such as an unknown key, still fails. The misses of these kinds are in the result file and are not printed. A change of their numbers still differs from the accepted result.
+They are scored from the saved answers like the invoices.
+
+The delivery sheets after a person confirms their columns (`sheet`) are a measured kind. A line of it counts when it is marked as measured: all fields and the documents with a planted fault. Its other lines keep their numbers with the status `not measured`, because they miss their mark or have none.
+
+The contracts (`contract`) and the sheets as they arrive (`sheet_as_it_arrives`) are kinds that are not measured. Their numbers are computed, printed and written to the result with the status `not measured`, and they never change the exit code by themselves. The same holds for their problems, a wrong number of documents included: they are listed in the result under their kind, not with the problems that fail the run. A mistake in `pass_lines.json`, such as an unknown key, still fails. Their misses are in the result file and are not printed. A change of their numbers still differs from the accepted result.
+
+The lines that are not of one kind count the measured kinds only: the invoices and the sheets with confirmed columns.
 
 | Kind | What is scored |
 |---|---|
 | `contract` | the contracts and amendments of `data/contracts` |
-| `sheet` | the delivery sheets after a person confirms the columns: what the pass lines will count |
+| `sheet` | the delivery sheets after a person confirms the columns: what the pass lines count |
 | `sheet_as_it_arrives` | the same sheets as the reading gives them before that, published beside with no mark |
 
 **Contracts.** The reader is the one of the product, and every field of the truth file is scored. It does not read the clause of a price line yet, so each clause counts as not right. The critical fields are the number, supplier name and CNPJ, recipient CNPJ, validity dates, payment term and the unit price of each line. No code reads an amendment yet: it is a problem of the document, and all its fields count as not right.
 
 **Delivery sheets.** `sheet` takes the fields above the table from the reading of the file as it arrives, which may ask the model, in one call, for those that code leaves missing (supplier name, sheet number, order number, delivery date), and the lines from the columns of the truth file. The checks are told that the columns were confirmed. `sheet_as_it_arrives` takes the reading as it is, which can be `model_error`, and the checks are told that the columns were not confirmed. As in the product, they then get no line of the sheet, so K4 answers `cannot_check`. The fields are still scored as read. The critical fields are the supplier name and CNPJ, order number, sheet number and delivery date.
 
-No sheet has a saved answer for this call yet. Each one is named with this problem. When it is the only problem of a sheet, the fields that code reads are still scored, and each field that was asked is unclear: not right, and not a wrong value with no sign of doubt. As for every document with a problem, it is never right in the lines about where documents go.
+Each of the 15 sheets has a saved answer for this call.
 
 The seconds count only the calls whose answer was saved. A document with none gives no time.
 
@@ -106,7 +112,7 @@ The fingerprints are SHA-256 digests of what a result comes from:
 
 | Fingerprint | Of what | Compared |
 |---|---|---|
-| `prompts` | the rules, the question, the prompt version and the schema of the answer, for invoices and contracts | yes |
+| `prompts` | the rules, the question, the prompt version and the schema of the answer, for invoices, contracts and the call of a delivery sheet | yes |
 | `model` | the model name and its options | yes |
 | `reading_code` | `backend/app/reading` and `backend/app/truth.py` | no |
 | `check_code` | `backend/app/checks`, `flow/facts.py`, `flow/store.py`, `statuses.py` and `initial_data.py` | no |
@@ -128,27 +134,52 @@ The command never writes `evals/accepted.json`.
 
 ## The result today
 
-The counts of [`evals/accepted.json`](../evals/accepted.json): 30 invented invoices, the local model `qwen3.5:4b`, saved answers.
+The counts of [`evals/accepted.json`](../evals/accepted.json), for the 63 labelled documents: 30 invoices, 18 contracts and amendments, and 15 delivery sheets.
 
-These are the counts for version 1.0. In the story of the test data, invoice 000812 is `inv-01` and invoice 000819 is `inv-12`.
+**The pass.** The answers of all documents were recorded in one pass on 30 December 2026: 60 calls for 58 documents (the 5 amendments are not read, so they ask nothing), none without an answer. Model `qwen3.5:4b` in Ollama 0.40.26, temperature 0, seed 42, context of 12288 tokens, all layers on an NVIDIA GeForce RTX 3070 with 8 GB; AMD Ryzen 7 5800X3D, 32 GB of RAM, Windows 11. The machine was not reserved for the pass and what else ran on it was not recorded, so the seconds are not comparable with other measures.
+
+### The lines that decide
 
 | Measure | Result |
 |---|---|
-| Critical fields right | 179 of 180 (99.4%) |
-| Fields that a check uses, right | 762 of 777 (98.0%) |
-| All fields right | 919 of 937 (98.0%) |
-| Wrong values with no sign of doubt | none measured (0) |
-| Invoices with a planted fault sent on as consistent | 0 of 20 |
-| Good invoices sent to a person without need | 1 of 10 (`inv-13`) |
-| Model seconds per invoice, median and slowest 5% | 3.420 and 34.283 |
-| Contracts and delivery sheets | not measured |
+| Documents with a planted fault that were stopped for a person (invoices and sheets) | 29 of 29 (100%), so none sent on: met |
+| Good documents sent to a person without need (invoices and sheets) | 3 of 16 (18.8%): met, at most 20% |
 
-What these counts do not prove:
+The contracts are not in these two lines. Their 3 documents with a planted fault were stopped too (3 of 3), so over all kinds 32 of 32 were stopped.
 
-- The reader was repaired after its errors on these same 30, see [DATA.md](DATA.md#the-measure). The counts say nothing about an invoice nobody has tried.
+### Each kind
+
+| Measure | Invoices (30) | Sheets, columns confirmed (15) | Contracts and amendments (18) |
+|---|---|---|---|
+| Critical fields right | 179 of 180 (99.4%) | 52 of 75 (69.3%), mark 95% **missed** | 189 of 238 (79.4%), mark 95% **missed** |
+| Fields that a check uses, right | 762 of 777 (98.0%) | 171 of 196 (87.2%) | 273 of 442 (61.7%) |
+| All fields right | 919 of 937 (98.0%) | 254 of 279 (91.0%) | 386 of 572 (67.4%), mark 90% **missed** |
+| Values wrong or left out with no sign of doubt | none measured | 15, all left out | none measured |
+| Documents with a planted fault stopped for a person | 20 of 20 | 9 of 9 | 3 of 3 |
+| Good documents sent to a person without need | 1 of 10 (10%) | 2 of 6 (33.3%), mark 20% **missed** | 7 of 15 (46.7%), mark 20% **missed** |
+| Model seconds per document, median and slowest 5% | 3.642 and 32.490 | 0.407 and 0.638 | 3.174 and 24.978 (13 contracts) |
+
+The sheets as they arrive, before a person confirms the columns, have the same field counts. Their lines do not reach the checks, so K4 cannot run: 9 of 9 faulty sheets are stopped and 0 of 6 good ones go on.
+
+### Why the marked lines of sheets and contracts are missed
+
+They were measured and missed.
+
+- **Sheets, critical fields.** The 23 misses are 13 supplier CNPJ, 5 sheet numbers and 5 order numbers. No code reads the CNPJ on a sheet: the supplier is found by name. The number (`ent-02`, `ent-04`, `ent-08`, `ent-09`, `ent-14`) or the order (`ent-02`, `ent-04`, `ent-08`, `ent-10`, `ent-14`) stands inside a sentence of a cell, or otherwise where the product does not take it: it stays `unclear` and a person decides. 52 of 75 is the most these sheets can give with a right answer of the model to every question.
+- **Sheets, all fields.** 254 of 279 meets its mark and is also the ceiling: besides the 23 above, the CNPJ of the buyer is not read on 2 sheets.
+- **Sheets, the 15 values left out.** 13 supplier CNPJ and 2 buyer CNPJ. None is a wrong value shown as right. No check objects to their absence.
+- **Sheets, good ones held.** `ent-02` and `ent-04`, both by the unclear order number (K2, K4, K7).
+- **Contracts, critical fields.** 47 of the 49 misses are in the 5 amendments, which no code reads yet. The other 2 are the payment term of `ct-03` and `ct-12`, which also hold these two documents (K8).
+- **Contracts, all fields.** 112 of the 186 misses are the clause of a price line, which is not read yet; the other 74 are the fields of the amendments, besides the 2 payment terms.
+- **Contracts, good ones held.** The 5 amendments and `ct-03` and `ct-12`.
+
+### What these counts do not prove
+
+- All documents are fictitious, made by our own generator. Their labels were made by AI and checked by a second AI family. No person labelled them.
+- The readers were written and repaired while looking at these same documents, see [DATA.md](DATA.md#the-measure). The counts say nothing about a document nobody has tried.
 - The command runs the checks, not the whole path: it has no database, job or ERP server. Contract prices come from `data/reference/contract_terms.json`, not from contracts that the product read.
-- The documents were made by AI and checked by code and by a second AI family. No person labelled them.
-- The model ran on a video card with 8 GB, on a machine that was also doing other work, so the seconds are not comparable with other measures.
+- The model answered a single time for each question. Another pass, model or machine can give other answers.
+- The policy questions and the explanation by the model are not measured.
 
 ## A new type of document
 
@@ -158,5 +189,6 @@ What these counts do not prove:
 
 ## Not measured yet
 
-- contracts and delivery sheets: their numbers are [published](#contracts-and-delivery-sheets) and hold no pass line;
+- contracts and sheets as they arrive: their numbers are [published](#contracts-and-delivery-sheets) and hold no pass line;
+- amendments and the clause of a price line: the product does not read them, and they count as not right;
 - the policy questions, the quoted text and the numbers of the explanation.

@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from app.core.config import settings
-from app.reading import Reading, answer, contract, recordings
+from app.reading import Reading, answer, contract, recordings, sheet_name
 from app.statuses import CheckOutcome, DocumentType, FieldState, Rule, RunStatus
 
 ROOT = Path(__file__).parents[3]
@@ -65,10 +65,12 @@ def take(
     tmp_path: Path,
     *names: str,
 ) -> Path:
-    """Makes copies of some invoices the whole set."""
+    """Makes copies of some invoices the whole set, and the only kind measured."""
 
     def count(pass_lines: dict[str, Any]) -> None:
         pass_lines["kinds"]["invoice"]["documents"] = len(names)
+        # All the sheets are still there: counted beside, so only invoices decide
+        pass_lines["kinds"]["sheet"]["measured"] = False
 
     change_pass_lines(evaluate, monkeypatch, tmp_path, count)
     # arrival.json names these invoices only, and every document of another folder
@@ -115,6 +117,34 @@ def test_a_wrong_critical_field_misses_the_line_and_is_named(
     assert (line["status"], line["right"], line["of"]) == ("missed", 5, 6)
     assert line["misses"] == {"inv-01": ["total"]}
     assert "miss invoice inv-01 critical_fields: total\n" in capsys.readouterr().out
+
+
+def test_a_line_not_measured_of_a_measured_kind_keeps_its_numbers(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def unmeasure(pass_lines: dict[str, Any]) -> None:
+        pass_lines["kinds"]["invoice"]["lines"]["critical_fields"]["measured"] = False
+
+    folder = take(evaluate, monkeypatch, tmp_path, "inv-01", "inv-02")
+    change_pass_lines(evaluate, monkeypatch, tmp_path, unmeasure)
+    path = folder / "truth" / "inv-01.json"
+    truth = json.loads(path.read_bytes())
+    truth["fields"]["total"]["value"] = "1.00"
+    path.write_bytes(json.dumps(truth).encode())
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    # Under its mark, but neither met nor missed
+    assert code == 0
+    line = result["kinds"]["invoice"]["lines"]["critical_fields"]
+    assert (line["status"], line["right"], line["of"]) == ("not measured", 11, 12)
+    assert line["misses"] == {"inv-01": ["total"]}
+    printed = capsys.readouterr().out
+    assert "invoice critical_fields: not measured 11/12\n" in printed
+    assert "miss invoice inv-01 critical_fields" not in printed
 
 
 def test_the_same_answers_give_the_same_bytes(
@@ -221,9 +251,10 @@ def test_the_committed_invoices_meet_the_measured_lines(
     counted = ("critical_fields", "check_fields", "all_fields")
     counts = [(invoice[key]["right"], invoice[key]["of"]) for key in counted]
     assert counts == [(179, 180), (762, 777), (919, 937)]
+    # Over the invoices and the sheets with confirmed columns
     faulty, good = result["lines"][FAULTY], result["lines"][GOOD]
-    assert (faulty["status"], faulty["of"]) == ("met", 20)
-    assert (good["status"], good["of"]) == ("met", 10)
+    assert (faulty["status"], faulty["right"], faulty["of"]) == ("met", 29, 29)
+    assert (good["status"], good["right"], good["of"]) == ("met", 13, 16)
     pass_lines = json.loads(evaluate.PASS_LINES.read_bytes())
     assert result["lines"].keys() == pass_lines["lines"].keys()
     for key, line in pass_lines["lines"].items():
@@ -238,7 +269,9 @@ def test_the_committed_invoices_meet_the_measured_lines(
             if not line["measured"]:
                 assert found[key]["status"] == "not measured"
                 assert f"{kind} {key}: not measured" in printed
-                assert f"miss {kind} " not in printed
+                misses = f"miss {kind} "
+                shown = [m for m in printed.splitlines() if m.startswith(misses)]
+                assert not [m for m in shown if f" {key}: " in m]
                 assert f"silent {kind} " not in printed
     # What is not measured is named beside, and fails nothing
     assert result["problems"] == {}
@@ -249,15 +282,33 @@ def test_the_committed_invoices_meet_the_measured_lines(
     # ct-10, ct-15 and ct-16 are faulty. ct-14 only hides text, so it is good
     contracts = result["kinds"]["contract"]["lines"]
     assert (contracts[FAULTY]["of"], contracts[GOOD]["of"]) == (3, 15)
-    for kind in ("sheet", "sheet_as_it_arrives"):
-        assert result["kinds"][kind]["problems"] == {
-            f"{kind}/ent-{number:02}": ["no recorded answer"] for number in range(1, 16)
-        }
-        # No call of theirs has a saved answer, so no time, and never 0.000
-        times = result["kinds"][kind]["lines"]["seconds"]
-        assert (times["documents"], times["median"]) == (0, None)
+    sheets = {
+        "sheet": {
+            "critical_fields": ("not measured", 52, 75),
+            "all_fields": ("met", 254, 279),
+            FAULTY: ("met", 9, 9),
+            GOOD: ("not measured", 4, 6),
+        },
+        "sheet_as_it_arrives": {
+            "all_fields": ("not measured", 254, 279),
+            FAULTY: ("not measured", 9, 9),
+            GOOD: ("not measured", 0, 6),
+        },
+    }
+    for kind, expected in sheets.items():
+        lines = result["kinds"][kind]["lines"]
+        for key, numbers in expected.items():
+            line = lines[key]
+            assert (line["status"], line["right"], line["of"]) == numbers
+        # Each of the 15 has a call with a saved answer, so a time
+        assert lines["seconds"]["documents"] == 15
+        assert lines["seconds"]["median"] not in (None, "0.000")
+    # Only a kind that is not measured names its problems beside: these have none
+    assert "problems" not in result["kinds"]["sheet"]
+    assert result["kinds"]["sheet_as_it_arrives"]["problems"] == {}
+    assert "sheet critical_fields: not measured 52/75\n" in printed
     assert "problem contract/ct-08: no code reads an amendment yet\n" in printed
-    assert "problem sheet/ent-01: no recorded answer\n" in printed
+    assert "problem sheet" not in printed
 
 
 def marks_of(line: dict[str, Any]) -> dict[str, Any]:
@@ -828,6 +879,12 @@ def test_an_accepted_file_edited_by_hand_fails(
             ),
             "prompts",
         ),
+        (
+            lambda patch: patch.setattr(
+                sheet_name, "QUESTION", sheet_name.QUESTION.replace("Give", "Name")
+            ),
+            "prompts",
+        ),
     ],
 )
 def test_another_prompt_or_model_option_is_named(
@@ -1139,12 +1196,14 @@ def take_others(
     contracts: tuple[str, ...],
     sheets: tuple[str, ...],
 ) -> Path:
-    """After `take`: makes copies of some contracts and sheets their whole set."""
+    """After `take`: makes copies of some contracts and sheets their whole set. The
+    sheets are measured, as in the pass lines, when there are any."""
 
     def count(pass_lines: dict[str, Any]) -> None:
         kinds = pass_lines["kinds"]
         kinds["contract"]["documents"] = len(contracts)
         kinds["sheet"]["documents"] = len(sheets)
+        kinds["sheet"]["measured"] = bool(sheets)
         kinds["sheet_as_it_arrives"]["documents"] = len(sheets)
 
     change_pass_lines(evaluate, monkeypatch, tmp_path, count)
@@ -1199,27 +1258,29 @@ def test_two_contracts_and_three_sheets_scored_by_hand(
     assert counts(result, "contract") == [(17, 18), (19, 24), (25, 30)]
     # ent-01 has 8 fields, ent-05 has 10 (no CNPJ on the page), ent-09 has 15 (two
     # orders, three lines). Code reads every line, date and order. It reads no name,
-    # no CNPJ, and not the number of ent-09: 6 + 9 + 12. The names and that number
-    # are asked of the model, with no saved answer, so they are a doubt: not right
-    # and not silent. No code reads the CNPJ, so it is silent where the page has one.
-    # Critical are 5 for each: 3 + 4 (the CNPJ that the page lacks) + 2. A check
-    # uses 5 of 6, 7 of 7 and 9 of 11
+    # no CNPJ, and not the number of ent-09: the saved answers of the model give the
+    # names: 7 + 10 + 13. The number of ent-09 stands inside a sentence of its cell,
+    # so it stays unclear whatever the model says. No code reads the CNPJ, so it is
+    # silent where the page has one. Critical are 5 for each: 4 + 5 (the CNPJ that
+    # the page lacks) + 3. A check uses 5 of 6, 7 of 7 and 9 of 11
     for kind in ("sheet", "sheet_as_it_arrives"):
-        assert counts(result, kind) == [(9, 15), (21, 24), (27, 33)]
+        assert counts(result, kind) == [(12, 15), (21, 24), (30, 33)]
         silent = result["kinds"][kind]["lines"]["silent_values"]["values"]
         assert "ent-01/supplier_cnpj" in silent
         assert "ent-01/supplier_name" not in silent
         assert "ent-09/number" not in silent
-        # A document with a problem is never right, and a good one is a miss
         lines = result["kinds"][kind]["lines"]
-        assert (lines[FAULTY]["right"], lines[FAULTY]["of"]) == (0, 1)
-        assert lines[GOOD]["misses"] == {
-            "ent-01": ["no recorded answer"],
-            "ent-05": ["no recorded answer"],
-        }
+        assert (lines[FAULTY]["right"], lines[FAULTY]["of"]) == (1, 1)
+    assert result["kinds"]["sheet"]["lines"][GOOD]["misses"] == {}
+    # With the columns not confirmed no line reaches a check, so K4 cannot run
+    arriving = result["kinds"]["sheet_as_it_arrives"]["lines"][GOOD]["misses"]
+    assert sorted(arriving) == ["ent-01", "ent-05"]
+    assert all("K4" in checks for checks in arriving.values())
     assert result["kinds"]["contract"]["lines"]["seconds"]["documents"] == 2
-    # The lines about where documents go count the measured kinds only
-    assert (result["lines"][FAULTY]["of"], result["lines"][GOOD]["of"]) == (1, 1)
+    # The lines about where documents go count the measured kinds only: inv-01 and
+    # ent-09 are faulty; inv-02, ent-01 and ent-05 are good
+    assert scored(result, FAULTY) == ("met", 2, 2, {})
+    assert scored(result, GOOD) == ("met", 3, 3, {})
 
 
 def test_a_missing_and_a_cut_answer_of_a_contract(

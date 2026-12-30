@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"supplier_name\": \"Elétrica Fictícia Rio Claro ME\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T06:44:22.3480893Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 380952800,
+        "load_duration": 3001400,
+        "prompt_eval_count": 220,
+        "prompt_eval_duration": 126266000,
+        "eval_count": 20,
+        "eval_duration": 207289000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"supplier_name\": \"Elétrica Fictícia Rio Claro ME\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T06:44:22.3480893Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 380952800,
+            "load_duration": 3001400,
+            "prompt_eval_count": 220,
+            "prompt_eval_duration": 126266000,
+            "eval_count": 20,
+            "eval_duration": 207289000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c5b1-5149-7758-ab67-83932ffbce9f-0",
+          "usage_metadata": {
+            "input_tokens": 220,
+            "output_tokens": 20,
+            "total_tokens": 240
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

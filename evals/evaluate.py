@@ -26,7 +26,7 @@ from inspect_ai.scorer import Score, Scorer, Target, mean, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
 from app.core.config import settings
-from app.reading import Reading, ReadingCall, answer, contract, recordings
+from app.reading import Reading, ReadingCall, answer, contract, recordings, sheet_name
 from app.reading.sheet import read_sheet
 from app.schemas.cases import ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
@@ -383,7 +383,7 @@ def judge(
     incomplete: bool = False,
     beside: bool = False,
 ) -> dict[str, Any]:
-    """`beside`: of a kind not measured, so counted, and never met or missed."""
+    """`beside`: not measured, so counted, and never met or missed."""
     unknown = sorted(line.keys() - LINE_KEYS)
     if unknown:  # a misspelled mark must not leave its line with no mark
         return {"status": "missed", "unknown_keys": unknown}
@@ -493,6 +493,8 @@ def fingerprints() -> dict[str, Any]:
     prompts = [answer.RULES, answer.QUESTION, answer.PROMPT_VERSION, schema]
     prompts += [contract.RULES, contract.QUESTION, contract.PROMPT_VERSION]
     prompts.append(contract.ContractAnswer.model_json_schema())
+    prompts += [sheet_name.RULES, sheet_name.QUESTION, sheet_name.PROMPT_VERSION]
+    prompts.append(sheet_name._FIELDS)
     parts = {part: digest_files(ROOT, *paths) for part, paths in FILES.items()}
     return parts | {
         "prompts": digest(prompts),
@@ -532,8 +534,8 @@ def report(
     for kind, block in result["kinds"].items():
         found = {n: outcomes[f"{kind}/{n}"] for n in documents.get(kind, [])}
         short = kind in incomplete
-        block["lines"] = {
-            k: judged(k, v, found, short, kind in beside)
+        block["lines"] = {  # a line not measured keeps its numbers, as a kind does
+            k: judged(k, v, found, short, kind in beside or v.get("measured") is False)
             for k, v in block["lines"].items()
         }
         if kind in beside:

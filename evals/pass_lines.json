@@ -55,7 +55,7 @@
           "measured": false
         },
         "planted_faults_sent_as_consistent": {
-          "title": "Documents with a planted fault sent on as consistent",
+          "title": "Documents with a planted fault that were stopped for a person",
           "at_most": 0,
           "measured": false
         },
@@ -67,7 +67,7 @@
       }
     },
     "sheet": {
-      "measured": false,
+      "measured": true,
       "documents": 15,
       "lines": {
         "critical_fields": {
@@ -82,7 +82,7 @@
         "all_fields": {
           "title": "All fields",
           "at_least_percent": 90,
-          "measured": false
+          "measured": true
         },
         "silent_values": {
           "title": "Wrong values with no sign of doubt, published one by one with the check that stops each",
@@ -93,9 +93,9 @@
           "measured": false
         },
         "planted_faults_sent_as_consistent": {
-          "title": "Documents with a planted fault sent on as consistent",
+          "title": "Documents with a planted fault that were stopped for a person",
           "at_most": 0,
-          "measured": false
+          "measured": true
         },
         "good_documents_sent_to_a_person": {
           "title": "Good documents sent to a person without need",
@@ -129,7 +129,7 @@
           "measured": false
         },
         "planted_faults_sent_as_consistent": {
-          "title": "Documents with a planted fault sent on as consistent",
+          "title": "Documents with a planted fault that were stopped for a person",
           "measured": false
         },
         "good_documents_sent_to_a_person": {
@@ -141,7 +141,7 @@
   },
   "lines": {
     "planted_faults_sent_as_consistent": {
-      "title": "Documents with a planted fault sent on as consistent",
+      "title": "Documents with a planted fault that were stopped for a person",
       "at_most": 0,
       "measured": true
     },

@@ -88,7 +88,7 @@
     ]
   },
   "fingerprints": {
-    "check_code": "f99037c237c865df2c131d977ef097afd5ef7d27fa9fdebf6b34616724b1649a",
+    "check_code": "1bde9f842c818291319e1ac244fb89e127c8db70ddb3aaa0e8c49433fddab40d",
     "documents": {
       "contracts/ct-01": "cb9e64127ef6dd28de44e40fa862907a641858b4f91ec70ed6fd2651f425fe21",
       "contracts/ct-02": "b388c271c93edc1578e9d5174d3c9137cfbeca18384d589c68bea0fc346765b9",
@@ -162,8 +162,8 @@
     },
     "model": "63a04779de27d9ada4eaad62830c8a6f786103d4258bb9e35908ca9a2e13c9ff",
     "policy_text": "5f0d7fd55d12fed8261573ce7ecd4d0cc23eb204c417edacb65d4ab56c502a7b",
-    "prompts": "d7ddcbcb2ae181ed57850b1717c24d6d7afaf2cb5dd45a49bdef1522b6a65477",
-    "reading_code": "4dd1cf4e1b027aa4b3ed9aec6b0e607f9923fb8e73fa6d26340fd25dcaea8e18"
+    "prompts": "55d1f0d2a1575ea9343bdb48dc7b2e88852ec5125db968c5eb512f361d0e7f11",
+    "reading_code": "f0828585fc26dd353f0a65da25b75021832428cbc96e7662007183373c2754bf"
   },
   "kinds": {
     "contract": {
@@ -733,8 +733,8 @@
         },
         "seconds": {
           "documents": 13,
-          "median": "2.843",
-          "slowest_5_percent": "24.717",
+          "median": "3.174",
+          "slowest_5_percent": "24.978",
           "status": "not measured"
         },
         "silent_values": {
@@ -859,8 +859,8 @@
         },
         "seconds": {
           "documents": 30,
-          "median": "3.420",
-          "slowest_5_percent": "34.283",
+          "median": "3.642",
+          "slowest_5_percent": "32.490",
           "status": "published"
         },
         "silent_values": {
@@ -880,80 +880,63 @@
           },
           "misses": {
             "ent-01": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-02": [
               "number",
               "order_number",
               "recipient_cnpj",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-03": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-04": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
-            ],
-            "ent-05": [
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-06": [
               "recipient_cnpj",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-07": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-08": [
               "number",
-              "order_number",
-              "supplier_name"
+              "order_number"
             ],
             "ent-09": [
               "number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-10": [
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-11": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-12": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-13": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-14": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-15": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ]
           },
           "of": 279,
-          "percent": "85.6",
-          "right": 239,
-          "status": "not measured"
+          "percent": "91.0",
+          "right": 254,
+          "status": "met"
         },
         "check_fields": {
           "misses": {
@@ -1022,77 +1005,60 @@
           },
           "misses": {
             "ent-01": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-02": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-03": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-04": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
-            ],
-            "ent-05": [
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-06": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-07": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-08": [
               "number",
-              "order_number",
-              "supplier_name"
+              "order_number"
             ],
             "ent-09": [
               "number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-10": [
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-11": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-12": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-13": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-14": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-15": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ]
           },
           "of": 75,
-          "percent": "49.3",
-          "right": 37,
+          "percent": "69.3",
+          "right": 52,
           "status": "not measured"
         },
         "good_documents_sent_to_a_person": {
@@ -1100,28 +1066,20 @@
             "at_most_percent": 20
           },
           "misses": {
-            "ent-01": [
-              "no recorded answer"
-            ],
             "ent-02": [
-              "no recorded answer"
-            ],
-            "ent-03": [
-              "no recorded answer"
+              "K2",
+              "K4",
+              "K7"
             ],
             "ent-04": [
-              "no recorded answer"
-            ],
-            "ent-05": [
-              "no recorded answer"
-            ],
-            "ent-06": [
-              "no recorded answer"
+              "K2",
+              "K4",
+              "K7"
             ]
           },
           "of": 6,
-          "percent": "0.0",
-          "right": 0,
+          "percent": "66.6",
+          "right": 4,
           "status": "not measured"
         },
         "planted_faults_sent_as_consistent": {
@@ -1130,14 +1088,14 @@
           },
           "misses": {},
           "of": 9,
-          "percent": "0.0",
-          "right": 0,
-          "status": "not measured"
+          "percent": "100.0",
+          "right": 9,
+          "status": "met"
         },
         "seconds": {
-          "documents": 0,
-          "median": null,
-          "slowest_5_percent": null,
+          "documents": 15,
+          "median": "0.407",
+          "slowest_5_percent": "0.638",
           "status": "not measured"
         },
         "silent_values": {
@@ -1145,7 +1103,7 @@
           "status": "not measured",
           "values": {
             "ent-01/supplier_cnpj": {
-              "check": "K1, K2, K4, K7",
+              "check": "none",
               "value": "missing, expected 00000014000100 (page 1)"
             },
             "ent-02/recipient_cnpj": {
@@ -1153,15 +1111,15 @@
               "value": "missing, expected 11111111000111 (page 1)"
             },
             "ent-02/supplier_cnpj": {
-              "check": "K1, K7",
+              "check": "none",
               "value": "missing, expected 22333444000100 (page 1)"
             },
             "ent-03/supplier_cnpj": {
-              "check": "K1, K2, K4, K7",
+              "check": "none",
               "value": "missing, expected 77888999000100 (page 1)"
             },
             "ent-04/supplier_cnpj": {
-              "check": "K1, K7",
+              "check": "none",
               "value": "missing, expected 22333444000100 (page 1)"
             },
             "ent-06/recipient_cnpj": {
@@ -1169,92 +1127,45 @@
               "value": "missing, expected 11111111000111 (page 1)"
             },
             "ent-06/supplier_cnpj": {
-              "check": "K1, K2, K4, K7",
+              "check": "none",
               "value": "missing, expected 44555666000100 (page 1)"
             },
             "ent-07/supplier_cnpj": {
-              "check": "K1, K2, K4, K7",
+              "check": "none",
               "value": "missing, expected 13131313000100 (page 1)"
             },
             "ent-09/supplier_cnpj": {
-              "check": "K1, K7",
+              "check": "none",
               "value": "missing, expected 33444555000100 (page 1)"
             },
             "ent-10/supplier_cnpj": {
-              "check": "K1, K7",
+              "check": "none",
               "value": "missing, expected 55666777000100 (page 1)"
             },
             "ent-11/supplier_cnpj": {
-              "check": "K1, K2, K4, K7",
+              "check": "none",
               "value": "missing, expected 77888999000100 (page 1)"
             },
             "ent-12/supplier_cnpj": {
-              "check": "K1, K2, K4, K7",
+              "check": "none",
               "value": "missing, expected 44555666000100 (page 1)"
             },
             "ent-13/supplier_cnpj": {
-              "check": "K1, K2, K4, K7",
+              "check": "none",
               "value": "missing, expected 44555666000100 (page 1)"
             },
             "ent-14/supplier_cnpj": {
-              "check": "K1, K7",
+              "check": "none",
               "value": "missing, expected 66777888000100 (page 1)"
             },
             "ent-15/supplier_cnpj": {
-              "check": "K1, K2, K4, K7",
+              "check": "none",
               "value": "missing, expected 99111222000100 (page 1)"
             }
           }
         }
       },
-      "measured": false,
-      "problems": {
-        "sheet/ent-01": [
-          "no recorded answer"
-        ],
-        "sheet/ent-02": [
-          "no recorded answer"
-        ],
-        "sheet/ent-03": [
-          "no recorded answer"
-        ],
-        "sheet/ent-04": [
-          "no recorded answer"
-        ],
-        "sheet/ent-05": [
-          "no recorded answer"
-        ],
-        "sheet/ent-06": [
-          "no recorded answer"
-        ],
-        "sheet/ent-07": [
-          "no recorded answer"
-        ],
-        "sheet/ent-08": [
-          "no recorded answer"
-        ],
-        "sheet/ent-09": [
-          "no recorded answer"
-        ],
-        "sheet/ent-10": [
-          "no recorded answer"
-        ],
-        "sheet/ent-11": [
-          "no recorded answer"
-        ],
-        "sheet/ent-12": [
-          "no recorded answer"
-        ],
-        "sheet/ent-13": [
-          "no recorded answer"
-        ],
-        "sheet/ent-14": [
-          "no recorded answer"
-        ],
-        "sheet/ent-15": [
-          "no recorded answer"
-        ]
-      }
+      "measured": true
     },
     "sheet_as_it_arrives": {
       "documents": 15,
@@ -1262,79 +1173,62 @@
         "all_fields": {
           "misses": {
             "ent-01": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-02": [
               "number",
               "order_number",
               "recipient_cnpj",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-03": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-04": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
-            ],
-            "ent-05": [
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-06": [
               "recipient_cnpj",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-07": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-08": [
               "number",
-              "order_number",
-              "supplier_name"
+              "order_number"
             ],
             "ent-09": [
               "number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-10": [
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-11": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-12": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-13": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-14": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-15": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ]
           },
           "of": 279,
-          "percent": "85.6",
-          "right": 239,
+          "percent": "91.0",
+          "right": 254,
           "status": "not measured"
         },
         "check_fields": {
@@ -1401,98 +1295,85 @@
         "critical_fields": {
           "misses": {
             "ent-01": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-02": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-03": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-04": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
-            ],
-            "ent-05": [
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-06": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-07": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-08": [
               "number",
-              "order_number",
-              "supplier_name"
+              "order_number"
             ],
             "ent-09": [
               "number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-10": [
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-11": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-12": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-13": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-14": [
               "number",
               "order_number",
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ],
             "ent-15": [
-              "supplier_cnpj",
-              "supplier_name"
+              "supplier_cnpj"
             ]
           },
           "of": 75,
-          "percent": "49.3",
-          "right": 37,
+          "percent": "69.3",
+          "right": 52,
           "status": "not measured"
         },
         "good_documents_sent_to_a_person": {
           "misses": {
             "ent-01": [
-              "no recorded answer"
+              "K4"
             ],
             "ent-02": [
-              "no recorded answer"
+              "K2",
+              "K4",
+              "K7"
             ],
             "ent-03": [
-              "no recorded answer"
+              "K4"
             ],
             "ent-04": [
-              "no recorded answer"
+              "K2",
+              "K4",
+              "K7"
             ],
             "ent-05": [
-              "no recorded answer"
+              "K4"
             ],
             "ent-06": [
-              "no recorded answer"
+              "K4"
             ]
           },
           "of": 6,
@@ -1503,14 +1384,14 @@
         "planted_faults_sent_as_consistent": {
           "misses": {},
           "of": 9,
-          "percent": "0.0",
-          "right": 0,
+          "percent": "100.0",
+          "right": 9,
           "status": "not measured"
         },
         "seconds": {
-          "documents": 0,
-          "median": null,
-          "slowest_5_percent": null,
+          "documents": 15,
+          "median": "0.407",
+          "slowest_5_percent": "0.638",
           "status": "not measured"
         },
         "silent_values": {
@@ -1546,7 +1427,7 @@
               "value": "missing, expected 44555666000100 (page 1)"
             },
             "ent-07/supplier_cnpj": {
-              "check": "K1",
+              "check": "none",
               "value": "missing, expected 13131313000100 (page 1)"
             },
             "ent-09/supplier_cnpj": {
@@ -1566,7 +1447,7 @@
               "value": "missing, expected 44555666000100 (page 1)"
             },
             "ent-13/supplier_cnpj": {
-              "check": "K7",
+              "check": "none",
               "value": "missing, expected 44555666000100 (page 1)"
             },
             "ent-14/supplier_cnpj": {
@@ -1581,53 +1462,7 @@
         }
       },
       "measured": false,
-      "problems": {
-        "sheet_as_it_arrives/ent-01": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-02": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-03": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-04": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-05": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-06": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-07": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-08": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-09": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-10": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-11": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-12": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-13": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-14": [
-          "no recorded answer"
-        ],
-        "sheet_as_it_arrives/ent-15": [
-          "no recorded answer"
-        ]
-      }
+      "problems": {}
     }
   },
   "lines": {
@@ -1650,11 +1485,21 @@
           "K6",
           "K7",
           "K8"
+        ],
+        "sheet/ent-02": [
+          "K2",
+          "K4",
+          "K7"
+        ],
+        "sheet/ent-04": [
+          "K2",
+          "K4",
+          "K7"
         ]
       },
-      "of": 10,
-      "percent": "90.0",
-      "right": 9,
+      "of": 16,
+      "percent": "81.2",
+      "right": 13,
       "status": "met"
     },
     "planted_faults_sent_as_consistent": {
@@ -1662,9 +1507,9 @@
         "at_most": 0
       },
       "misses": {},
-      "of": 20,
+      "of": 29,
       "percent": "100.0",
-      "right": 20,
+      "right": 29,
       "status": "met"
     },
     "policy_not_found": {

@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"supplier_name\": \"Usinagem Fictícia Lagoa Funda Ltda.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T06:44:20.8062399Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 407576700,
+        "load_duration": 3000900,
+        "prompt_eval_count": 245,
+        "prompt_eval_duration": 147410000,
+        "eval_count": 23,
+        "eval_duration": 238334000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"supplier_name\": \"Usinagem Fictícia Lagoa Funda Ltda.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T06:44:20.8062399Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 407576700,
+            "load_duration": 3000900,
+            "prompt_eval_count": 245,
+            "prompt_eval_duration": 147410000,
+            "eval_count": 23,
+            "eval_duration": 238334000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c5b1-4b29-7109-b2dd-97d773049c24-0",
+          "usage_metadata": {
+            "input_tokens": 245,
+            "output_tokens": 23,
+            "total_tokens": 268
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

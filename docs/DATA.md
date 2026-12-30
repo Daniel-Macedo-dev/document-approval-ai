@@ -131,7 +131,17 @@ A question with no recording is a `model_error` and reaches no model. The key of
 
 An invoice is read one page at a time, so there is one question for each page, and the answers are joined. A header value that two pages give differently is `unclear`. A page that is only an image is not read, and the reading check (K8) says that not all pages were read. When one answer is cut or broken, the whole reading is `model_error`, with no field and no second try (temperature 0 and a fixed seed would give the same answer), so the person sees a failed reading, not a partial one. `pages read` counts only the pages that got an answer.
 
-The production app image copies `data/recordings`. The answers of the 30 invoices are among them.
+The production app image copies `data/recordings`. The answers of the 30 invoices, the 13 contracts and the 15 delivery sheets are among them.
+
+### Recording the answers of the documents again
+
+`evals/record.py` asks the real model about every invoice, contract and delivery sheet in one pass. No script calls it. It needs `MODEL_MODE=live` and a running Ollama with the model and no model loaded, so that it does not share a server in use. It writes to a staging folder that it empties first, and copies the answers into `data/recordings` only when every call got one. From the repository root:
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose --env-file .env.example -f compose.yml -f compose.override.yml -f scripts/compose.check.yml run --build --rm --no-deps -T -w /app -e MODEL_MODE=live -v ./data/recordings:/app/data/recordings check python evals/record.py --out /tmp/record
+```
+
+Then follow [the accepted result](EVALUATION.md#the-accepted-result).
 
 ### The answers of the explanation
 

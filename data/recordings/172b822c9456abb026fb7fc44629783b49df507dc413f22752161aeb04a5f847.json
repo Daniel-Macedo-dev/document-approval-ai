@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"supplier_name\": \"Ferramentas Inventadas Pedra Alta Ltda.\",\n  \"order_number\": \"PO-4507\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T06:44:24.0622744Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 515734400,
+        "load_duration": 2997200,
+        "prompt_eval_count": 258,
+        "prompt_eval_duration": 137496000,
+        "eval_count": 34,
+        "eval_duration": 352276000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"supplier_name\": \"Ferramentas Inventadas Pedra Alta Ltda.\",\n  \"order_number\": \"PO-4507\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T06:44:24.0622744Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 515734400,
+            "load_duration": 2997200,
+            "prompt_eval_count": 258,
+            "prompt_eval_duration": 137496000,
+            "eval_count": 34,
+            "eval_duration": 352276000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c5b1-576d-738d-9339-e623c919f817-0",
+          "usage_metadata": {
+            "input_tokens": 258,
+            "output_tokens": 34,
+            "total_tokens": 292
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

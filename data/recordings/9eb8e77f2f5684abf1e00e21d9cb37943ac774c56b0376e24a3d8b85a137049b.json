@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n\"supplier_name\": \"Tintas Campo Novo\",\n\"number\": \"TC-077\",\n\"order_number\": \"PO-4514\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T06:44:21.4175032Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 577800000,
+        "load_duration": 2999600,
+        "prompt_eval_count": 240,
+        "prompt_eval_duration": 134702000,
+        "eval_count": 39,
+        "eval_duration": 402163000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n\"supplier_name\": \"Tintas Campo Novo\",\n\"number\": \"TC-077\",\n\"order_number\": \"PO-4514\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T06:44:21.4175032Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 577800000,
+            "load_duration": 2999600,
+            "prompt_eval_count": 240,
+            "prompt_eval_duration": 134702000,
+            "eval_count": 39,
+            "eval_duration": 402163000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c5b1-4ce1-71d1-bb8a-2e70e45772fb-0",
+          "usage_metadata": {
+            "input_tokens": 240,
+            "output_tokens": 39,
+            "total_tokens": 279
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n\"supplier_name\": \"Parafusos Inventados Serra Azul Ltda.\",\n\"number\": \"8816\",\n\"order_number\": \"PO-4521\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T06:44:19.5620655Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 637504000,
+        "load_duration": 2999200,
+        "prompt_eval_count": 300,
+        "prompt_eval_duration": 157385000,
+        "eval_count": 43,
+        "eval_duration": 442937000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n\"supplier_name\": \"Parafusos Inventados Serra Azul Ltda.\",\n\"number\": \"8816\",\n\"order_number\": \"PO-4521\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T06:44:19.5620655Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 637504000,
+            "load_duration": 2999200,
+            "prompt_eval_count": 300,
+            "prompt_eval_duration": 157385000,
+            "eval_count": 43,
+            "eval_duration": 442937000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c5b1-4567-706c-9b46-7b3b64f1ce0f-0",
+          "usage_metadata": {
+            "input_tokens": 300,
+            "output_tokens": 43,
+            "total_tokens": 343
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
