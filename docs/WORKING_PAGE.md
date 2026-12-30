@@ -202,7 +202,7 @@ A refused file is answered 403 `unsafe_file`. It makes no case and it is not sto
 | `macros` | holds macros |
 | `bad_name` | has a name that the database cannot hold: a NUL byte, or text that is not UTF-8 |
 
-An xlsx is `damaged` when what it says about itself (its list of parts, content types and relations) is not what it holds: a named tab or shared text that is missing, a false size or checksum, or two parts with one name. Its workbook is found by its relation and content type, not by its file name, and only the ordinary `.xlsx` main type is taken: one with macros or a binary one is `macros`, a template or any other type is `wrong_type`.
+An xlsx is `damaged` when what it says about itself (its list of parts, content types and relations) is not what it holds: a missing workbook, named tab or shared texts, a tab part that is no sheet of the main namespace, a false size or checksum, or two parts with one name. Other missing parts, such as a theme or a drawing, change nothing here. Its workbook is found by its relation and content type, not by its file name, and only the ordinary `.xlsx` main type is taken: one with macros or a binary one is `macros`, a template or any other type is `wrong_type`.
 
 Before a file is kept, a separate process opens all of it, as the reader will, with a limit of time and of memory. Each server process opens one file at a time. No formula and no macro is ever run.
 
