@@ -184,6 +184,7 @@ check_web() {
 }
 
 start_app() {
+  export ERP_URL=http://erp:8000/mcp # of this run, whatever .env says
   down
   compose --profile e2e build backend prestart worker erp playwright
   compose up -d --wait backend worker erp
