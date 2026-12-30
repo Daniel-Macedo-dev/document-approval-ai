@@ -125,6 +125,8 @@ With `MODEL_MODE=recorded`, the invoice reader takes each answer of the model fr
 
 A question with no recording is a `model_error` and reaches no model. The key of a file holds the question, the model name and its options, not the address of the server.
 
+An invoice is read one page at a time, so there is one question for each page, and the answers are joined. A header value that two pages give differently is `unclear`. A page that is only an image is not read, and the reading check (K8) says that not all pages were read. When one answer is cut or broken, the whole reading is `model_error`, with no field and no second try (temperature 0 and a fixed seed would give the same answer), so the person sees a failed reading, not a partial one. `pages read` counts only the pages that got an answer.
+
 The production app image copies `data/recordings`. The answers of the 30 invoices are among them.
 
 ## How far the reading of the invoices can be trusted
