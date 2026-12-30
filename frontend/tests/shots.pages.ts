@@ -15,6 +15,7 @@ import {
   toDecide,
   toReview,
 } from "./answers/cases"
+import { serveHistory } from "./answers/history"
 import { edges, empty, full, queueUrl, serveQueue } from "./answers/queue"
 import { pdf, serveUser, unsafe, uploadUrl } from "./answers/upload"
 import { superuserToken } from "./utils/adminApi"
@@ -163,6 +164,29 @@ const inEnglish = (answer: Case) => async (page: Page) => {
   await page.addInitScript(() => localStorage.setItem("language", "en"))
   await casePage(answer)(page)
 }
+
+// The history is below the fold: what stands in view once it is scrolled to
+const historyShown =
+  (text: string, { failing = false, scroll = true } = {}) =>
+  async (page: Page) => {
+    await serve(page, toDecide)
+    if (failing) {
+      await page.route("**/api/v1/cases/*/history", (route) =>
+        route.fulfill({ status: 500 }),
+      )
+    } else {
+      await serveHistory(page, toDecide.id)
+    }
+    await caseOpened(page, toDecide)
+    if (!narrow(page)) await paperDrawn(page, toDecide)
+    await see(page, text)
+    // To its end, which the scroll padding keeps above the decision bar
+    if (scroll) {
+      await page
+        .getByRole("region", { name: "Histórico" })
+        .evaluate((section) => section.scrollIntoView({ block: "end" }))
+    }
+  }
 
 // The paper opened from the total in the table of fields
 const paperFromValue = async (page: Page) => {
@@ -462,6 +486,25 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["document", "sheet-unclear", "admin", casePage(sheets.unclear)],
   ["document", "sheet-no-line", "admin", casePage(sheets.empty)],
   ["document", "sheet-long", "admin", casePage(sheets.long)],
+  // The whole page, with every line; then what stands in view
+  [
+    "document",
+    "history",
+    "admin",
+    historyShown("Documento recebido", { scroll: false }),
+  ],
+  [
+    "document",
+    "history-end-window",
+    "admin",
+    historyShown("Documento recebido"),
+  ],
+  [
+    "document",
+    "history-failed-window",
+    "admin",
+    historyShown("Não foi possível carregar o histórico.", { failing: true }),
+  ],
   ["queue", "full", "admin", queue(full, "Nota fiscal 000810")],
   ["queue", "edges", "admin", queue(edges, "Nota fiscal 000827")],
   ["queue", "empty", "admin", queue(empty, "Nenhum documento na fila")],
