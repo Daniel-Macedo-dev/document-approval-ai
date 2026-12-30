@@ -156,6 +156,11 @@ const casePage = (answer: Case) => async (page: Page) => {
   }
 }
 
+const inEnglish = (answer: Case) => async (page: Page) => {
+  await page.addInitScript(() => localStorage.setItem("language", "en"))
+  await casePage(answer)(page)
+}
+
 // The paper opened from the total in the table of fields
 const paperFromValue = async (page: Page) => {
   await serve(page, answers.blocked)
@@ -319,6 +324,11 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
   ["parts", "grey", "admin", partsGrey],
   ["document", "812-blocked", "admin", casePage(answers.blocked)],
   ["document", "812-paper", "admin", paperFromValue],
+  // With no explanation: "812-blocked" above
+  ["document", "explained-code", "admin", casePage(answers.byCode)],
+  ["document", "explained-model", "admin", casePage(answers.byModel)],
+  ["document", "explained-english", "admin", inEnglish(answers.byCode)],
+  ["document", "price-not-kept", "admin", casePage(answers.priceNotKept)],
   ["document", "paper-failed", "admin", paperFailed],
   ["document", "mixed-findings", "admin", casePage(answers.mixed)],
   ["document", "819-waiting", "admin", casePage(answers.waiting)],

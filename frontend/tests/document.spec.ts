@@ -292,6 +292,30 @@ test("A decided case no longer says that it waits for a person", async ({
   await expect(page.getByText(/aguarda uma pessoa/)).toHaveCount(0)
 })
 
+test("A note names who wrote the explanation, only while the case waits", async ({
+  page,
+}) => {
+  await open(page, answers.byCode)
+  await expect(
+    page.getByRole("note", { name: /^Escrito por código\./ }),
+  ).toBeVisible()
+
+  await open(page, { ...answers.byModel, status: "waiting_approval" })
+  await expect(
+    page.getByRole("note", { name: /^Escrito pelo modelo\./ }),
+  ).toBeVisible()
+
+  // With no explanation, and once a person has decided
+  const silent: Case[] = [
+    answers.blocked,
+    { ...answers.byCode, status: "sent_back" },
+  ]
+  for (const answer of silent) {
+    await open(page, answer)
+    await expect(page.getByRole("note")).toHaveCount(0)
+  }
+})
+
 test("Only an invoice has a total in its title", async ({ page }) => {
   const { document } = answers.waiting
   await open(page, {
