@@ -18,6 +18,8 @@ class FakeModel:
     """Stands where the model server would be."""
 
     reply: dict[str, object] | str = field(default_factory=answer)
+    # When given, one for each question in turn, in place of `reply` and `error`
+    replies: list[dict[str, object] | str | Exception] = field(default_factory=list)
     done_reason: str = "stop"
     tokens_in: int | None = None
     error: Exception | None = None
@@ -33,9 +35,12 @@ def model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeModel:
         _llm: ChatOllama, messages: list[BaseMessage], *_args: Any, **_kwargs: Any
     ) -> ChatResult:
         fake.asked.append(messages)
-        if fake.error:
-            raise fake.error
-        content = fake.reply if isinstance(fake.reply, str) else json.dumps(fake.reply)
+        reply: dict[str, object] | str | Exception = fake.error or fake.reply
+        if fake.replies:  # a question with no reply of its own is a failed call
+            reply = fake.replies[len(fake.asked) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        content = reply if isinstance(reply, str) else json.dumps(reply)
         tokens = fake.tokens_in
         if tokens is None:
             tokens = sum(len(str(m.content)) for m in messages) // 3

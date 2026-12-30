@@ -217,7 +217,7 @@ def test_the_committed_invoices_meet_the_measured_lines(
     assert invoice["all_fields"]["status"] == "met"
     counted = ("critical_fields", "check_fields", "all_fields")
     counts = [(invoice[key]["right"], invoice[key]["of"]) for key in counted]
-    assert counts == [(178, 180), (761, 777), (918, 937)]
+    assert counts == [(179, 180), (762, 777), (919, 937)]
     faulty, good = result["lines"][FAULTY], result["lines"][GOOD]
     assert (faulty["status"], faulty["of"]) == ("met", 20)
     assert (good["status"], good["of"]) == ("met", 10)
@@ -982,8 +982,8 @@ def test_one_wrong_field_fails_although_its_pass_line_is_met(
     code, printed = again(gate, tmp_path, capsys)
 
     assert code == 1
-    assert "invoice critical_fields: met 177/180\n" in printed
-    assert f"{NOT_ACCEPTED}{RIGHT}178 -> 177\n" in printed
+    assert "invoice critical_fields: met 178/180\n" in printed
+    assert f"{NOT_ACCEPTED}{RIGHT}179 -> 178\n" in printed
     line = f"{NOT_ACCEPTED}kinds.invoice.lines.critical_fields.misses.inv-01: "
     assert f'{line}missing -> ["total"]\n' in printed
 

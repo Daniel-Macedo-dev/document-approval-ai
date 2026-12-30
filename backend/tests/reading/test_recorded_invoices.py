@@ -19,8 +19,6 @@ LIMITS: dict[str, dict[str, tuple[FieldState, str | None]]] = {
     "inv-25": {
         # the truth ends in " 1"
         "lines.1.description": (FieldState.unclear, "Perfil de vedação série V, tam."),
-        # a CNPJ that is nowhere on the page, and not the buyer's: it stays in doubt
-        "supplier_cnpj": (FieldState.unclear, "00000000000100"),  # 99111222000100
     },
 }
 
