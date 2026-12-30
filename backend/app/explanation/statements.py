@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterator
 
-from app.explanation.claims import _CHUNKS, as_code
+from app.explanation.claims import _CHUNKS, Kind, as_code, claims
 from app.explanation.forms import joined
 from app.explanation.sentences import QUOTE_MARKS, Sentence, sentences
 from app.explanation.vocabulary import JOINING, NOT_APPROVED, PHRASES, WORDS
@@ -18,8 +18,18 @@ _APPROVAL = re.compile(
     r"aceit(?:ar\w*|e|es|em|emos|ou|avel|aveis|acao|acoes)|(?:foi|foram|esta|estao|fica|ficou|sera|serao|seja|sejam) aceit\w*|"
     r"(?:deve|devem|deveria|deveriam|devera|deverao|precisa|precisam|merece|merecem|vai|vao|tem (?:de|que)) ser aceit\w*)\b"
 )
-_PAYMENT_TERM = re.compile(
-    r"\b(?:prazo (?:de|para)|(?:condicao|condicoes|forma) de) pagamento\b"
+_FORM = r"(?:condicao|condicoes|forma) de pagamento\b"
+_PAYMENT_TERM = re.compile(rf"\b(?:prazo (?:de|para) pagamento\b|{_FORM})")
+# A "foi" with no word after it: an outcome that is not named
+_HALF = re.compile(r"\b(?:foi|foram)(?: tambem)?\b(?! ?-?(?!(?:e|mas|ou)\b)\w)")
+# Where a value is or went, or who has it, in any word order
+_AMOUNT = re.compile(r"\b(?:valor(?:es)?|total|soma|reais)\b|r\$")
+_HOLDER = r"(?:fornecedor|empresa|destinatario)\b"
+_HELD = re.compile(
+    # "esta com", "esta no" and "esta em" are refused as an outcome already
+    r"(?:\baos?|(?<!esta )(?<!estao )\b(?:para|com|em|n[oa])(?: [oa])?|"
+    rf"\b(?:foi|foram) (?:a|d[oa]))(?: propri[oa])? {_HOLDER}|"
+    rf"^(?=.*\b{_HOLDER}).*\b(?:tem|ha)\b"
 )
 # Not "liquida" or "liquido": a net value is no payment
 _PAYMENT = re.compile(
@@ -31,6 +41,8 @@ _LINK_OR_CODE = re.compile(
     r"(?:com|net|org|br|io|gov|edu|app|dev|info|biz|co|ai|pt|es|uk|us|xyz|site|online)\b"
 )
 _POLICY = r"(?<![\w-])pol[ -]?[0-9]++"
+# Any other sign between "POL" and its number
+_BAD_POLICY = re.compile(r"(?<![a-z0-9-])pol(?![ -]?[0-9])[\W_]++[0-9]")
 _SECTION = r"(?:sub)?(?:secao|secoes|sec\.|item|itens)|§§?"
 _CLAUSE = r"clausulas?|cls?\.|art(?:igos?|s?\.)"
 _DOTTED = r"[0-9]{1,2}(?:\.[0-9]{1,2})+(?![.,]?[0-9])"
@@ -44,6 +56,19 @@ _ROMAN = r"(?=[ivx])x{0,3}(?:ix|iv|v?i{0,3})(?![\w-])"
 _NEVER_CITED = re.compile(
     rf"(?<!\w)(?:(?:secao|secoes|{_CLAUSE}) |§ ?)(?:{_ORDINAL}|{_ROMAN})|"
     rf"(?<![\w-]){_ORDINAL} (?:secao|clausula)"
+)
+# A "do" or "da" after a cited number, also past a page, an "é" or a comma
+_OWNED = re.compile(
+    r"(?:[ ,(]*+(?:(?:n[ao]|d[ao]|em) )?(?:pagina|pag\.?|p\.) ?[0-9]++)?"
+    r"[ ,()–—-]*+(?:(?:e|foi|foram|sao|ser|esta|estao|tambem) )*d[oa]s? "
+)
+# A section or an item is of a policy, a clause of a contract or its amendment
+_OF_POLICY = re.compile(
+    r"(?:(?:politica|regra)(?: d[eoa]s? [a-z]++){0,3},? )?pol[ -]?[0-9]++"
+)
+_OF_CONTRACT = re.compile(
+    r"(?:contratos?|aditivos?)(?![\w-])(?: [a-z]{1,4}[ -]?[0-9]++)?|"
+    r"(?P<code>[a-z]{1,4}[ -]?[0-9]++)"
 )
 _NEGATION = re.compile(r"\b(?:nao|nem|nenhuma?)\b|\?")
 _ALL_CLEAR = r"\b(?:nao|nem|nenhuma?|sem)\b.*\b(?:diferenca|acima|maior|cobra\b|somam?\b|mud\w+ (?:os? )?(?:precos?|total|valor))|\b(?:nenhum (?:preco|total|valor)|(?:precos?|total|valor)(?: d[oa]s? \w+)? (?:nao|nem|sem)(?: se)?) mud|^(?=.*\bdiferenca).*(?<![\w.,])(?:zero|0(?:,0+)?)(?![.,]?\w)|diferenca\b.*\bnenhuma?\b|\besta(?:o)? (?:com|n[oa]|em)\b|r\$ ?-?0(?:,0+)?(?![.,]?[0-9])|\bnao(?: ha)?\W*$"
@@ -71,6 +96,8 @@ def statements(
         yield "payment_statement"
     if _LINK_OR_CODE.search(plain):
         yield "link_or_code"
+    if _BAD_POLICY.search(plain):
+        yield "false_citation"
     found = sentences(text)
     if len(found) > 4:
         yield "too_many_sentences"
@@ -122,6 +149,12 @@ def _sentence(
     if any(false for false, _ in cited):
         yield "false_citation"
 
+    said = " ".join(text.replace("_", " ").split())
+    if _HALF.search(said):
+        yield "approval_statement"
+    if _tells_a_payment(said):
+        yield "payment_statement"
+
     # A quote needs one section and one policy. No finding holds the text of a clause
     sections = {section for _, found in cited for section in found}
     policies, owned = _named(text, passages)
@@ -133,6 +166,15 @@ def _sentence(
         yield "false_quote"
     if _is_foreign(" ".join([text, *unheld])):
         yield "not_portuguese"
+
+
+def _tells_a_payment(sentence: str) -> bool:
+    """A form of payment with a date, or who has or gets a value."""
+    if re.search(rf"\b{_FORM}", sentence):
+        if any(claim.kind == Kind.date for claim in claims(sentence)):
+            return True
+    # Text of code joins facts with ";": each one is read alone
+    return any(_AMOUNT.search(p) and _HELD.search(p) for p in sentence.split(";"))
 
 
 def _named(text: str, passages: list[Passage]) -> tuple[set[str], list[Passage]]:
@@ -156,10 +198,12 @@ def _citations(
     false |= not policies <= {as_code(p.policy_code) for p in owned}
     sections: set[str] = set()
     clause = False
-    for word, number in _references(text, of_contract or bool(policies)):
+    for word, number, after in _references(text, of_contract or bool(policies)):
+        of_clause = word.startswith(("cl", "art"))
+        false |= bool(word) and _other_owner(after, of_clause, {c for c, _ in clauses})
         holders = contracts or {c for c, n in clauses if n == number}
         held = bool(holders) and all((c, number) in clauses for c in holders)
-        if word.startswith(("cl", "art")):
+        if of_clause:
             clause = True
             false |= not held
         elif word or not (of_contract and held):  # a section, said or bare
@@ -171,15 +215,29 @@ def _citations(
     return false, sections
 
 
-def _references(text: str, bare: bool) -> Iterator[tuple[str, str]]:
-    """Each cited number and the word before it, "" for a bare dotted one."""
+def _other_owner(after: str, clause: bool, contracts: set[str]) -> bool:
+    """Whether a "do" or "da" after a number names what cannot own it."""
+    owner = _OF_CONTRACT if clause else _OF_POLICY
+    while found := _OWNED.match(after):
+        named = owner.match(after, found.end())
+        if not named:
+            return True
+        if clause and named["code"] and as_code(named["code"]) not in contracts:
+            return True
+        after = after[named.end() :]  # a second owner is judged too
+    return False
+
+
+def _references(text: str, bare: bool) -> Iterator[tuple[str, str, str]]:
+    """Each cited number, the word before it ("" for a bare dotted one) and the
+    text after it."""
     for match in _CITATION.finditer(to_digits(text)):
         word = match["word"] or ""
         # "item 2", "artigo 9" and a bare "40" cite nothing. "seção 2" does
         dotted = not word or word.removeprefix("sub").startswith(("ite", "art"))
         for number in re.findall(r"[0-9]+(?:\.[0-9]+)*", match["numbers"]):
             if (word or bare) and (not dotted or re.fullmatch(_DOTTED, number)):
-                yield word, number
+                yield word, number, match.string[match.end() :]
 
 
 def _holds(text: str, quote: str) -> bool:

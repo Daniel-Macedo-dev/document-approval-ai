@@ -173,7 +173,8 @@ class HistoryEntry(BaseModel):
     model_config = ConfigDict(validate_by_name=True, serialize_by_alias=True)
 
     at: datetime
-    person: str | None  # a name
+    person: str | None  # a name, never an e-mail
+    actor: Literal["person", "platform", "unknown"]
     event: Literal["received", "status_changed", "decision", "denied"]
     from_status: CaseStatus | None = Field(alias="from")
     to_status: CaseStatus | None = Field(alias="to")

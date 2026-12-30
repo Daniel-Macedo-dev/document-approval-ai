@@ -2,6 +2,7 @@ import asyncio
 import time
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -353,14 +354,39 @@ def truth_answer(name: str) -> dict[str, object]:
     )
 
 
+def page_replies(
+    name: str, reply: dict[str, Any]
+) -> list[dict[str, object] | str | Exception]:
+    """An answer about a committed invoice cut by page, one for each question:
+    each gives only what the truth file has on that page."""
+    truth = dataset.truth(name).fields
+    words = extract(dataset.pdf_path(name).read_bytes()).words
+    lists = {"due_dates": "due_date", "order_numbers": "order_number"}
+    replies: list[dict[str, object] | str | Exception] = []
+    for page in sorted({word.page for word in words}):
+        here = {key for key, field in truth.items() if field.page == page}
+        cut = {key: value if key in here else None for key, value in reply.items()}
+        for plural, one in lists.items():
+            pairs = zip((one, f"{one}.2"), reply[plural], strict=False)
+            cut[plural] = [value for key, value in pairs if key in here]
+        cut["lines"] = [
+            line
+            for number, line in enumerate(reply["lines"], start=1)
+            if any(key.startswith(f"lines.{number}.") for key in here)
+        ]
+        replies.append(cut)
+    return replies
+
+
 @pytest.mark.parametrize("name", dataset.names())
 def test_every_true_value_of_a_committed_invoice_is_found(
     model: FakeModel, name: str
 ) -> None:
-    model.reply = truth_answer(name)
+    model.replies = page_replies(name, truth_answer(name))
 
     reading = read(dataset.pdf_path(name).read_bytes())
 
+    assert len(model.asked) == len(model.replies)
     got = {
         f.name: (f.state, f.value, f.page)
         for f in reading.fields
@@ -618,7 +644,7 @@ def test_a_failed_model_step_gives_no_field(
     reading = read()
 
     assert (reading.status, reading.fields) == (RunStatus.model_error, [])
-    assert (reading.pages_received, reading.pages_read) == (1, 1)
+    assert (reading.pages_received, reading.pages_read) == (1, 0)
     assert [call.status for call in reading.model_calls] == [status]
 
 
@@ -1342,7 +1368,7 @@ def test_a_value_beside_others_that_the_page_names_is_unclear(
 def test_a_supplier_cnpj_left_out_is_read_from_the_block_of_the_issuer(
     model: FakeModel, name: str, given: str | None
 ) -> None:
-    model.reply = truth_answer(name) | {"supplier_cnpj": given}
+    model.replies = page_replies(name, truth_answer(name) | {"supplier_cnpj": given})
     truth = dataset.truth(name).fields["supplier_cnpj"]
 
     found = fields(read(dataset.pdf_path(name).read_bytes()))["supplier_cnpj"]
