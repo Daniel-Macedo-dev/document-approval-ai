@@ -133,8 +133,8 @@ def save_checks(
         if output.result != CheckOutcome.pass_:
             if any(finding.reason is None for finding in output.findings):
                 raise ValueError(f"{rule}: a {output.result} needs its reason")
-    # The step that explains holds this lock too, so it cannot store a text of
-    # the results that are replaced here
+    # The step that explains takes this lock to store its text, and then reads the
+    # results again: it cannot store a text of the results that are replaced here
     owner = select(Run.case_id).where(Run.id == run_id)
     lock = select(WorkCase.id).where(col(WorkCase.id).in_(owner)).with_for_update()
     session.exec(lock).all()

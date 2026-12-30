@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n\"text\": \"A soma cobrada no pedido é de R$ 5.900,00, acima do máximo de R$ 5.100,00.\\nA diferença para o total do pedido, de R$ 5.000,00, é de R$ 900,00 (18,00%).\\nVale a POL-07, seção 3.2: uma pessoa precisa decidir.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T01:59:19.0399548Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 15755703300,
+        "load_duration": 13779797700,
+        "prompt_eval_count": 257,
+        "prompt_eval_duration": 624246000,
+        "eval_count": 106,
+        "eval_duration": 1316164000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n\"text\": \"A soma cobrada no pedido é de R$ 5.900,00, acima do máximo de R$ 5.100,00.\\nA diferença para o total do pedido, de R$ 5.000,00, é de R$ 900,00 (18,00%).\\nVale a POL-07, seção 3.2: uma pessoa precisa decidir.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T01:59:19.0399548Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 15755703300,
+            "load_duration": 13779797700,
+            "prompt_eval_count": 257,
+            "prompt_eval_duration": 624246000,
+            "eval_count": 106,
+            "eval_duration": 1316164000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c4ac-1b5b-70ea-91d1-1d4eeb567c40-0",
+          "usage_metadata": {
+            "input_tokens": 257,
+            "output_tokens": 106,
+            "total_tokens": 363
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]

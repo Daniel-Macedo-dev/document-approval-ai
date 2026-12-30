@@ -18,6 +18,7 @@ from app.flow.store import save_checks
 from app.models import CheckResult, WorkCase
 from app.schemas.cases import CaseCheck, Explanation
 from app.statuses import CheckOutcome, Finding, Role, Rule
+from tests.explanation.stub import fake_model
 from tests.flow import test_approve as approval
 from tests.flow.story import (
     Person,
@@ -43,6 +44,12 @@ TEXT = (
 )
 NO_TEXT = "SELECT explanation IS NULL FROM run"
 STORED = "SELECT explanation FROM run"
+MODEL_CALLS = "SELECT step, status FROM model_call"
+# A text of the model that the guard proves, shorter than the one of code
+GOOD = (
+    "A soma cobrada no pedido é de R$ 5.900,00, acima do máximo de R$ 5.100,00. "
+    "Vale a POL-07, seção 3.2: uma pessoa precisa decidir."
+)
 # What is said of a case that K7 stopped, with the section of its rule
 SAME = (
     "Outro documento parece ser o mesmo. "
@@ -71,7 +78,7 @@ def counted_texts(monkeypatch: pytest.MonkeyPatch) -> list[Explanation | None]:
     return made
 
 
-def killed(_: list[CaseCheck]) -> NoReturn:
+def killed(*_: object) -> NoReturn:
     raise RuntimeError("killed before the explanation")
 
 
@@ -195,7 +202,7 @@ def test_two_workers_at_once_store_one_text(
 ) -> None:
     case_id = above_the_order(ana, readings)
     sql("UPDATE run SET explanation = NULL")
-    made = counted_texts(monkeypatch)
+    asked = fake_model(monkeypatch, GOOD)
     state: graph.State = {"case_id": case_id}
 
     # The holder is closed first, so a failure here cannot leave a worker waiting
@@ -203,19 +210,21 @@ def test_two_workers_at_once_store_one_text(
         query = text("SELECT id FROM work_case WHERE id = :id FOR UPDATE")
         holder.connection().execute(query, {"id": case_id})
         workers = [pool.submit(graph.explain_step, state) for _ in range(2)]
-        wait_until_blocked(2)  # both are inside the step
+        wait_until_blocked(2)  # both made a text, and want to store it
         holder.rollback()
         for worker in workers:
             worker.result(timeout=60)
 
-    assert len(made) == 1
-    assert ana.case(case_id)["explanation"]["text"] == TEXT
+    assert len(asked) == 2  # with no lock, so each one asked
+    assert ana.case(case_id)["explanation"]["text"] == GOOD
+    assert sql(MODEL_CALLS) == [("explanation", "ok")]  # one of them stored
 
 
 @pytest.mark.usefixtures("erp")
 def test_a_worker_killed_before_the_text_leaves_it_to_the_next_run(
     readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    asked = fake_model(monkeypatch, GOOD)
     real = graph.explain
     monkeypatch.setattr(graph, "explain", killed)
     order_total(5000)
@@ -231,7 +240,9 @@ def test_a_worker_killed_before_the_text_leaves_it_to_the_next_run(
     recover()
     run_jobs()
 
-    assert ana.case(case_id)["explanation"]["text"] == TEXT
+    assert ana.case(case_id)["explanation"]["text"] == GOOD
+    assert len(asked) == 1
+    assert sql(MODEL_CALLS) == [("explanation", "ok")]
     assert graph_of(case_id) == PAUSED
 
 
@@ -434,20 +445,20 @@ def test_a_second_run_keeps_the_one_text_of_a_duplicate(
 
 
 @pytest.mark.usefixtures("erp")
-def test_new_results_wait_for_the_text_being_written_and_drop_it(
+def test_results_that_change_while_the_text_is_made_have_it_made_again(
     readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     case_id = above_the_order(ana, readings)
     sql("UPDATE run SET explanation = NULL")
-    real = graph.explain
     writing, write_on = threading.Event(), threading.Event()
 
-    def slow(checks: list[CaseCheck]) -> Explanation | None:
-        writing.set()
-        assert write_on.wait(60)
-        return real(checks)
+    def hold(call: int) -> None:
+        if call == 1:
+            writing.set()
+            assert write_on.wait(60)
 
-    monkeypatch.setattr(graph, "explain", slow)
+    newer = GOOD.replace("5.900,00", "5.950,00")
+    asked = fake_model(monkeypatch, GOOD, newer, hold=hold)
 
     def check_again() -> None:
         with Session(engine) as session:
@@ -466,11 +477,11 @@ def test_new_results_wait_for_the_text_being_written_and_drop_it(
         try:
             step = pool.submit(graph.explain_step, {"case_id": case_id})
             assert writing.wait(60)
-            again = pool.submit(check_again)
-            wait_until_blocked(1)
+            pool.submit(check_again).result(timeout=30)  # nothing is locked
         finally:
             write_on.set()
         step.result(timeout=60)
-        again.result(timeout=60)
 
-    assert sql(NO_TEXT) == [(True,)]
+    assert len(asked) == 2
+    assert ana.case(case_id)["explanation"]["text"] == newer  # never the older one
+    assert sql(MODEL_CALLS) == [("explanation", "ok")]
