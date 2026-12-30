@@ -12,7 +12,7 @@ import zipfile
 import zlib
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 from xml.etree import ElementTree
 
 import openpyxl
@@ -20,6 +20,7 @@ import pypdfium2
 import pytest
 from openpyxl.chart import BarChart, Reference
 from openpyxl.comments import Comment
+from openpyxl.utils import get_column_letter
 from openpyxl.workbook import Workbook
 
 from app.core.config import settings
@@ -216,6 +217,13 @@ def merged_everything() -> bytes:
     return with_parts({FIRST_TAB: changed})
 
 
+def declaring_texts(types: bytes) -> bytes:
+    """The part of the types, which names the shared texts: openpyxl needs it."""
+    if b"sharedStrings" in types:
+        return types
+    return typed(types, TEXTS, f"{SHEETML}sharedStrings+xml")
+
+
 def hidden_text(tabs: int, cells: int, text: str) -> bytes:
     """Tabs of hidden cells that share one long text, which the reader joins."""
     space = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
@@ -229,18 +237,12 @@ def hidden_text(tabs: int, cells: int, text: str) -> bytes:
     )
     strings = f"<sst {space}><si><t>{text}</t></si></sst>"
     parts = parts_of(workbook(tabs))
-    types = parts[TYPES]
-    if b"sharedStrings" not in types:
-        override = (
-            b'<Override PartName="/xl/sharedStrings.xml" ContentType="application/'
-            b'vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
-        )
-        types = types.replace(b"</Types>", override + b"</Types>")
     for n in range(1, tabs + 1):
         name = f"xl/worksheets/sheet{n}.xml"
         assert name in parts
         parts[name] = tab.encode()
-    return package(parts | {TYPES: types, "xl/sharedStrings.xml": strings.encode()})
+    types = declaring_texts(parts[TYPES])
+    return package(parts | {TYPES: types, TEXTS: strings.encode()})
 
 
 def much_hidden_text() -> bytes:
@@ -821,6 +823,17 @@ def rich_workbook() -> bytes:
         pytest.param(missing_drawing, 1, id="no-drawing"),
         pytest.param(missing_printer_settings, 1, id="no-printer-settings"),
         pytest.param(stale_tab, 1, id="stale-tab"),
+        pytest.param(
+            lambda: replaced(
+                workbook(),
+                FIRST_TAB,
+                f'<x:worksheet xmlns:x="{MAIN}"><x:sheetData><x:row r="1">'
+                '<x:c r="A1"><x:v>1</x:v></x:c></x:row></x:sheetData>'
+                "</x:worksheet>".encode(),
+            ),
+            1,
+            id="prefixed-namespace",
+        ),
     ],
 )
 def test_an_ordinary_workbook_is_accepted(
@@ -876,6 +889,7 @@ def test_an_ordinary_workbook_is_accepted(
             id="packed-size-short",
         ),
         pytest.param(lambda: packed_true(after=b"junk"), id="packed-size-long"),
+        # No final block, yet the right length and checksum: only `stream.eof` tells
         pytest.param(lambda: packed_true(zlib.Z_SYNC_FLUSH), id="stream-never-ends"),
         pytest.param(
             lambda: listed_as(zipfile.ZIP_DEFLATED, b"held", {"CRC": 0}),
@@ -893,6 +907,24 @@ def test_an_ordinary_workbook_is_accepted(
                 b'<c r="A1"><v>1</v></c></row></sheetData></worksheet>',
             ),
             id="tab-of-another-namespace",
+        ),
+        pytest.param(
+            lambda: replaced(
+                workbook(),
+                FIRST_TAB,
+                f'<worksheet xmlns="{MAIN}"><sheetData xmlns="urn:other"><row r="1">'
+                '<c r="A1"><v>1</v></c></row></sheetData></worksheet>'.encode(),
+            ),
+            id="rows-of-another-namespace",
+        ),
+        pytest.param(
+            lambda: replaced(
+                workbook(),
+                FIRST_TAB,
+                f'<x:worksheet xmlns:x="{MAIN}"><sheetPr/><sheetData/>'
+                "</x:worksheet>".encode(),
+            ),
+            id="rows-of-no-namespace",
         ),
         pytest.param(
             lambda: replaced(
@@ -1003,3 +1035,124 @@ def test_the_child_accepts_a_document_of_each_type(
     name: str, type: DocumentType
 ) -> None:
     assert safety.check((DATA / name).read_bytes(), type, "a") >= 1
+
+
+def of_rows(rows: str, after: str = "", text: str = "") -> bytes:
+    """A workbook whose tab is these rows, with one shared text."""
+    space = f'xmlns="{MAIN}"'
+    tab = f"<worksheet {space}><sheetData>{rows}</sheetData>{after}</worksheet>"
+    strings = f"<sst {space}><si><t>{text}</t></si></sst>"
+    types = declaring_texts(parts_of(workbook())[TYPES])
+    return with_parts({TYPES: types, FIRST_TAB: tab.encode(), TEXTS: strings.encode()})
+
+
+def titles_of_one_text(columns: int) -> bytes:
+    """Holds the search for the header: one row of titles of 30,000 letters each.
+
+    Code reads the words of every title of that row again and again. The file
+    stays small, and opens fast, as the titles share one text.
+    """
+    cells = "".join(
+        f'<c r="{get_column_letter(n)}1" t="s"><v>0</v></c>'
+        for n in range(1, columns + 1)
+    )
+    return of_rows(f'<row r="1">{cells}</row>', text=("cod " * 7500).strip())
+
+
+def numbers_under_no_title() -> bytes:
+    """Holds `_has_quantities`: 25,000 numbers and 32,768 titles of a quantity.
+
+    Each of two ranges merged over every column gives a title in each column, and
+    each number is compared with all of them. Code proposes no column here, so
+    only the look for quantities in every tab pays this.
+    """
+    numbers = "".join(
+        f'<row r="{n}"><c r="A{n}"><v>1</v></c></row>' for n in range(1, 25_001)
+    )
+    titles, merged = "", ""
+    for n in (25_001, 25_002):
+        titles += f'<row r="{n}"><c r="A{n}" t="s"><v>0</v></c></row>'
+        merged += f'<mergeCell ref="A{n}:XFD{n}"/>'
+    merged = f'<mergeCells count="2">{merged}</mergeCells>'
+    return of_rows(numbers + titles, merged, "qtd")
+
+
+def quantities_with_no_name() -> bytes:
+    """Holds the reading of the lines: the look for totals (`_is_total`).
+
+    Under a header that code proposes, 16,000 rows have a quantity and no code
+    or description. None is a total, and each is compared with the sum of all
+    the lines before it.
+    """
+    header = "".join(
+        f'<c r="{letter}1" t="inlineStr"><is><t>{title}</t></is></c>'
+        for letter, title in zip("ABC", ("Codigo", "Descricao", "Qtd"), strict=True)
+    )
+    lines = "".join(
+        f'<row r="{n}"><c r="C{n}"><v>1</v></c></row>' for n in range(2, 16_002)
+    )
+    return of_rows(f'<row r="1">{header}</row>{lines}')
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        pytest.param(lambda: titles_of_one_text(2_000), id="2000-long-titles"),
+        pytest.param(lambda: titles_of_one_text(5_000), id="5000-long-titles"),
+        numbers_under_no_title,
+        quantities_with_no_name,
+    ],
+)
+def test_a_small_sheet_that_would_hold_the_worker_is_refused(
+    build: Callable[[], bytes],
+) -> None:
+    content = build()
+    # Not refused for its size: only the time of what the reader does can do it
+    assert len(content) < settings.UPLOAD_MAX_BYTES
+
+    assert refusal(content, SHEET) == "too_large"
+
+
+def test_the_workbook_is_loaded_no_more_often_than_the_reader_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    content = workbook(2)
+    real = sheet.openpyxl.load_workbook
+    loads: list[object] = []
+
+    def load(*args: Any, **options: Any) -> Any:
+        loads.append(args)
+        return real(*args, **options)
+
+    monkeypatch.setattr(sheet.openpyxl, "load_workbook", load)
+
+    assert safety.opened(content, SHEET, settings.UPLOAD_MAX_PAGES) == 2
+    assert len(loads) == 2  # one for the formulas, one for their results
+
+
+def test_too_many_tabs_are_refused_before_any_is_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sheet, "_read", lambda *_: pytest.fail("the tabs were read"))
+
+    with pytest.raises(safety.Unsafe, match="too_many_pages"):
+        safety.opened(workbook(3), SHEET, 2)
+
+
+@pytest.mark.parametrize(
+    ("error", "raised"),
+    [(MemoryError, MemoryError), (ValueError, safety.Unsafe)],
+    ids=["memory", "other"],
+)
+def test_an_error_that_the_reader_keeps_to_itself_is_met_again(
+    error: type[Exception],
+    raised: type[BaseException],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fails(content: bytes) -> NoReturn:  # noqa: ARG001
+        raise error
+
+    monkeypatch.setattr(sheet, "_tabs", fails)
+
+    with pytest.raises(raised):
+        safety.opened(workbook(), SHEET, settings.UPLOAD_MAX_PAGES)
