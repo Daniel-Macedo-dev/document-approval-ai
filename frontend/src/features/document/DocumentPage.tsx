@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { AxiosError } from "axios"
-import { EyeOff, FileText, X } from "lucide-react"
-import { useRef, useState, useSyncExternalStore } from "react"
+import { Code, EyeOff, FileText, Sparkles, X } from "lucide-react"
+import { useId, useRef, useState, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 
 import { type Case, CasesService, type Refusal } from "@/client"
 import { Money } from "@/components/Common/Money"
 import { StatusMark } from "@/components/Common/StatusMark"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -181,6 +182,33 @@ function HiddenWords({ found }: { found: Case["hidden_text"] }) {
   )
 }
 
+// The stored text of why a case waits, under who wrote it. A decided case still
+// carries it, and no longer shows it
+function Explained({ data: { status, explanation } }: { data: Case }) {
+  const { t } = useTranslation("document")
+  const title = useId()
+  const waits = status === "waiting_review" || status === "waiting_approval"
+  if (!waits || !explanation) return null
+  const byModel = explanation.source === "model"
+  const Icon = byModel ? Sparkles : Code
+  return (
+    <Alert
+      role="note"
+      aria-labelledby={title}
+      className="min-w-0 rounded-md bg-muted [overflow-wrap:anywhere]"
+    >
+      <Icon aria-hidden />
+      <AlertTitle id={title} className="line-clamp-none min-w-0">
+        {byModel ? t("explanation.model") : t("explanation.code")}
+      </AlertTitle>
+      {/* The server writes it in Portuguese, whatever the screen's language */}
+      <AlertDescription lang="pt-BR" className="min-w-0">
+        {explanation.text}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 function CaseView({
   data,
   ...load
@@ -231,6 +259,7 @@ function CaseView({
           <HiddenWords found={data.hidden_text} />
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">{t("checks.title")}</h2>
+            <Explained data={data} />
             <Checks
               checks={data.checks}
               selected={selection?.key}

@@ -21,6 +21,10 @@
     "noAnswer": "O pedido de aprovação ficou sem resposta.",
     "unread": "Não foi possível carregar o caso."
   },
+  "explanation": {
+    "code": "Escrito por código. O que vale é o resultado das conferências.",
+    "model": "Escrito pelo modelo. O que vale é o resultado das conferências."
+  },
   "field": {
     "inLine": "{{name}} (item {{line}})",
     "other": "Outro dado ({{key}})",

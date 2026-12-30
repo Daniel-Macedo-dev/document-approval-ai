@@ -20,6 +20,10 @@
     "noAnswer": "The approval request got no answer.",
     "unread": "The case could not be loaded."
   },
+  "explanation": {
+    "code": "Written by code, in Portuguese. The check results are what counts.",
+    "model": "Written by the model, in Portuguese. The check results are what counts."
+  },
   "field": {
     "inLine": "{{name}} (item {{line}})",
     "other": "Other data ({{key}})",
