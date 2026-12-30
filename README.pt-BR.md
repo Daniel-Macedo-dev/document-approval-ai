@@ -19,9 +19,9 @@ Este é um projeto de portfólio. Todos os dados são inventados: nenhuma empres
 - Faz as conferências por código e mostra os números e a seção da política por trás de cada uma.
 - Uma pessoa decide na página: aprovar, rejeitar, devolver ou encaminhar ao aprovador. Só aprovar dispensa o motivo. Apenas uma nota aprovada vira lançamento a pagar em um ERP de teste, uma única vez.
 
-Para uma planilha de entrega com um formato novo, um revisor confirma uma única vez as colunas que o código propõe. A conferência de quantidade então roda na mesma página. Antes disso, nenhuma quantidade conta.
+Para uma planilha de entrega com um formato novo, um revisor confirma uma única vez as colunas que o código propõe. A conferência de quantidade então roda na mesma página. Antes disso, nenhuma quantidade conta. A página só oferece isso quando o fornecedor é conhecido e uma coluna de quantidade foi achada; senão, a planilha é devolvida, rejeitada ou encaminhada.
 
-Enquanto um caso espera, a página dele mostra a explicação que o código escreve: por que espera, com a política e a seção. A página de um caso mostra quem fez o quê, e quando.
+Quando uma conferência não passa, a página de um caso em espera mostra a explicação que o código escreve: por que espera, com a política e a seção. A página de um caso mostra quem fez o quê, e quando.
 
 Na história dos dados de teste, a nota 000812 é barrada. O preço está 5% acima do contrato, e a página esconde uma ordem para aprová-la. A nota 000819, do mesmo pedido de compra, é aprovada por uma pessoa e lançada uma única vez no ERP de teste.
 
@@ -37,7 +37,7 @@ Medição em 63 documentos inventados, com as respostas de uma passada com o mod
 | Documentos com falha plantada parados para uma pessoa | 20 de 20 | 9 de 9 | 3 de 3 |
 | Documentos bons enviados a uma pessoa sem necessidade | 1 de 10 (10%) | 2 de 6 (33,3%) **não atingiu** | 7 de 15 (46,7%) **não atingiu** |
 
-As metas são 95% nos campos críticos, 90% em todos os campos e no máximo 20% de documentos bons retidos. Os percentuais são cortados, não arredondados. As planilhas são avaliadas com as colunas certas informadas, como depois que uma pessoa as confirma.
+As metas são 95% nos campos críticos, 90% em todos os campos e no máximo 20% de documentos bons retidos. Os percentuais dos campos são cortados, não arredondados. As planilhas são avaliadas com as colunas certas informadas, como depois que uma pessoa as confirma.
 
 Notas e planilhas juntas: 29 de 29 documentos com falha foram parados. Foram enviados a uma pessoa sem necessidade 3 de 16 documentos bons (18,8%), dentro da meta de no máximo 20%. As planilhas sozinhas ficam em 2 de 6 (33,3%) e não atingem a meta.
 
@@ -64,9 +64,9 @@ Também foi testado: chamadas proibidas, feitas direto ao backend e ao ERP em ex
 - **Colunas da planilha:** uma proposta de coluna errada não pode ser corrigida. A planilha é devolvida, rejeitada ou encaminhada com um motivo. Uma confirmação não pode ser desfeita nem substituída, e vale para as próximas planilhas desse fornecedor com os mesmos títulos.
 - **Valores da planilha:** o CNPJ não é lido, e um número ou pedido dentro de uma frase não é aproveitado (veja [por que há metas não atingidas](#funciona)). Um segundo número de pedido em um lugar incomum pode passar despercebido.
 - **Página e tamanho da planilha:** a página mostra as linhas lidas e o arquivo para baixar, não a planilha inteira ao lado das letras das colunas. Uma planilha com muitos milhares de linhas deixa lentas as conferências seguintes de todos os documentos.
-- **Texto escondido:** é detectado quando é branco, muito pequeno ou está fora da página, não em outros casos. Não há OCR.
+- **Texto escondido:** em um PDF, é detectado quando é branco, muito pequeno ou está fora da página; em uma planilha, quando a aba, a linha ou a coluna dele está oculta. Outras formas não são detectadas. Não há OCR.
 - **Não construído:** não há página de métricas nem tela para buscar nas políticas. O código escreve, em português, o texto que explica um caso. A versão escrita pelo modelo está desligada.
-- **Não testado:** não houve teste com documentos feitos para atacá-lo, nem avaliação com documentos nunca vistos.
+- **Não testado:** não houve teste com um conjunto de documentos feitos para atacá-lo, nem avaliação com documentos nunca vistos. Alguns documentos de teste trazem uma ordem para aprovar.
 
 ## Como é construído
 
@@ -75,7 +75,7 @@ O modelo lê o que o código não consegue. O código confere e explica. Uma pes
 ```mermaid
 flowchart TD
     file([PDF ou planilha]) --> open[Código abre o arquivo<br/>e separa o texto escondido]
-    open -->|nota ou contrato: texto visível<br/>planilha: células acima da tabela, só para<br/>nome do fornecedor, número da planilha,<br/>número do pedido ou data de entrega que faltam| model[Modelo local lê]
+    open -->|nota ou contrato: texto visível<br/>planilha: células até os títulos das colunas, só para<br/>nome do fornecedor, número da planilha,<br/>número do pedido ou data de entrega que faltam| model[Modelo local lê]
     open -->|planilha: todos os outros valores,<br/>lidos por código| proof
     model -->|valores| proof[Código procura cada valor<br/>no documento]
     proof --> check[Código confere e diz o motivo]
@@ -116,7 +116,7 @@ docker compose up --build
 
 Abra <http://localhost:8000> (a porta é `API_PORT` no `.env`). O primeiro administrador é `FIRST_SUPERUSER`, com a senha `FIRST_SUPERUSER_PASSWORD`. Os valores de `.env.example` são valores públicos de desenvolvimento. Em **Administração**, crie um remetente, um revisor e um aprovador com um nível de alçada.
 
-**O modelo.** Por padrão (`MODEL_MODE=recorded`) nenhum modelo é chamado. O sistema repete respostas gravadas de uma execução real para as notas, os contratos e as planilhas de entrega de [data](data). Aditivos não são lidos. Outros arquivos vão para revisão. Para usar o modelo de verdade, rode o [Ollama](https://ollama.com), baixe os modelos, defina `MODEL_MODE=live` no `.env` e suba tudo de novo. No Linux, defina também `OLLAMA_URL` com um endereço que os contêineres alcancem.
+**O modelo.** Por padrão (`MODEL_MODE=recorded`) nenhum modelo é chamado. O sistema repete respostas gravadas de uma execução real para as notas, os contratos e as planilhas de entrega de [data](data). Aditivos não são lidos. Um arquivo cuja pergunta ao modelo não tem resposta gravada vai para revisão. Para usar o modelo de verdade, rode o [Ollama](https://ollama.com), baixe os modelos, defina `MODEL_MODE=live` no `.env` e suba tudo de novo. No Linux, defina também `OLLAMA_URL` com um endereço que os contêineres alcancem.
 
 ```bash
 ollama pull qwen3.5:4b

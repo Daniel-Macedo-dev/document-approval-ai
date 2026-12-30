@@ -19,9 +19,9 @@ This is a portfolio project. All its data is invented: no real company or person
 - Checks them by code, and shows the numbers and the policy section behind each check.
 - A person decides on the page: approve, reject, send back or pass to an approver. All but approve need a reason. Only an approved invoice becomes a payable in a test ERP, once.
 
-For a delivery sheet of a new layout, a reviewer confirms the columns that code proposes, once. The check of quantities then runs on the same page. No quantity counts before that.
+For a delivery sheet of a new layout, a reviewer confirms the columns that code proposes, once. The check of quantities then runs on the same page. No quantity counts before that. The page offers this only when the supplier is known and a quantity column was found; otherwise the sheet is sent back, rejected or passed on.
 
-While a case waits, its page shows the explanation that code writes: why it waits, with the policy and section. The page of a case shows who did what, and when.
+When a check does not pass, the page of a waiting case shows the explanation that code writes: why it waits, with the policy and section. The page of a case shows who did what, and when.
 
 In the story of the test data, invoice 000812 is stopped. Its price is 5% above the contract, and its page hides an order to approve it. Invoice 000819, of the same purchase order, is approved by a person and posted to the test ERP once.
 
@@ -37,7 +37,7 @@ Measured on 63 invented documents, with the answers of one pass with the real mo
 | Documents with a planted fault stopped for a person | 20 of 20 | 9 of 9 | 3 of 3 |
 | Good documents sent to a person without need | 1 of 10 (10%) | 2 of 6 (33.3%) **missed** | 7 of 15 (46.7%) **missed** |
 
-The marks are 95% for critical fields, 90% for all fields and at most 20% for good documents held. Percentages are cut, not rounded. Sheets are scored with the right columns given, as after a person confirms them.
+The marks are 95% for critical fields, 90% for all fields and at most 20% for good documents held. The percentages of fields are cut, not rounded. Sheets are scored with the right columns given, as after a person confirms them.
 
 Invoices and sheets together: 29 of 29 faulty documents were stopped. Good documents sent to a person without need were 3 of 16 (18.8%), which meets the mark of at most 20%. The delivery sheets alone are 2 of 6 (33.3%) and miss it.
 
@@ -64,9 +64,9 @@ Also tested: forbidden direct calls to the running backend and ERP change nothin
 - **Sheet columns:** a wrong column proposal cannot be corrected. The sheet is sent back, rejected or passed on with a reason. A confirmation cannot be undone or replaced, and holds for later sheets of that supplier with the same titles.
 - **Sheet values:** the CNPJ is not read, and a number or order inside a sentence is not taken (see [why marks are missed](#does-it-work)). A second order number in an unusual place can be missed.
 - **Sheet page and size:** the page shows the lines read and the download, not the whole spreadsheet beside the letters. A sheet with many thousand lines makes the later checks of every document slow.
-- **Hidden text:** caught when white, very small or off the page, not otherwise. There is no OCR.
+- **Hidden text:** in a PDF it is caught when white, very small or off the page; in a sheet, when its tab, row or column is hidden. Other ways are not caught. There is no OCR.
 - **Not built:** there is no Metrics page and no screen to search the policies. Code writes the text that explains a case, in Portuguese. The version written by the model is switched off.
-- **Not tested:** no documents made to attack it, and no exam on documents never seen.
+- **Not tested:** no set of documents made to attack it, and no exam on documents never seen. A few test documents carry an order to approve.
 
 ## How it is built
 
@@ -75,7 +75,7 @@ The model reads what code cannot. Code checks and explains. A person decides. On
 ```mermaid
 flowchart TD
     file([PDF or spreadsheet]) --> open[Code opens the file<br/>and sets hidden text aside]
-    open -->|invoice or contract: visible text<br/>sheet: cells above the table, only for a<br/>missing supplier name, sheet number,<br/>order number or delivery date| model[Local model reads]
+    open -->|invoice or contract: visible text<br/>sheet: cells down to the column titles, only for a<br/>missing supplier name, sheet number,<br/>order number or delivery date| model[Local model reads]
     open -->|sheet: all other values,<br/>read by code| proof
     model -->|values| proof[Code looks for each value<br/>in the document]
     proof --> check[Code checks and says why]
@@ -114,7 +114,7 @@ docker compose up --build
 
 Open <http://localhost:8000> (the port is `API_PORT` in `.env`). The first administrator is `FIRST_SUPERUSER` with `FIRST_SUPERUSER_PASSWORD`. The values in `.env.example` are public development values. In **Administration**, create a sender, a reviewer and an approver with an approval level.
 
-**The model.** By default (`MODEL_MODE=recorded`) no model is called. Answers recorded from a real run are replayed for the invoices, contracts and delivery sheets in [data](data). Amendments are not read. Other files go to review. To use the real model, run [Ollama](https://ollama.com), pull the models, set `MODEL_MODE=live` in `.env` and start again. On Linux, also set `OLLAMA_URL` to an address the containers can reach.
+**The model.** By default (`MODEL_MODE=recorded`) no model is called. Answers recorded from a real run are replayed for the invoices, contracts and delivery sheets in [data](data). Amendments are not read. A file whose question to the model has no recorded answer goes to review. To use the real model, run [Ollama](https://ollama.com), pull the models, set `MODEL_MODE=live` in `.env` and start again. On Linux, also set `OLLAMA_URL` to an address the containers can reach.
 
 ```bash
 ollama pull qwen3.5:4b

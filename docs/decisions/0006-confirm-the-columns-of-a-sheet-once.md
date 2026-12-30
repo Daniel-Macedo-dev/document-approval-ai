@@ -21,7 +21,7 @@ What is built today:
 - Code proposes the columns from the header ([`header.py`](../../backend/app/reading/header.py)) and reads the lines from them. No line and no quantity comes from a model.
 - A table for confirmed layouts exists, and the checks use it. No quantity of a sheet counts before its columns are confirmed: the check of quantities cannot check, and the sheet waits for review.
 - A reviewer confirms the columns with `PUT /cases/{id}/sheet-columns` ([`confirm.py`](../../backend/app/flow/confirm.py)), on a sheet that waits for review and whose supplier is known. It takes only the columns that code proposed, exactly as proposed. It saves the match by supplier and column titles, then runs the checks again. When the ERP does not answer, or the new results cannot be made or saved, only the match is saved.
-- The page of a sheet that waits for review has the screen for this ([`SheetColumns.tsx`](../../frontend/src/features/document/SheetColumns.tsx)). A reviewer confirms the proposed columns once, and the check of quantities then runs with no reload.
+- The page of a sheet that waits for review has the screen for this ([`SheetColumns.tsx`](../../frontend/src/features/document/SheetColumns.tsx)). A reviewer confirms the proposed columns once, and the check of quantities then runs with no reload. The page offers this only when a quantity column was found and the supplier is known.
 - Later sheets of that supplier with the same titles need no confirmation.
 - A second reviewer who is late is refused and told that the data changed. If the case has already left review, they are told that the document is no longer at this stage.
 
