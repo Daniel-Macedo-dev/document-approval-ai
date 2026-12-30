@@ -1,6 +1,6 @@
 """K8, due date and complete reading (docs/RULES.md)."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date, timedelta
 from typing import Any
 
@@ -707,6 +707,48 @@ def test_too_many_items_do_not_ask_for_the_end_of_the_contract() -> None:
     given_facts = amendment(priced_lines(41), terms=[term(end=None)])
 
     assert outcome(given_facts) == cannot(Reason.too_many_items)
+
+
+NOT_ABOVE_ZERO = fails(Reason.price_not_above_zero)
+NOT_HELD = cannot(Reason.data_unclear)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected", "shown"),
+    [
+        ("0.00009", NOT_HELD, "0.00009"),
+        ("0", NOT_ABOVE_ZERO, "0.00"),
+        ("-1", NOT_ABOVE_ZERO, "-1.00"),
+        ("0.12345", NOT_HELD, "0.12345"),
+        ("9999999999.9999", PASS, None),
+        ("10000000000", NOT_HELD, "10000000000"),
+        ("118.000000", PASS, None),
+        ("118.00", PASS, None),
+    ],
+)
+@pytest.mark.parametrize(
+    "build",
+    [contract, lambda changes: amendment({**NEW_PRICE, **changes})],
+    ids=["contract", "amendment"],
+)
+def test_a_price_passes_only_when_the_table_holds_it(
+    build: Callable[[dict[str, object]], Facts],
+    value: str,
+    expected: object,
+    shown: str | None,
+) -> None:
+    given_facts = build({"lines.1.unit_price": value})
+    for field in given_facts.reading.fields:
+        if field.name == "lines.1.unit_price":
+            field.page = 3
+
+    assert outcome(given_facts) == expected
+    if shown is not None:
+        finding = k8(given_facts).findings[0]
+        assert finding.fields == ["lines.1.unit_price"]
+        assert finding.found["unit_price"] == shown
+        assert finding.found["page"] == 3
+        assert finding.passage_id == PASSAGES["POL-03", "3.3"]
 
 
 days = st.integers(min_value=-400, max_value=400)

@@ -1,13 +1,15 @@
 """Where the checks of the product send an invoice, from its saved reading.
 
-The only thing taken from the truth file of the invoice itself is its type. The
-cases before it come from their truth files, and the ERP answers from
-data/reference.
+The only thing taken from the truth file of the invoice itself to send it is its
+type. The cases before it come from their truth files, and the ERP answers from
+data/reference. To name the checks that stop a wrong value, the value of that one
+field is also taken from it.
 """
 
 import asyncio
 import importlib
 import sys
+from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -19,7 +21,15 @@ from app.flow import erp
 from app.flow.facts import _order, _payables, _supplier
 from app.flow.store import run_checks
 from app.reading import Reading
-from app.statuses import CHECKS, CheckOutcome, DocumentType, Rule, RunStatus
+from app.schemas.cases import ReadField
+from app.statuses import (
+    CHECKS,
+    CheckOutcome,
+    DocumentType,
+    FieldState,
+    Rule,
+    RunStatus,
+)
 
 # The labelled documents of the tests. Imported by name, so that the type check of
 # this folder does not follow into the tests
@@ -137,3 +147,40 @@ def held(reading: Reading, outputs: dict[Rule, CheckOutput]) -> list[str]:
         for rule in CHECKS[DocumentType.invoice]
         if rule not in outputs or outputs[rule].result != CheckOutcome.pass_
     ]
+
+
+def _objections(output: CheckOutput) -> Counter[str]:
+    return Counter(str(f.reason) for f in output.findings if f.reason is not None)
+
+
+def stopped_by(
+    name: str,
+    reading: Reading,
+    outputs: dict[Rule, CheckOutput],
+    field: str,
+    truth: tuple[str, int] | None,  # value and page; None when it has no such field
+) -> str:
+    """The checks not passed that lose an objection when this field is corrected."""
+    fields = [f for f in reading.fields if f.name != field]
+    if truth:
+        value, page = truth
+        empty = ReadField(
+            name=field,
+            value=None,
+            original_text=None,
+            state=FieldState.missing,
+            page=None,
+            boxes=None,
+            cell=None,
+        )
+        read = next((f for f in reading.fields if f.name == field), empty)
+        right = {"value": value, "original_text": value, "page": page}
+        fields.append(read.model_copy(update=right | {"state": FieldState.found}))
+    corrected = run(name, reading.model_copy(update={"fields": fields}))
+    stops = [
+        str(rule)
+        for rule, output in outputs.items()
+        if output.result != CheckOutcome.pass_
+        and _objections(output) - _objections(corrected[rule])
+    ]
+    return ", ".join(stops) or "none"

@@ -11,7 +11,14 @@ from app.models import User, UserCreate
 from app.statuses import Role
 
 logger = logging.getLogger(__name__)
-engine = create_engine(str(settings.DATABASE_URL), pool_pre_ping=True)
+PLACES = 10  # requests of one API process that may hold a session at the same moment
+SPARE = 5  # connections beyond those, for a session that gave its place back early
+engine = create_engine(
+    str(settings.DATABASE_URL),
+    pool_pre_ping=True,
+    pool_size=PLACES,
+    max_overflow=SPARE,
+)
 
 
 # make sure all SQLModel models are imported (app.models) before initializing DB
