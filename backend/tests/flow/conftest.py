@@ -15,7 +15,7 @@ from app.core.db import engine
 from app.flow import erp as erp_client
 from app.initial_data import load_policies
 from app.models import User, UserCreate
-from tests.utils.erp import URL, ErpServer, empty_erp
+from tests.utils.erp import URL, ErpServer, running_erp
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -53,17 +53,16 @@ def policies() -> None:
 
 
 @pytest.fixture(autouse=True)
-def erp_url(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "ERP_URL", URL)
+def erp_url(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The server runs on between tests, so a test without `erp` gets an address
+    # where nothing listens: for it the ERP is unavailable
+    url = URL if "erp" in request.fixturenames else "http://127.0.0.1:1/mcp"
+    monkeypatch.setattr(settings, "ERP_URL", url)
 
 
 @pytest.fixture
 def erp() -> Generator[ErpServer]:
-    server = ErpServer()
-    server.start()
-    yield server
-    server.stop()
-    empty_erp()
+    yield from running_erp()
 
 
 @pytest.fixture
