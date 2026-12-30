@@ -52,14 +52,20 @@ WHERE j.task_name = 'process_case' AND j.status = 'doing'
 # Cases that a job must move and that have none waiting or running, and whether
 # a job of theirs has failed. A rejected or sent-back case is one of them until
 # its graph has ended: until its last checkpoint has seen the step "wait" end.
-# So is an approved case that is not an invoice, until it has seen "post" end
+# So is an approved case that is not an invoice, until it has seen "post" end,
+# and a waiting case that was not asked why it waits. That one has its route, so
+# an old failed job is no reason to give it up
 LOST = """
 SELECT c.id,
-       EXISTS (SELECT 1 FROM procrastinate_jobs j
-               WHERE j.lock = c.id::text AND j.status = 'failed') AS failed
+       c.status NOT IN ('waiting_review', 'waiting_approval')
+       AND EXISTS (SELECT 1 FROM procrastinate_jobs j
+                   WHERE j.lock = c.id::text AND j.status = 'failed') AS failed
 FROM work_case c JOIN document d ON d.id = c.document_id
 WHERE (c.status IN ('received', 'reading', 'checking', 'posting')
        OR (c.status = 'approved' AND d.type = 'invoice')
+       OR (c.status IN ('waiting_review', 'waiting_approval')
+           AND EXISTS (SELECT 1 FROM run r
+                       WHERE r.id = c.current_run_id AND r.explanation IS NULL))
        OR (c.status IN ('approved', 'rejected', 'sent_back')
            AND (SELECT p.checkpoint -> 'versions_seen'
                        -> CASE c.status WHEN 'approved' THEN 'post' ELSE 'wait' END

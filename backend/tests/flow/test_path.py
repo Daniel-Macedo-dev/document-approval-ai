@@ -276,6 +276,11 @@ def story(
         session.commit()
 
 
+def test_the_path_runs_as_the_application_user() -> None:
+    """Or the tests of this folder prove nothing about its rights."""
+    assert sql("SELECT current_user::text") == [("approval_app",)]
+
+
 @pytest.mark.parametrize("name", ["inv-01", "inv-12"])  # 000812 and 000819
 @pytest.mark.usefixtures("story")
 def test_an_invoice_is_read_checked_and_waits_for_a_person(

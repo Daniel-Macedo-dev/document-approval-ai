@@ -24,14 +24,15 @@ A blank text gives `empty_text` alone. A text with more than 2000 characters, co
 
 ## What is written now
 
-Code writes the text; no model does yet. Every `fail` reason of K1, K2, K3 and K6 has a sentence. The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text.
+Code writes the text; no model does yet. Every `fail` reason of K1, K2, K3, K6 and K7 has a sentence. The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text.
 
 The text is in Portuguese, with 2 to 4 sentences. Its amounts come from the findings, and it repeats nothing that the document says, such as a name, an item, a CNPJ or an order number. The policy codes and sections are those of the cited passages.
 
 Without K6:
 
 - One policy: a sentence with the facts, then "Vale a POL-02, seção 2.2: uma pessoa precisa decidir." ("seções 2.1 e 2.4" for more than one section).
-- Several policies: one sentence for each, such as "Pela POL-02, seção 2.2, …; ….", then "Uma pessoa precisa decidir."
+- Two or three policies: one sentence for each, such as "Pela POL-02, seção 2.2, …; ….", then "Uma pessoa precisa decidir."
+- Four policies or more: a sentence each would pass the limit of four, so they are joined in one, "Pela POL-01, seção 2.1, …; pela POL-02, seção 2.2, …; …." followed by "Uma pessoa precisa decidir."
 
 With K6, which compares the charged sum with the maximum:
 
@@ -42,7 +43,12 @@ The facts of a policy are joined with "; ", and the same fact is written once. S
 
 In a full run of the checks, not every sentence can show yet, because other checks then have a reason with no sentence. When K2 is not `pass`, K4 and K6 are `cannot_check`, so no case with a `fail` of K2 has a text. With no supplier of the case, as for a supplier that is not registered, K7 cannot be checked.
 
-The step `explain` stores it in `run.explanation`, after the checks and the route are committed. It is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped, and the case keeps `null`.
+Both reasons of K7, the same file and the same number, have one clause: "outro documento parece ser o mesmo". It names no other case, number, status or date. The stored text and its passages are the same for every reader, so they are made from what a sender who may not see the earlier case is shown:
+
+- With a finding of the same file, no finding that names a case by its number is cited. A finding of a payable stays (section 4.2 of POL-06).
+- For an earlier case, the sections that tell its status are replaced: 3.1 by 2.1, and 3.2 by 2.2.
+
+The step `explain` stores it in `run.explanation`, after the checks and the route are committed. It is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped (SQL `NULL`: not asked for these results). The step then runs again, as it does when the job of a case was lost after the checks: the recovery job, which runs every 10 seconds, queues it. When nothing can be said, the step stores `{}`, the case shows `null`, and it is not asked again. A step that fails on every attempt also ends with `{}`.
 
 The guard refuses "R$ 0,00" and a percent of 0,00%, so a zero amount and a percent that rounds to zero are left out. A total of zero is said as "o total da nota é nulo".
 
@@ -150,7 +156,8 @@ Some words that could say what happened to a case pass only about their subject:
 - "fornecedor do documento está inativo";
 - "pedido citado no documento está encerrado", "… está cancelado" or "… é inexistente no ERP";
 - "total da nota é nulo" or "total da nota é negativo";
-- "valor negativo" or "valores negativos".
+- "valor negativo" or "valores negativos";
+- "outro documento parece ser o mesmo". "parece" and "mesmo" are not words of the set on their own.
 
 Some other words pass only in a fixed place, such as "passa do total", "Vale a POL-03", "no dia", "antes do permitido" and "em primeiro lugar". A whole clause of a passage (split at `.`, `:` and `;`) may be said too; if the sentence names a policy, only a clause of that policy. A phrase or a clause is read word by word when "não", "nem", "nenhum", "nenhuma" or "?" stands anywhere outside it in the same sentence; for "um aprovador vai decidir", anywhere in the text.
 
@@ -186,6 +193,7 @@ It can pass a false text:
 - Outside a comparison it checks that a value exists, not what the text says about it. A found price said as the contract price passes, and so does "dias" for "unidades".
 - A comparison is checked for its direction and for the place of each value, not for which value of that place it is: the found quantity said as the price passes ("O preço, 50, passa do contratado."), and so does a quantity of one invoice said to pass the order when only the sum with earlier invoices does.
 - The closed wording cannot stop every false statement built from listed words, for example "O fornecedor tem o valor.".
+- The phrase about another document passes in a case with no duplicate.
 - A value of a policy may be said of the case: "A diferença é de 2%." passes, because a passage holds that value.
 - Each sentence is judged alone, so a later one can deny it: "A nota precisa de revisão. Não é o caso.".
 - "um" and "uma" before a word that is not listed above are read as articles.
