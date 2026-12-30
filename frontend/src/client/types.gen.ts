@@ -511,6 +511,10 @@ export type HistoryEntry = {
      */
     person: string | null;
     /**
+     * Actor
+     */
+    actor: 'person' | 'platform' | 'unknown';
+    /**
      * Event
      */
     event: 'received' | 'status_changed' | 'decision' | 'denied';
