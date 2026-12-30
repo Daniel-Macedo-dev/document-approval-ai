@@ -183,10 +183,25 @@ _HUNDREDS = (
 ).split()
 # Where a sentence ends: a point before a new one or a clause number, or a form
 _END = re.compile(r"\0|\.(?=\s*\Z|\s+(?:[A-ZÀ-Þ]|\d+\.\d))")
-# What speaks of validity and of payment, and what gives each a value: a date in
-# any writing, a period or a line to fill in
-_VALID = re.compile(r"(?i:\b(?:vig(?:or|e|ê|ind)\w*|v[aá]lid\w*))")
-_PAYS = re.compile(r"(?i:\b(?:pag(?!in)\w*|ven[cç]\w*|vcto))")
+# What speaks of validity, also of its extension or end, and of payment, and what
+# gives each a value: a date in any writing, a period or a line to fill in
+_VALID = re.compile(
+    r"(?i:\b(?:vig(?:or|e|ê|ind)\w*|v[aá]lid\w*|prorrog\w*|estend\w*|extens(?:ão|ões)"
+    r"|renov\w*|encerr\w*|termin(?!al)\w*|t[eé]rmino|expir\w*|find[ao]\w*|caduc\w*"
+    r"|extin(?!tor)\w*|resci[ns]\w*|contrato\s+(?:se\s+)?venc\w*"
+    # "vale" in small letters only: a company may have "Vale" in its name
+    r"|venc\w*\s+d[oe]\s+contrato|(?-i:valem?\b)))"
+)
+_PAYS = re.compile(
+    r"(?i:\b(?:pag(?!in)\w*|ven[cç]\w*|vcto|quit\w*|liquid(?:a\w*|em?\b|ou\b)"
+    r"|salda[rd]\w*|adimpl\w*|faturas?\b|boletos?\b|duplicatas?\b))"
+)
+# The days of a notice, which are no date and no period of the validity
+_NOTICE = re.compile(
+    r"(?i:\b(?:aviso|anteced[eê]ncia)"
+    r"(?:\s+(?:prévio|escrito|por|com|mínim[ao]|anteced[eê]ncia),?)*"
+    r"\s+de\s+\d{1,3}(?:\s+\([^()\d]*\))?\s+dias\b)"
+)
 _WHEN = (
     r"\d ?/ ?\d|\d[.-]\d{1,2}[.-]\d\d|\b(?:19|20)\d\d\b|__|\bdias?\b|\bm[eê]s(?:es)?\b"
     r"|\b(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro"
@@ -236,7 +251,7 @@ def _doubts(
 def _validity(text: str) -> tuple[_Shown, _Shown]:
     """What the page shows of the first day of the validity, and of the last."""
     forms = list(_VALIDITY.finditer(text))
-    others = _doubts(_VALIDITY, _VALID, _VALID_FOR, text)
+    others = _doubts(_VALIDITY, _VALID, _VALID_FOR, _NOTICE.sub(" ", text))
     named = bool(_VALID.search(text))
     first = [(form["first"], form.start("first")) for form in forms]
     last = [(form["last"], form.start("last")) for form in forms]

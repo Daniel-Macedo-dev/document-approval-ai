@@ -143,6 +143,18 @@ def dated(term: str | None = "30 dias", **changed: object) -> dict[str, object]:
             "30",
             id="headings and a mention with no value",
         ),
+        pytest.param(
+            (
+                FULL,
+                "Qualquer das partes pode rescindir este contrato "
+                "mediante aviso prévio de 30 dias.",
+                "A rescisão exige antecedência mínima de 30 (trinta) dias.",
+                TERM,
+            ),
+            "30 dias",
+            "30",
+            id="notices of rescission",
+        ),
     ],
 )
 def test_the_dates_and_the_term_are_found_in_their_forms(
@@ -219,6 +231,76 @@ NO_TERM = [F, F, U]
             dated(),
             NO_TERM,
             id="another term",
+        ),
+        pytest.param(
+            (FULL, "Fica prorrogado até 30/06/2027.", TERM),
+            dated(),
+            NO_DATES,
+            id="an extension",
+        ),
+        pytest.param(
+            (FULL, "O contrato encerra em 30/06/2027.", TERM),
+            dated(),
+            NO_DATES,
+            id="another end",
+        ),
+        pytest.param(
+            (FULL, TERM, "As faturas serão quitadas em 60 dias."),
+            dated(),
+            NO_TERM,
+            id="invoices settled",
+        ),
+        pytest.param(
+            (FULL, TERM, "O prazo para liquidação das notas é de 60 dias."),
+            dated(),
+            NO_TERM,
+            id="a term of settlement",
+        ),
+        pytest.param(
+            (FULL, TERM, "As faturas têm prazo de 60 dias."),
+            dated(),
+            NO_TERM,
+            id="a term of the invoices",
+        ),
+        pytest.param(
+            (FULL, TERM, "O boleto ou a duplicata tem prazo de 60 dias."),
+            dated(),
+            NO_TERM,
+            id="a term of a bill",
+        ),
+        pytest.param(
+            (FULL, "O contrato vale até 30/06/2027.", TERM),
+            dated(),
+            NO_DATES,
+            id="good until a date",
+        ),
+        pytest.param(
+            (FULL, "Os preços valem até 30/06/2027.", TERM),
+            dated(),
+            NO_DATES,
+            id="prices good until a date",
+        ),
+        pytest.param(
+            (
+                FULL,
+                "O contrato fica rescindido em 30/06/2027, "
+                "com aviso prévio de 30 dias.",
+                TERM,
+            ),
+            dated(),
+            NO_DATES,
+            id="a date beside a notice",
+        ),
+        pytest.param(
+            (
+                FULL,
+                "O contrato renova-se por 12 meses, "
+                "salvo aviso com antecedência de 30 dias.",
+                TERM,
+            ),
+            dated(),
+            NO_DATES,
+            id="a period beside a notice",
         ),
         pytest.param(
             ("Este contrato vigora de 31/02/2026 a 31/12/2026.", TERM),
