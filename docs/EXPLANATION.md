@@ -83,7 +83,7 @@ The key of a value of a finding gives its kind, never its decimals (the last par
 - `clause`: no number at all. It is a reference only;
 - every other key: a plain number.
 
-The numbers and dates in the text of a passage, and in a text value of a finding, are read by the same rules as those of an explanation. The marks, and the joining of letters and digits into one code, apply to the explanation only. A number written there in parts proves none of its digits: groups of 3 digits apart by a space (`50 000`), a scale word after it ("2 mil", "5,9 milhões", "mi", "bi"), "vírgula", "e meio" or "centavos".
+The numbers and dates in the text of a passage, and in a text value of a finding, are read by the same rules as those of an explanation. The marks, and the joining of letters and digits into one code, apply to the explanation only. A number written there in parts proves none of its digits, neither the whole nor a part: groups of 3 digits apart by a space (`50 000`), a scale word after it, with what an "e" adds to it ("2 mil", "5,9 milhões", "mi", "bi", "5 mil e 900", "mil e 900"), "vírgula", "e meio", "centavos", "reais e 90" or "reais e noventa centavos".
 
 - A number with `R$` or "reais" must be money in the findings.
 - A number with `%` or "por cento" must be a percent in the findings.
@@ -100,9 +100,13 @@ Accents, case, hidden characters and repeated spaces do not count. The lists bel
 The only forms of a number:
 
 - digits in the Brazilian format (`50`, `6.195,00`);
-- money, with `R$` before or "real" or "reais" after;
-- percent, with `%` or "por cento" after ("por cento" counts only directly after a digit);
+- money, with `R$` directly before (`R$ 10,00`, `R$10,00`), or "real" or "reais" after;
+- percent, with `%` directly after, with or without one space, or "por cento" after ("por cento" counts only after a digit and a space);
 - one minus sign directly before (`-10`, `-R$ 10,00`, `R$ -10,00`).
+
+`R$` and `%` count only in these forms. Anywhere else (`Total (R$): 50,00`, `50 %%`, `5 %o`), twice, or beside a code or a date, the mark is `foreign_number`.
+
+"real" passes the closed wording only directly after `1` or `1,00`, and the findings must hold that amount of money.
 
 Outside a full date, a number written in words is `foreign_number`; it is not calculated. Refused words are the cardinals (zero to "novecentas", "cem", "cento", "mil", "milhão", "bilhão", "trilhão", "hum"), the ordinals ("primeiro" to "décimo", "undécimo", "duodécimo", the tens from "vigésimo", "centésimo", "milésimo", "milionésimo"), "meio" and "meia", and "dúzia", "dezena", "centena", "milhar", "terço", "dobro", "triplo", "quádruplo", "quíntuplo", "vintena" and "metade".
 
@@ -121,11 +125,14 @@ These are `foreign_number` too:
 - a dash with a space between it and the number or `R$` that follows (`R$ - 50`, `- R$ 50`), a long dash glued before a number or `R$`, and two minus signs;
 - one of `+ = < > ~ ^ * × ÷ ± ≈ ≤ ≥ ‰ ‱ # ° |` next to a number;
 - two numbers with only spaces, commas, "ponto", "vírgula" or "e" between them (`118 119`, `50 e 60`, `50 000`), unless both are dotted references, or one is a date or a CNPJ;
-- a letter of an alphabet that is not Latin, anywhere in the text.
+- a letter of an alphabet that is not Latin, anywhere in the text;
+- a comma, a point or a minus sign that touches a number with nothing on its other side (`,5`, `123,90-`). The point or comma that ends a sentence or a clause is right;
+- an amount in parts: a number right after "reais" or "real", also past a comma, "e", "com" or "mais" ("118,00 reais e 50"), or two numbers joined by "mais", "por", "ou" or "e mais";
+- a dotted number such as `4.1` used as a quantity or a price: before "unidade", "dia" or "página" (also with "por" or `/`), or after "cobra", "é de", "foi de" or "são de".
 
 These marks are judged in the text of the explanation only, not in the values and passages of the findings.
 
-Two things are dropped before the text is read: paired `**` around words, and `/unidade` directly after a number.
+Two things are dropped before the text is read: paired `**` around words, and `/unidade` directly after a number. After a dotted number such as `4.1`, the word "unidade" stays.
 
 ### Dates
 

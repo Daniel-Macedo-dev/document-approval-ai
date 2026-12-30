@@ -73,6 +73,8 @@ _OF_CONTRACT = re.compile(
 _NEGATION = re.compile(r"\b(?:nao|nem|nenhuma?)\b|\?")
 _ALL_CLEAR = r"\b(?:nao|nem|nenhuma?|sem)\b.*\b(?:diferenca|acima|maior|cobra\b|somam?\b|mud\w+ (?:os? )?(?:precos?|total|valor))|\b(?:nenhum (?:preco|total|valor)|(?:precos?|total|valor)(?: d[oa]s? \w+)? (?:nao|nem|sem)(?: se)?) mud|^(?=.*\bdiferenca).*(?<![\w.,])(?:zero|0(?:,0+)?)(?![.,]?\w)|diferenca\b.*\bnenhuma?\b|\besta(?:o)? (?:com|n[oa]|em)\b|r\$ ?-?0(?:,0+)?(?![.,]?[0-9])|\bnao(?: ha)?\W*$"
 _WORD = re.compile(r"[^\W\d_]++(?:-[^\W\d_]++)*+")
+# "real" is no word of the wording: it is said only of an amount of one
+_ONE_REAL = re.compile(r"(?<![\w.,/-])(1(?:,00)?) real(?![\w-])")
 # "pela POL-01, seção 2.1, …; pela POL-02, …": each part cites for its own policy
 _BY_POLICY = r"pela pol[ -]?[0-9]++, "
 _NEXT_POLICY = re.compile(rf"; (?={_BY_POLICY})")
@@ -109,6 +111,7 @@ def unlisted(text: str, passages: list[Passage]) -> bool:
     """Whether a word outside the quotes is not part of the closed wording."""
     for left in without_clauses(text, passages):
         left = PHRASES.sub(_unless_denied, NOT_APPROVED.sub(" ", left))
+        left = _ONE_REAL.sub(r"\1", left)
         if re.search(_ALL_CLEAR, left) or set(_words(left)) - WORDS:
             return True
     return False

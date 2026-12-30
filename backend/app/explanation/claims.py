@@ -15,13 +15,15 @@ _MARKED = re.compile(r"(-?)(r\$)?[.,:]*(-?)%?(.*)")  # sign, "R$", sign and the 
 _NUMBER = re.compile(r"([0-9]{1,3}(\.[0-9]{3})+|[0-9]+)(,[0-9]+)?")
 _DAY_FIRST = re.compile(r"([0-9]{1,2})([/.-])([0-9]{1,2})\2([0-9]{4})")
 _DIGITS = r"[0-9]++(?:[.,][0-9]++)*+"
+# After "reais e": digits, or number words before "centavos"
+_CENTS = rf"(?: {_DIGITS}|(?: (?:e\b|{words.NUMBER_WORD.pattern}))++(?= centavos?\b))"
 # A number written in parts, whose digits alone are not its value
 _IN_PARTS = re.compile(
-    rf"(?<![\w.,/])(?<![a-z0-9]-){_DIGITS}"
+    rf"(?:(?<![\w.,/])(?<![a-z0-9]-){_DIGITS}|\b(?=mil(?: e)? [0-9]))"  # "mil e 9"
     r"(?: [0-9]{3}(?![0-9])(?:[.,][0-9]++)*+"  # "50 000"
-    rf"| ?(?:mil|mi|bi|(?:m|b|tr)ilh(?:ao|oes))\b(?: {_DIGITS})?"  # "2 mil"
+    rf"| ?(?:mil|mi|bi|(?:m|b|tr)ilh(?:ao|oes))\b(?:(?: e)? {_DIGITS})?"  # "2 mil e 9"
     rf"| virgula(?: {_DIGITS})++| e mei[oa]\b"
-    rf"| (?:reais|real) e {_DIGITS} ?centavos?\b| ?centavos?\b)+"
+    rf"| (?:reais|real) e{_CENTS}| ?centavos?\b)+"
 )
 
 

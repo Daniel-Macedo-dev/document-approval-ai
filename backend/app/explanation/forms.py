@@ -30,6 +30,17 @@ _AFTER_CODE = re.compile(
 )
 _STOP = re.compile(r" ?[^\w ]|\Z")  # punctuation or the end
 
+_DOTTED_FORM = r"[0-9]{1,2}(?:\.[0-9]{1,2})+"
+_CLAUSE = rf"{_DOTTED_FORM}(?![.,]?[0-9])"  # the number of a clause, "4.1"
+_START = r"(?<![\w.,/-])-?"  # not the tail of a date or of a code
+# A plain number, never the 14 digits of a CNPJ
+_PLAIN = r"(?![0-9]{14}(?![0-9]))(?:[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(?:,[0-9]+)?"
+# The only accepted forms of "R$" and "%": neither may stand anywhere else
+_MARK_FORMS = re.compile(
+    rf"(?<![a-z0-9])r\$ ?-?{_PLAIN}(?![^\W_]|[/%-]| %|[.,][0-9])"
+    rf"|(?<![^\W_])(?<![/.,])(?<![a-z0-9]-)-?{_PLAIN} ?%(?![^\W_]| ?%)"
+)
+
 _SYMBOL = r"[+=<>~^*×÷±≈≤≥‰‱#°|]"
 _SIGNED = rf"(?:{_DASH}?r\$ ?)?{_DASH}?[0-9]"  # a number and what stands before it
 _BAD_MARK = re.compile(
@@ -44,6 +55,15 @@ _BAD_MARK = re.compile(
             rf"{_DASH} +(?:r\$ ?)?[0-9]",  # "- 50", "R$ - 50"
             rf"(?<![a-z0-9])[{_LONG}](?=(?:r\$ ?)?[0-9])",
             rf"{_DASH} ?(?:r\$ ?)?{_DASH} ?(?:r\$ ?)?[0-9]",  # two minus signs
+            # a separator or a minus sign with nothing on its other side
+            r"(?<![^\W_])[.,](?=[0-9])",  # ",5"
+            rf"(?<=[0-9%]){_DASH}(?![-.]*+[^\W_])",  # "123,90-"
+            # an amount in parts: "8 reais e 50", "50 mais 50"
+            r"\b(?:reais|real),?(?: ?(?:e|com|mais)\b)* ?(?:r\$ ?)?-?[0-9]",
+            rf"{_START}{_PLAIN}(?: ?%)? (?:e mais|mais|por|ou) (?:r\$ ?)?-?[0-9]",
+            # the number of a clause as a quantity or a price
+            rf"{_START}{_CLAUSE}(?: por)?[ /]*+(?:unidade|dia|pagina)s?\b",
+            rf"\b(?:cobra|(?:e|foi|sao) de) -?{_CLAUSE}",
         )
     )
 )
@@ -59,12 +79,19 @@ _PAIR = re.compile(
 _DATE_OR_CNPJ = re.compile(
     r"[0-9]{1,2}([/.-])[0-9]{1,2}\1[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2}|" + CNPJ.pattern
 )
-_DOTTED = re.compile(r"[0-9]{1,2}(?:\.[0-9]{1,2})+")
+_DOTTED = re.compile(_DOTTED_FORM)
 
 
 def unmarked(text: str) -> str:
-    """The text without paired bold marks and without "/unidade" after a number."""
-    return _PER_UNIT.sub(r"\1", _BOLD.sub(r"\1", text))
+    """The text without paired bold marks and without "/unidade" after a number.
+    After the number of a clause the unit stays, as a word."""
+    return _PER_UNIT.sub(_per_unit, _BOLD.sub(r"\1", text))
+
+
+def _per_unit(match: re.Match[str]) -> str:
+    number = match[1]
+    clause = _DOTTED.fullmatch(number.removeprefix("-"))
+    return f"{number} unidade" if clause else number
 
 
 def joined(text: str) -> str:
@@ -79,6 +106,9 @@ def read(text: str) -> tuple[str, bool]:
     shown = joined(to_digits(plain))
     bad = any(c.isalpha() and "LATIN" not in unicodedata.name(c, "") for c in plain)
     bad = bad or bool(_BAD_MARK.search(shown)) or _side_by_side(shown)
+    left = _MARK_FORMS.sub(" ", shown)  # what is left is in no accepted form
+    bad = bad or "r$" in left or "%" in left
+    bad = bad or bool(re.search(r"[0-9]por ?cento\b", plain))  # "5porcento"
     bad = bad or any(m[1] not in _ALLOWED for m in _BEFORE_WORD.finditer(shown))
     return shown, bad
 
