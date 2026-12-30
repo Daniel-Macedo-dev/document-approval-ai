@@ -1,8 +1,9 @@
 """The approved contract CT-031, which tests/path.spec.ts needs.
 
-The product cannot read contracts yet, and without this price no invoice of the
-story can be approved. scripts/check.sh pipes this file into the backend
-container, after the database is set up. A second run adds nothing.
+The product reads contracts now, but that test sends and approves only invoices.
+Without this price no invoice of the story can be approved, so it is stored
+directly. scripts/check.sh pipes this file into the backend container, after the
+database is set up. A second run adds nothing.
 """
 
 from datetime import date
