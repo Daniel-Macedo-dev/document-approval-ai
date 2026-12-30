@@ -1,0 +1,25 @@
+{
+  "event": {
+    "attempt": "Uma tentativa foi recusada",
+    "changed": "A situação mudou",
+    "changedTo": "A situação mudou para {{status}}",
+    "decided": "Uma decisão foi registrada",
+    "passed": "Encaminhado ao aprovador",
+    "received": "Documento recebido",
+    "refused": "Recusado: {{action}}",
+    "whileDeciding": "A situação mudou para {{status}} enquanto {{name}} decidia",
+    "whileUnnamed": "A situação mudou para {{status}} enquanto uma pessoa sem nome decidia"
+  },
+  "failed": "Não foi possível carregar o histórico.",
+  "loading": "Carregando o histórico…",
+  "notAccepted": "A tentativa não foi aceita.",
+  "title": "Histórico",
+  "what": "O que aconteceu",
+  "when": "Quando",
+  "who": {
+    "column": "Quem",
+    "noName": "Pessoa sem nome",
+    "platform": "Plataforma",
+    "unknown": "Autor desconhecido"
+  }
+}

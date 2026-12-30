@@ -216,6 +216,9 @@ test("An invoice goes from its sender to accounts payable", async ({
   const paid = page.getByText(/R\$\s5\.900,00, com pagamento em 21\/12\/2026/)
   await expect(paid).toBeVisible()
   await expect(approve(page)).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "Histórico" })).toContainText(
+    "Carla Exemplo",
+  )
   const posted = await read(good)
   await capture(page, "document-real-posted", async () => {
     await expect(paid).toBeVisible()

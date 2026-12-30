@@ -60,7 +60,8 @@ A case status is not a result: it has an icon and a word in neutral colours. Onl
 
 - Columns: from 1024px, the paper on the left (about 60%, A4, stays in view) and the evidence on the right (at least 400px). Below that, only the evidence shows; the paper opens full screen from a button under the sentence, from an open check or from a field, and closing returns to where it was opened.
 - On the paper, the selected values are outlined with some air around them; the viewer keeps only its zoom, in the application's theme and language, and no control floats over the page. A selection with no place on the paper is said in words.
-- Order of the evidence: one sentence that says why it waits, with the amount and percent when the check has them, then its rule and policy; the warning about hidden text, in neutral colours; the checks, the ones that did not pass open and the passed ones closed in one line; the fields read, item by item. The decision goes at the end.
+- Order of the evidence: one sentence that says why it waits, with the amount and percent when the check has them, then its rule and policy; the warning about hidden text, in neutral colours; the checks, the ones that did not pass open and the passed ones closed in one line; the fields read, item by item; the history. The decision goes at the end.
+- The history is one quiet table, oldest first: what happened, with its reason under it, who and when. On a phone a line is a block. A person's reason is quoted as written, a refusal has its words. A change of status by new check results while a person was deciding is the platform's, and names who was deciding. It is loaded again with the case; while it loads or when it fails, the rest of the page works as before.
 - The sentence is the largest text of the column (24px). Everything else stays quiet.
 - The stored explanation stands inside the checks, under their title and above the first one, only while the case waits: a line that names who wrote it (code or the model, each with its icon) and says that the check results are what counts, then the text, in Portuguese as the server wrote it. It is a note in neutral colours, not an alert.
 - Selection: one check or one field at a time, shown by a bar at its left and a fill, not by colour alone. The screen opens on the first check that did not pass. A selection scrolls into view only after the person makes it.
@@ -78,6 +79,9 @@ A sheet is not a PDF, so the lines that were read stand where the paper would, w
 - A selected value or check marks its cells with the same bar and fill. The table scrolls to the first one; below 1024px the page does.
 - A value that was not read well is shown as printed, with its state.
 - The fields read keep only the header of the sheet.
+- Above the lines, "Columns of this sheet" says which letter was taken for code, description and quantity, as a proposal; once confirmed it is one line with no button. No letter can be typed: a sheet with a wrong column is sent back.
+- Only a reviewer confirms, once, a waiting sheet with a known supplier and a quantity column. The button is outline, so the decision bar keeps the one filled button.
+- What became of the press is said under the button, with an icon, and stays when the button goes.
 
 ## Decision
 

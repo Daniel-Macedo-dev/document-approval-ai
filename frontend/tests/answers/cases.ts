@@ -8,6 +8,7 @@ import type {
   DecisionCreate,
   ReadField,
   Rule,
+  SheetColumnsUpdate,
 } from "../../src/client"
 
 // Fixed answers of GET /cases/{id}. Every name, number and amount is invented.
@@ -590,6 +591,10 @@ export const serve = async (page: Page, value: Case) => {
   await page.route(`**/api/v1/cases/${value.id}`, (route) =>
     route.fulfill({ json: value }),
   )
+  // Empty: a line of the history would be one more row and date on the page
+  await page.route(`**/api/v1/cases/${value.id}/history`, (route) =>
+    route.fulfill({ json: [] }),
+  )
 }
 
 // The person on screen may approve it
@@ -740,20 +745,33 @@ const sheet = (n: number, lines: ReadField[], checks: CaseCheck[]): Case => {
   })
 }
 
+// The columns the lines above are in, as the server proposes them
+const proposal = {
+  item: "A",
+  description: "B",
+  quantity: "C",
+  header_rows: [9],
+  confirmed: false,
+}
+
 export const sheets = {
-  waiting: sheet(
-    830,
-    [
-      ...sheetLine(1, "Flange usinada", "50"),
-      ...sheetLine(
-        2,
-        `Conjunto de vedação para flange, ref. FICT${"0123456789".repeat(4)}`,
-        "24",
-      ),
-      ...sheetLine(3, "Anel de vedação", "12"),
-    ],
-    [orderPasses, tooMany(2)],
-  ),
+  waiting: {
+    ...sheet(
+      830,
+      [
+        ...sheetLine(1, "Flange usinada", "50"),
+        ...sheetLine(
+          2,
+          `Conjunto de vedação para flange, ref. FICT${"0123456789".repeat(4)}`,
+          "24",
+        ),
+        ...sheetLine(3, "Anel de vedação", "12"),
+      ],
+      [orderPasses, tooMany(2)],
+    ),
+    sheet_columns: proposal,
+    seen_fingerprint: "seen-1",
+  } satisfies Case,
   unclear: sheet(
     831,
     [
@@ -793,6 +811,42 @@ export const sheets = {
     ).flat(),
     [tooMany(35)],
   ),
+}
+
+// sheets.waiting as its reviewer has it
+export const toConfirm: Case = {
+  ...sheets.waiting,
+  allowed_actions: ["reject", "send_back", "pass_to_approver"],
+}
+
+export const columnsConfirmed: Case = {
+  ...toConfirm,
+  sheet_columns: { ...proposal, confirmed: true },
+  seen_fingerprint: "seen-2",
+}
+
+export const columnsNoSupplier: Case = {
+  ...toConfirm,
+  supplier_cnpj: null,
+  supplier_name: null,
+}
+
+/** Like serveDecisions, for the confirmation of the columns of a sheet. */
+export const serveColumns = async (
+  page: Page,
+  now: { answer: Case },
+  confirm: (route: Route) => unknown,
+) => {
+  const sent: SheetColumnsUpdate[] = []
+  const url = `**/api/v1/cases/${now.answer.id}`
+  await serve(page, now.answer)
+  await page.route(url, (route) => route.fulfill({ json: now.answer }))
+  await page.route(`${url}/sheet-columns`, (route) => {
+    if (route.request().method() !== "PUT") return route.fallback()
+    sent.push(route.request().postDataJSON())
+    return confirm(route)
+  })
+  return sent
 }
 
 export const missingId = id(404)
