@@ -563,7 +563,20 @@ test("A reviewer confirms the columns with one request, however often pressed", 
   await page.goto(`/cases/${toConfirm.id}`)
 
   const columns = columnsOf(page)
-  await columns.getByRole("button", { name: "Confirmar colunas" }).dblclick()
+  const confirm = columns.getByRole("button", { name: "Confirmar colunas" })
+  await expect(confirm).toBeVisible()
+  const { violations } = await new AxeBuilder({ page })
+    .include('section[aria-label="Colunas desta planilha"]')
+    .analyze()
+  expect(
+    violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`),
+  ).toEqual([])
+
+  await confirm.focus()
+  await page.keyboard.press("Enter")
+  await page.keyboard.press("Enter")
   await expect(
     columns.getByRole("button", { name: "Confirmando…" }),
   ).toBeDisabled()
@@ -591,7 +604,7 @@ test("The second of two reviewers sees the confirmed columns and the refusal", a
   page,
 }) => {
   const now = { answer: toConfirm }
-  await serveColumns(page, now, (route) => {
+  const sent = await serveColumns(page, now, (route) => {
     now.answer = columnsConfirmed
     return route.fulfill({
       status: 403,
@@ -602,7 +615,7 @@ test("The second of two reviewers sees the confirmed columns and the refusal", a
   await page.goto(`/cases/${toConfirm.id}`)
 
   const columns = columnsOf(page)
-  await columns.getByRole("button", { name: "Confirmar colunas" }).click()
+  await columns.getByRole("button", { name: "Confirmar colunas" }).dblclick()
 
   await expect(columns.getByText(/^Colunas confirmadas/)).toBeVisible()
   // The refusal, and nothing that claims it worked
@@ -611,6 +624,7 @@ test("The second of two reviewers sees the confirmed columns and the refusal", a
   )
   await expect(columns.getByRole("alert")).toBeFocused()
   await expect(columns.getByRole("button")).toHaveCount(0)
+  expect(sent).toHaveLength(1)
 })
 
 test("A sender, or a sheet with no quantity column, gets no button to confirm", async ({
