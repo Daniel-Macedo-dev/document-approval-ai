@@ -19,6 +19,8 @@ WORDS = JOINING | frozenset(
     "mudaram mudou nota notas pagamento pagina paginas peca pede pedido planilha politica prazo preco precos "
     "primeiro quantidade reais recebida registro regra secao secoes segundo sexta-feira soma somam tambem tolerancia total tratam "
     "unidade unidades unitario valor vence vencimento ver vigencia "
+    "cadastro calculado cita citado destinatario difere erp informado linha linhas outro "
+    "pedidos propria varias varios "
     "art cl inc ltda n o p pag sec sr sra".split()  # of a reference or a name
 )
 NOT_APPROVED = re.compile(
@@ -30,7 +32,10 @@ PHRASES = re.compile(
     r"uma? (?:pessoa|aprovador) (?:precisa|deve|vai) decidir|(?:esperam?|aguardam?) (?:a decisao de )?uma pessoa|"
     r"pass(?:a|am|ou|aram) d[oa]s? (?=contratado|maximo|total|preco|pedido|contrato)|"
     r"(?<!\w )conforme (?=[ao] )|vencimento correto e(?= [0-9])|em primeiro lugar|"
-    r"(?:no|[0-9]+) dia|(?:antes|depois) do permitido|(?:regra|o que) vale|(?<!\w )valem? (?=[ao]s? ))\b"
+    r"(?:no|[0-9]+) dia|(?:antes|depois) do permitido|(?:regra|o que) vale|"
+    r"fornecedor do documento esta inativo|total da nota e (?:nulo|negativo)|valor negativo|valores negativos|"
+    r"pedido citado no documento (?:esta (?:encerrado|cancelado)|e inexistente no erp)|"
+    r"(?<!\w )valem? (?=[ao]s? ))\b"
 )
 # With WORDS, what may follow a number: words of PHRASES, and "dizem" before a quote
 PHRASE_WORDS = frozenset(
