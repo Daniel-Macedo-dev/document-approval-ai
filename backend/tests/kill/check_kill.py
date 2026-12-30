@@ -302,9 +302,14 @@ def test_h_worker_killed_between_the_reading_of_a_sheet_and_its_checks(
         return sql(query, id=case_id)
 
     assert (status(case_id), stored()) == ("reading", [(1, 0)])
+    run = "SELECT status FROM run WHERE case_id = :id"
+    assert sql(run, id=case_id) == [("done",)]  # the reading is complete
 
     workers.start()
 
     has_status(case_id, "waiting_review")
     assert workers.reached("read") == 1
     assert stored() == [(1, 5)]
+    # The checks found the supplier: the columns alone keep the case for review
+    supplier = "SELECT supplier_cnpj FROM work_case WHERE id = :id"
+    assert sql(supplier, id=case_id) == [("00000014000100",)]

@@ -13,8 +13,9 @@ from typing import Any
 
 from app import reading
 from app.flow import erp, graph, tasks
-from app.reading import Reading
+from app.reading import Reading, ReadingCall, sheet_name
 from app.statuses import DocumentType
+from tests.checks.make import VALE_NAME
 from tests.flow.story import reading_of
 
 HOLD = os.environ.get("HOLD")  # "read", "check", "post", "before_write" or "written"
@@ -34,11 +35,26 @@ real_read = reading.read_document
 
 async def read_document(content: bytes, type: DocumentType) -> Reading:
     await reached("read")
-    if type == DocumentType.delivery_sheet:  # read by code, with no model
+    if type == DocumentType.delivery_sheet:  # the real reader, see ask_name
         return await real_read(content, type)
     if type == DocumentType.contract:  # a number that no stored contract has
         return reading_of("contracts/ct-01", number="CT-032")
     return reading_of("inv-12")
+
+
+async def ask_name(
+    *_args: Any, **_kwargs: Any
+) -> tuple[sheet_name.SheetNameAnswer, ReadingCall]:
+    """The model's answer to the one question of a sheet: none is recorded."""
+    call = ReadingCall(
+        step="read_sheet",
+        model="test",
+        tokens_in=0,
+        tokens_out=0,
+        latency_ms=0,
+        status="ok",
+    )
+    return sheet_name.SheetNameAnswer(supplier_name=VALE_NAME), call
 
 
 real_check = graph.check
@@ -73,6 +89,7 @@ async def call(tool: str, /, **arguments: Any) -> Any:
 
 async def main() -> None:
     reading.read_document = read_document
+    sheet_name.ask = ask_name
     graph.check = check  # build() takes each step from the module each time
     graph.post = post
     erp.call = call
