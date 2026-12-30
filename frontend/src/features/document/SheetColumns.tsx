@@ -79,9 +79,10 @@ export function SheetColumns({
   const line = useRef<HTMLParagraphElement>(null)
   const focusDue = useRef(false)
   useEffect(() => {
-    if (sending) focusDue.current = true
-    // Success can be rendered before its case
-    if (sending || loading || (isSuccess && !confirmed)) return
+    // Not before the outcome is known and drawn: "sending" can end before the
+    // result arrives, and success can be rendered before its case
+    const unknown = !isError && !isSuccess
+    if (sending || loading || unknown || (isSuccess && !confirmed)) return
     const target = note.current ?? line.current
     if (focusDue.current && document.activeElement === document.body) {
       target?.focus()
@@ -92,6 +93,7 @@ export function SheetColumns({
   const press = (event: MouseEvent) => {
     if (event.detail > 1 || queryClient.isFetching({ queryKey })) return
     if (queryClient.isMutating({ mutationKey })) return
+    focusDue.current = true
     mutate({ columns: proposed, seen_fingerprint: data.seen_fingerprint })
   }
 
