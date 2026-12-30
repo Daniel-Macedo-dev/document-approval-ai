@@ -17,7 +17,7 @@ from typing import Any, NamedTuple
 from pydantic import BaseModel
 
 from app.reading import Reading
-from app.reading.above import read_delivered_on
+from app.reading.above import read_delivered_on, read_number
 from app.reading.header import (
     _MONEY,
     _OTHER,
@@ -49,7 +49,7 @@ class ColumnNotFound(ValueError):
 class SheetHeader(BaseModel):
     """What code finds above the lines, and the columns it proposes."""
 
-    supplier_name: ReadField  # not read yet, as the next two: always missing
+    supplier_name: ReadField  # not read yet: always missing
     number: ReadField
     order_number: ReadField
     delivered_on: ReadField
@@ -370,10 +370,14 @@ def _header(tabs: list[Tab]) -> SheetHeader:
     counted = [(t, own) for t, own in headed if own.columns and own.columns.quantity]
     nothing = (Tab(1, False, {}, {}, set(), []), Layout([], None, ""))
     tab, best = next(iter(counted or headed), nothing)
+    number, order_number = (
+        read_number(name, tab.shown, tab.merged, best, tab.page)
+        for name in ("number", "order_number")
+    )
     return SheetHeader(
         supplier_name=_not_read("supplier_name"),
-        number=_not_read("number"),
-        order_number=_not_read("order_number"),
+        number=number,
+        order_number=order_number,
         delivered_on=read_delivered_on(tab.shown, tab.merged, best, tab.page),
         columns=best.columns,
         header_fingerprint=best.fingerprint,
