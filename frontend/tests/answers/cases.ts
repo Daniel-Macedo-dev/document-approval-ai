@@ -591,6 +591,10 @@ export const serve = async (page: Page, value: Case) => {
   await page.route(`**/api/v1/cases/${value.id}`, (route) =>
     route.fulfill({ json: value }),
   )
+  // Empty: a line of the history would be one more row and date on the page
+  await page.route(`**/api/v1/cases/${value.id}/history`, (route) =>
+    route.fulfill({ json: [] }),
+  )
 }
 
 // The person on screen may approve it
