@@ -2,7 +2,7 @@
 
 import { type Client, formDataBodySerializer, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { casesDecideCaseData, casesDecideCaseErrors, casesDecideCaseResponses, casesReadCaseData, casesReadCaseErrors, casesReadCaseHistoryData, casesReadCaseHistoryErrors, casesReadCaseHistoryResponses, casesReadCaseResponses, casesReadCasesData, casesReadCasesErrors, casesReadCasesResponses, casesUpdateSheetColumnsData, casesUpdateSheetColumnsErrors, casesUpdateSheetColumnsResponses, documentsReadDocumentFileData, documentsReadDocumentFileErrors, documentsReadDocumentFileResponses, documentsUploadDocumentData, documentsUploadDocumentErrors, documentsUploadDocumentResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, metricsReadMetricsData, metricsReadMetricsErrors, metricsReadMetricsResponses, policyReadLimitsData, policyReadLimitsErrors, policyReadLimitsResponses, policyUpdateLimitData, policyUpdateLimitErrors, policyUpdateLimitResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
+import type { casesDecideCaseData, casesDecideCaseErrors, casesDecideCaseResponses, casesReadCaseData, casesReadCaseErrors, casesReadCaseHistoryData, casesReadCaseHistoryErrors, casesReadCaseHistoryResponses, casesReadCaseResponses, casesReadCasesData, casesReadCasesErrors, casesReadCasesResponses, casesUpdateSheetColumnsData, casesUpdateSheetColumnsErrors, casesUpdateSheetColumnsResponses, documentsReadDocumentFileData, documentsReadDocumentFileErrors, documentsReadDocumentFileResponses, documentsUploadDocumentData, documentsUploadDocumentErrors, documentsUploadDocumentResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginTestTokenData, loginTestTokenResponses, metricsReadMetricsData, metricsReadMetricsErrors, metricsReadMetricsResponses, policyReadLimitsData, policyReadLimitsErrors, policyReadLimitsResponses, policyUpdateLimitData, policyUpdateLimitErrors, policyUpdateLimitResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -86,20 +86,6 @@ export class UsersService {
     }
     
     /**
-     * Delete User Me
-     *
-     * Delete own user.
-     */
-    public static deleteUserMe<ThrowOnError extends boolean = true>(options?: Options<usersDeleteUserMeData, ThrowOnError>) {
-        return (options?.client ?? client).delete<usersDeleteUserMeResponses, unknown, ThrowOnError>({
-            responseType: 'json',
-            security: [{ scheme: 'bearer', type: 'http' }],
-            url: '/api/v1/users/me',
-            ...options
-        });
-    }
-    
-    /**
      * Read User Me
      *
      * Get current user.
@@ -152,7 +138,7 @@ export class UsersService {
     /**
      * Delete User
      *
-     * Delete a user.
+     * Delete a user who has no history.
      */
     public static deleteUser<ThrowOnError extends boolean = true>(options: Options<usersDeleteUserData, ThrowOnError>) {
         return (options.client ?? client).delete<usersDeleteUserResponses, usersDeleteUserErrors, ThrowOnError>({

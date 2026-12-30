@@ -199,9 +199,16 @@ def not_run(session: Session, type: DocumentType) -> dict[Rule, CheckOutput]:
 def give_up(session: Session, case_id: uuid.UUID) -> None:
     """Hands to a person a case that the flow could not take to its route.
 
-    Nothing is gathered and no check is run, as that may be what fails.
+    Nothing is gathered and no check is run, as that may be what fails. A case
+    that already waits is only left with no text, so that it is not tried for ever.
     """
     case = session.get_one(WorkCase, case_id, with_for_update=True)
+    waiting = (CaseStatus.waiting_review, CaseStatus.waiting_approval)
+    if case.status in waiting and case.current_run_id:
+        run = session.get_one(Run, case.current_run_id)
+        if run.explanation is None:
+            run.explanation = {}
+            session.add(run)
     unrouted = (CaseStatus.received, CaseStatus.reading, CaseStatus.checking)
     if case.status not in unrouted:
         return

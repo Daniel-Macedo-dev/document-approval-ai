@@ -34,6 +34,7 @@ PHRASES = re.compile(
     r"(?<!\w )conforme (?=[ao] )|vencimento correto e(?= [0-9])|em primeiro lugar|"
     r"(?:no|[0-9]+) dia|(?:antes|depois) do permitido|(?:regra|o que) vale|"
     r"fornecedor do documento esta inativo|total da nota e (?:nulo|negativo)|valor negativo|valores negativos|"
+    r"outro documento parece ser o mesmo|"
     r"pedido citado no documento (?:esta (?:encerrado|cancelado)|e inexistente no erp)|"
     r"(?<!\w )valem? (?=[ao]s? ))\b"
 )

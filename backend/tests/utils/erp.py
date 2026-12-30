@@ -6,12 +6,18 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Generator
+from collections.abc import AsyncGenerator, Callable, Generator
 from concurrent.futures import Future
+from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Thread
 
+import httpx2
 import psycopg
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+
+from app.core.config import settings
 
 # The default is the development value of .env.example
 ERP_PASSWORD = os.environ.get("ERP_DB_PASSWORD", "local-erp-db-password")
@@ -43,6 +49,18 @@ def bounded[T](wait: Callable[[], T], seconds: float = 20) -> T:
     # A daemon thread: a wait that never ends does not keep the process alive
     Thread(target=run, daemon=True).start()
     return outcome.result(timeout=seconds)
+
+
+@asynccontextmanager
+async def erp_session(key: str = settings.ERP_WRITE_KEY) -> AsyncGenerator[Client]:
+    """A client of the running server that sends this key."""
+    async with (
+        httpx2.AsyncClient(
+            headers={"Authorization": f"Bearer {key}"}, timeout=15
+        ) as http,
+        Client(streamable_http_client(URL, http_client=http)) as client,
+    ):
+        yield client
 
 
 def empty_erp() -> None:
@@ -84,7 +102,12 @@ class ErpServer:
         self.process = subprocess.Popen(
             [sys.executable, "-m", "erp.server"],
             cwd=ROOT,
-            env={**os.environ, "ERP_DB_PASSWORD": ERP_PASSWORD},
+            env={
+                **os.environ,
+                "ERP_DB_PASSWORD": ERP_PASSWORD,
+                "ERP_READ_KEY": settings.ERP_READ_KEY,
+                "ERP_WRITE_KEY": settings.ERP_WRITE_KEY,
+            },
         )
         for _ in range(150):
             code = self.process.poll()
