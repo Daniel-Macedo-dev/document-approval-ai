@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from app.core.config import settings
-from app.reading import Reading, answer, contract, recordings
+from app.reading import Reading, answer, contract, recordings, sheet_name
 from app.statuses import CheckOutcome, DocumentType, FieldState, Rule, RunStatus
 
 ROOT = Path(__file__).parents[3]
@@ -825,6 +825,12 @@ def test_an_accepted_file_edited_by_hand_fails(
         (
             lambda patch: patch.setattr(
                 contract, "QUESTION", contract.QUESTION.replace("fields", "values")
+            ),
+            "prompts",
+        ),
+        (
+            lambda patch: patch.setattr(
+                sheet_name, "QUESTION", sheet_name.QUESTION.replace("Give", "Name")
             ),
             "prompts",
         ),

@@ -26,7 +26,7 @@ from inspect_ai.scorer import Score, Scorer, Target, mean, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
 from app.core.config import settings
-from app.reading import Reading, ReadingCall, answer, contract, recordings
+from app.reading import Reading, ReadingCall, answer, contract, recordings, sheet_name
 from app.reading.sheet import read_sheet
 from app.schemas.cases import ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
@@ -493,6 +493,8 @@ def fingerprints() -> dict[str, Any]:
     prompts = [answer.RULES, answer.QUESTION, answer.PROMPT_VERSION, schema]
     prompts += [contract.RULES, contract.QUESTION, contract.PROMPT_VERSION]
     prompts.append(contract.ContractAnswer.model_json_schema())
+    prompts += [sheet_name.RULES, sheet_name.QUESTION, sheet_name.PROMPT_VERSION]
+    prompts.append(sheet_name._FIELDS)
     parts = {part: digest_files(ROOT, *paths) for part, paths in FILES.items()}
     return parts | {
         "prompts": digest(prompts),
