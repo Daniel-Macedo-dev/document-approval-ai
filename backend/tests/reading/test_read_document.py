@@ -2027,6 +2027,21 @@ def test_a_due_date_that_the_answer_leaves_out_is_unclear(
     assert fields(reading)["due_date"].value is None
 
 
+# A label that has its value, and one that waits for the amount
+@pytest.mark.parametrize(
+    ("label", "field"),
+    [("Desconto: nenhum", "freight"), ("Desconto: R$", "discount")],
+)
+def test_a_label_with_its_value_names_no_amount_beyond_it(
+    model: FakeModel, label: str, field: str
+) -> None:
+    added = cells_at(565, (200, label), (400, "77,00"))
+    page = [*invoice_page(), Write(390, 578, "VALOR DO FRETE"), *added]
+    model.reply = answer(**{field: "77,00"})
+
+    assert state_of(read(make_pdf(page)), field) == [FieldState.found]
+
+
 def test_a_stub_in_two_lines_does_not_name_the_owner(model: FakeModel) -> None:
     name = "Fornecedor Industrial Exemplo Ltda."
     stub = "EMISSAO: 05/10/2026 VALOR: 3.270,00 DESTINATARIO: Industria Modelo Ltda."

@@ -346,7 +346,11 @@ def _charge_names(place: Place, text: Text) -> set[str]:
         at = max((i for i, w in enumerate(left) if bare(w.text) == name), default=0)
         own = next(cell for cell in text.cells if left[at] in cell)
         after = [word.text for word in left[at:] if word not in own]
-        if not re.search(r"[^\W\d_]{3}", " ".join(after)):
+        # A label with a word for its value after the colon names nothing beyond
+        said = " ".join(word.text for word in own[own.index(left[at]) :])
+        answered = re.search(r":\s*(?!R\$)[^\W\d_]", said)
+        closed = answered and not any(_covers(place, word) for word in own)
+        if not closed and not re.search(r"[^\W\d_]{3}", " ".join(after)):
             return {name}
     return {bare(word.text) for word in _above(place, text.cells, 2 * place.size)}
 
