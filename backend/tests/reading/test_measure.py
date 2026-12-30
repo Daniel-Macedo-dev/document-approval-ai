@@ -154,7 +154,7 @@ def test_no_recorded_invoice_has_a_wrong_value_with_no_doubt(
     assert "Wrong values with no sign of doubt:\n\n- none\n" in report
 
 
-def test_contracts_are_measured_by_the_four_fields_read(
+def test_contracts_are_measured_by_the_fields_read(
     measure: ModuleType, model: FakeModel, tmp_path: Path
 ) -> None:
     model.reply = contracts.truth_answer("ct-01") | {"recipient_cnpj": None}
@@ -164,7 +164,7 @@ def test_contracts_are_measured_by_the_four_fields_read(
     report = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert report.startswith("# Reading of the contracts\n")
     assert "| ct-01 | done | ok |" in report
-    assert "Critical fields right: 3/4 (75.0%)" in report
+    assert "Critical fields right: 6/7 (85.7%)" in report
     assert "Wrong values with no sign of doubt:\n\n- none\n" in report
     assert "Unclear values that should be found:\n\n- ct-01 recipient_cnpj\n" in report
 

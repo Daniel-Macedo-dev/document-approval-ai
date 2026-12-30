@@ -4,7 +4,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 usage() {
-  echo "usage: bash scripts/check.sh <lint|backend|flow|web|e2e|client|data|evals|secrets|all>" >&2
+  echo "usage: bash scripts/check.sh <lint|backend|flow|web|e2e|attacks|client|data|evals|secrets|all>" >&2
   echo "       bash scripts/check.sh shots [page]" >&2
   echo "       MODEL_MODE=live runs the path on the real model (e2e, shots path)" >&2
   echo "       BACKEND_PARTS=2 runs the backend tests in two parts at once (backend, all)" >&2
@@ -12,7 +12,7 @@ usage() {
 }
 
 case ${1-} in
-  lint | backend | flow | web | e2e | client | data | evals | secrets | all) [[ $# -eq 1 ]] || usage ;;
+  lint | backend | flow | web | e2e | attacks | client | data | evals | secrets | all) [[ $# -eq 1 ]] || usage ;;
   shots) [[ $# -le 2 && ${2-all} =~ ^[a-z-]+$ ]] || usage ;;
   *) usage ;;
 esac
@@ -224,6 +224,17 @@ check_e2e() {
     bunx playwright test --fail-on-flaky-tests --reporter=list
 }
 
+# docs/SECURITY.md. An empty database, and recorded answers whatever .env says
+check_attacks() {
+  local -x MODEL_MODE=recorded
+  down
+  compose build check backend prestart worker erp
+  compose up -d --wait backend worker erp
+  seed_story
+  compose run --rm -T check sh -euc 'timeout 600 pytest -s -p no:cacheprovider \
+    --confcutdir=tests/attacks tests/attacks/check_attacks.py'
+}
+
 check_client() {
   compose build check web
   tool check 'python -c "import json; from app.main import app; print(json.dumps(app.openapi()))"' \
@@ -291,8 +302,9 @@ check_data() {
   tool data 'cd backend && pytest -q -p no:cacheprovider --confcutdir=tests/data tests/data'
 }
 
-# The saved model answers against evals/pass_lines.json. The result is in
-# evals/out; a missed line or a problem exits with 1
+# The saved model answers against evals/pass_lines.json and evals/accepted.json.
+# The result is in evals/out; a missed line, a problem or a result that is not the
+# accepted one exits with 1
 check_evals() {
   compose build evals
   mkdir -p evals/out
@@ -327,7 +339,7 @@ check_secrets() {
 
 page=${2-all}
 if [[ $1 == all ]]; then
-  for name in lint backend flow web e2e client data evals secrets; do
+  for name in lint backend flow web e2e attacks client data evals secrets; do
     echo "== $name"
     "check_$name"
   done

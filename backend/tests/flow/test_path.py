@@ -2,11 +2,14 @@
 
 import asyncio
 import io
+import threading
 import time
 import uuid
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, NoReturn
@@ -27,7 +30,7 @@ from app.flow import graph, tasks
 from app.flow.setup import set_up
 from app.flow.store import save_reading
 from app.models import CheckResult, ContractTerm, Document, UserCreate, WorkCase
-from app.reading import Reading, ReadingCall, read_document
+from app.reading import Reading, ReadingCall, read_document, safety
 from app.schemas.cases import HiddenText, ReadField
 from app.statuses import (
     CHECKS,
@@ -45,7 +48,8 @@ from tests.utils.user import user_authentication_headers
 from tests.utils.utils import random_email, random_lower_string
 
 API = settings.API_V1_STR
-TRUTH = Path(__file__).parents[3] / "data" / "invoices" / "truth"
+DATA = Path(__file__).parents[3] / "data"
+TRUTH = DATA / "invoices" / "truth"
 WAIT_SECONDS = 60
 # The loop of the last worker that was run
 LOOPS: list[asyncio.AbstractEventLoop] = []
@@ -170,7 +174,7 @@ class Person:
             new = UserCreate(
                 email=email, password=password, role=role, approval_level=level
             )
-            crud.create_user(session=session, user_create=new)
+            self.id = crud.create_user(session=session, user_create=new).id
         self.client = client
         self.headers = user_authentication_headers(
             client=client, email=email, password=password
@@ -929,8 +933,9 @@ def nothing_was_kept() -> None:
         (b"%PDF-1.7", DocumentType.invoice, "damaged"),
         (a_pdf(), DocumentType.delivery_sheet, "wrong_type"),
         (a_workbook(), DocumentType.contract, "wrong_type"),
+        (b"PK\x03\x04", DocumentType.delivery_sheet, "damaged"),
     ],
-    ids=["too-large", "damaged", "pdf-as-sheet", "sheet-as-contract"],
+    ids=["too-large", "damaged", "pdf-as-sheet", "sheet-as-contract", "broken-sheet"],
 )
 def test_a_refused_file_leaves_nothing(
     content: bytes, type: DocumentType, detail: str, ana: Person
@@ -948,41 +953,154 @@ def test_a_name_with_a_nul_byte_is_refused(ana: Person) -> None:
     nothing_was_kept()
 
 
-def test_a_file_with_no_name_is_given_one(ana: Person) -> None:
-    r = upload_named(ana, b"", a_pdf(), DocumentType.invoice)
+@pytest.mark.parametrize(
+    ("content", "type", "name"),
+    [
+        (a_pdf(), DocumentType.invoice, "document.pdf"),
+        (a_workbook(), DocumentType.delivery_sheet, "document.xlsx"),
+    ],
+    ids=["pdf", "sheet"],
+)
+def test_a_file_with_no_name_is_given_one(
+    content: bytes, type: DocumentType, name: str, ana: Person
+) -> None:
+    r = upload_named(ana, b"", content, type)
 
     assert r.status_code == 201
-    assert sql("SELECT file_name FROM document") == [("document.pdf",)]
+    assert sql("SELECT file_name FROM document") == [(name,)]
 
 
-@pytest.mark.parametrize(
-    "content",
-    # The second would be answered `damaged` if anything opened it
-    [a_workbook(), b"PK\x03\x04"],
-    ids=["good-workbook", "broken-workbook"],
-)
-def test_a_delivery_sheet_is_refused_unopened(content: bytes, ana: Person) -> None:
+def test_a_delivery_sheet_is_taken_and_answered_as_a_sheet(ana: Person) -> None:
+    content = a_workbook()
+
     r = ana.upload(content, DocumentType.delivery_sheet)
 
-    refusal = {"code": "unsafe_file", "detail": "wrong_type"}
-    assert (r.status_code, r.json()) == (403, refusal)
-    nothing_was_kept()
-
-
-def test_a_stored_delivery_sheet_is_answered_as_a_sheet(ana: Person) -> None:
-    content = a_workbook()
-    # No sheet can be uploaded yet: a stored PDF is made into one
-    assert ana.upload(a_pdf()).status_code == 201
-    ((document, fingerprint),) = sql("SELECT id, fingerprint FROM document")
-    (settings.FILES_DIR / fingerprint).write_bytes(content)
-    sql("UPDATE document SET type = 'delivery_sheet'")
-
+    assert r.status_code == 201, r.text
+    ((document, pages),) = sql("SELECT id, pages_received FROM document")
+    assert pages == 2
     own = ana.file(document)
-
     assert own.content == content
     assert own.headers["content-type"] == (
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
+
+
+def labelled_files() -> list[tuple[Path, DocumentType]]:
+    """Every file of the data set, with the type that its truth file gives."""
+    files = []
+    for path in sorted(DATA.glob("*/truth/*.json")):
+        truth = TruthFile.model_validate_json(path.read_text(encoding="utf-8"))
+        kind = "xlsx" if truth.type == DocumentType.delivery_sheet else "pdf"
+        files.append((path.parents[1] / kind / f"{path.stem}.{kind}", truth.type))
+    return files
+
+
+def test_every_document_of_the_data_is_taken_in_time(ana: Person) -> None:
+    files = labelled_files()
+    assert sum(type == DocumentType.delivery_sheet for _, type in files) >= 15
+    took: dict[str, float] = {}
+
+    for path, type in files:
+        started = time.monotonic()
+        r = ana.upload(path.read_bytes(), type)
+        took[path.name] = time.monotonic() - started
+        assert r.status_code == 201, f"{path.name}: {r.text}"
+
+    slowest = max(took, key=lambda name: took[name])
+    message = f"the slowest of {len(took)} was {slowest}: {took[slowest]:.2f} s"
+    print(message)  # noqa: T201
+    assert took[slowest] < 5, message
+
+
+def delete_account_during_the_check(
+    person: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The account goes away after its login was accepted, before the row is made."""
+    real = safety.check
+
+    def check(content: bytes, type: DocumentType, name: str) -> int:
+        pages = real(content, type, name)
+        sql('DELETE FROM "user" WHERE id = :id', id=person.id)
+        return pages
+
+    monkeypatch.setattr(safety, "check", check)
+
+
+def assert_not_stored(r: Any) -> None:
+    assert (r.status_code, r.json()["code"]) == (403, "not_allowed"), r.text
+
+
+def test_an_upload_whose_account_is_deleted_leaves_nothing(
+    ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    delete_account_during_the_check(ana, monkeypatch)
+
+    assert_not_stored(ana.upload(a_workbook(), DocumentType.delivery_sheet))
+
+    nothing_was_kept()
+
+
+def test_a_refused_row_keeps_the_file_of_another_document(
+    client: TestClient, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = a_workbook()
+    assert ana.upload(content, DocumentType.delivery_sheet).status_code == 201
+    leaving = Person(client, Role.sender)
+    delete_account_during_the_check(leaving, monkeypatch)
+
+    assert_not_stored(leaving.upload(content, DocumentType.delivery_sheet))
+
+    assert sql("SELECT count(*) FROM work_case") == [(1,)]
+    assert (settings.FILES_DIR / sha256(content).hexdigest()).read_bytes() == content
+
+
+def test_a_refused_upload_keeps_the_file_of_one_not_yet_stored(
+    client: TestClient, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = a_workbook()
+    leaving = Person(client, Role.sender)
+    written, refused = threading.Event(), threading.Event()
+    keep = documents._keep
+
+    def keep_and_wait(data: bytes, name: str) -> None:
+        keep(data, name)
+        if not written.is_set():  # the first upload: its row is not stored yet
+            written.set()
+            refused.wait(5)  # in vain while the other upload waits for its turn
+
+    monkeypatch.setattr(documents, "_keep", keep_and_wait)
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(ana.upload, content, DocumentType.delivery_sheet)
+        assert written.wait(30)
+        delete_account_during_the_check(leaving, monkeypatch)
+        assert_not_stored(leaving.upload(content, DocumentType.delivery_sheet))
+        refused.set()
+        assert first.result(30).status_code == 201
+
+    assert (settings.FILES_DIR / sha256(content).hexdigest()).read_bytes() == content
+
+
+def test_the_same_sheet_sent_twice_at_the_same_moment_makes_two_cases(
+    ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = a_workbook()
+    together = threading.Barrier(2)
+    real = safety.check
+
+    def check(data: bytes, type: DocumentType, name: str) -> int:
+        pages = real(data, type, name)
+        together.wait(30)
+        return pages
+
+    monkeypatch.setattr(safety, "check", check)
+
+    with ThreadPoolExecutor(2) as pool:
+        send = partial(ana.upload, type=DocumentType.delivery_sheet)
+        answers = list(pool.map(send, [content, content]))
+
+    assert [r.status_code for r in answers] == [201, 201]
+    assert sql("SELECT count(*) FROM work_case") == [(2,)]
+    assert (settings.FILES_DIR / sha256(content).hexdigest()).read_bytes() == content
 
 
 def test_a_write_that_fails_half_way_leaves_no_file(

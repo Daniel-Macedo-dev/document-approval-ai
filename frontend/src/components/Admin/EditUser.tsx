@@ -73,7 +73,8 @@ const EditUser = ({ user, opener }: EditUserProps) => {
     criteriaMode: "all",
     defaultValues: {
       email: user.email,
-      full_name: user.full_name ?? undefined,
+      // Not undefined: a name typed and erased is then no change
+      full_name: user.full_name ?? "",
       role: user.role,
       approval_level: user.approval_level?.toString() as "1" | "2" | undefined,
       is_active: user.is_active,
@@ -86,6 +87,8 @@ const EditUser = ({ user, opener }: EditUserProps) => {
   const mutation = useMutation({
     mutationFn: (data: UserUpdate) =>
       UsersService.updateUser({ path: { user_id: user.id }, body: data }),
+    // Sent now or failed now: never kept to be sent later
+    networkMode: "always",
     onSuccess: () => {
       showSuccessToast(t("updated"))
       setIsOpen(false)
@@ -98,11 +101,11 @@ const EditUser = ({ user, opener }: EditUserProps) => {
 
   const onSubmit = (data: FormData) => {
     const { email, full_name, password, role, is_active } = data
-    // Power is sent only when it was changed here: a dialog left open must not
-    // give back what someone else took away meanwhile
+    // Only what was changed here is sent: a dialog left open must not undo what
+    // someone else changed meanwhile
     mutation.mutate({
-      email,
-      full_name,
+      ...(dirtyFields.email && { email }),
+      ...(dirtyFields.full_name && { full_name }),
       ...(password && { password }),
       ...(dirtyFields.is_active && { is_active }),
       ...(dirtyFields.role && { role }),
@@ -229,7 +232,15 @@ const EditUser = ({ user, opener }: EditUserProps) => {
                   {t("common:button.cancel")}
                 </Button>
               </DialogClose>
-              <LoadingButton type="submit" loading={mutation.isPending}>
+              <LoadingButton
+                type="submit"
+                loading={mutation.isPending}
+                // Not the second click of a double click: the button may not
+                // be disabled yet, or be enabled again
+                onClick={(event) => {
+                  if (event.detail > 1) event.preventDefault()
+                }}
+              >
                 {t("common:button.save")}
               </LoadingButton>
             </DialogFooter>

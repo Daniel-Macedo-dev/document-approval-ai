@@ -59,7 +59,7 @@ _WORDS = _CODE | _DESC | _QUANTITY | _DELIVERED | _ORDERED | _FILLER
 _VOCABULARY = sorted(_WORDS)
 
 # A column with one of these titles that holds order numbers is no ordered quantity
-_ORDER_KEYS = {"oc", "po", "pedido", "ped compra", "pedido compra", "ordem compra"}
+ORDER_KEYS = {"oc", "po", "pedido", "ped compra", "pedido compra", "ordem compra"}
 _ORDER = re.compile(r"[A-Za-z]+[-/.]?\d+")
 _PLAIN = re.compile(r"\s*-?\d[\d.,]*\s*")  # a number with no word
 _NAMES = {"item", "description", "plain_item"}
@@ -290,7 +290,7 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     orders = [
         column
         for column, lines in titles.items()
-        if label_key(lines[-1]) in _ORDER_KEYS
+        if label_key(lines[-1]) in ORDER_KEYS
         and any(_ORDER.fullmatch(str(value)) for value in under.get(column, []))
     ]
     # merged titles with no title below: rivals, but their columns are never proposed

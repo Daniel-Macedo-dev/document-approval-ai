@@ -31,6 +31,9 @@ router = APIRouter(
     dependencies=[Depends(get_current_user)],
 )
 
+# Any number that no other advisory lock of this database uses
+ADMINISTRATORS_LOCK = 7_301_002
+
 
 def _lock_administrators(session: SessionDep, request: Request, person: User) -> None:
     """Holds the active administrators until the change is committed, and checks
@@ -38,6 +41,12 @@ def _lock_administrators(session: SessionDep, request: Request, person: User) ->
     other off at the same time, one stays. Nobody can remove their own account
     from them, so there is always one left.
     """
+    # One such change at a time: with the row locks alone, three at the same
+    # moment can deadlock. A delete holds the lock of a decision (1) by now, so
+    # that one is never taken after this one.
+    session.connection().execute(
+        text("SELECT pg_advisory_xact_lock(:key)"), {"key": ADMINISTRATORS_LOCK}
+    )
     person_id = person.id
     administrators = session.exec(
         select(User.id)
