@@ -11,6 +11,7 @@ from app.checks.common import (
     as_date,
     as_decimal,
     as_number,
+    fits_price_column,
     line_numbers,
     money,
     printed,
@@ -238,7 +239,10 @@ def _contract(report: Report) -> Shown:
 
 
 def _line(report: Report, number: int) -> None:
-    """An item code and a unit price above zero."""
+    """An item code, and a unit price above zero that the price table holds exactly.
+
+    A price that the table cannot hold is a cannot_check, so no approval changes it.
+    """
     reading = report.facts.reading
     item_field, price_field = f"lines.{number}.item", f"lines.{number}.unit_price"
     _, no_item = read(reading, item_field, as_number)
@@ -246,14 +250,18 @@ def _line(report: Report, number: int) -> None:
     for name, problem in ((item_field, no_item), (price_field, no_price)):
         if problem:
             report.unknown(READING, problem, name, [name])
-    if price is not None and price <= 0:
-        report.add(
-            VALUES,
-            Reason.price_not_above_zero,
-            [price_field],
-            found={"unit_price": money(price)},
-            policy="POL-03",
-        )
+    if price is None or (price > 0 and fits_price_column(price)):
+        return
+    page = next(f.page for f in reading.fields if f.name == price_field)
+    where: Values = {} if page is None else {"page": page}
+    if price <= 0:
+        reason = Reason.price_not_above_zero
+        found: Values = {"unit_price": money(price), **where}
+    else:
+        reason = Reason.data_unclear
+        value = printed(reading, price_field)
+        found = {"missing": price_field, "unit_price": value, **where}
+    report.add(VALUES, reason, [price_field], found=found, policy="POL-03")
 
 
 def _approved(
