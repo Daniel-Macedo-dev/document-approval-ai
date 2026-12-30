@@ -9,6 +9,7 @@ from sqlalchemy import event
 from sqlmodel import Session, select
 
 from app.checks import BUILT, Order, OtherCase, OtherLine, Receipt, SupplierFacts
+from app.checks.common import line_numbers
 from app.core.db import engine
 from app.flow.store import record_checks, run_checks
 from app.models import (
@@ -22,6 +23,7 @@ from app.models import (
     WorkCase,
 )
 from app.reading import Reading
+from app.reading.sheet import read_header
 from app.statuses import (
     CHECKS,
     CaseStatus,
@@ -33,7 +35,14 @@ from app.statuses import (
 from tests.checks.labelled import BUYER, LIMIT_VALUES, PASSAGES
 from tests.checks.make import MISSING, UNCLEAR, VALE, VALE_NAME, reading
 from tests.flow.conftest import ErpCalls
-from tests.flow.make import gathered, stored_case
+from tests.flow.make import (
+    TITLES,
+    add_layout,
+    gathered,
+    sheet_file,
+    stored_case,
+    workbook,
+)
 from tests.utils.erp import erp_database
 
 OTHER = "77888999000100"  # another supplier of the reference data
@@ -112,23 +121,6 @@ def add_term(
     return term.id
 
 
-def add_layout(session: Session, sender: uuid.UUID, supplier: str) -> None:
-    session.add(
-        SheetLayout(
-            supplier_cnpj=supplier,
-            header_fingerprint="titulos-ficticios",
-            columns={
-                "item": "A",
-                "description": "B",
-                "quantity": "C",
-                "header_rows": [1],
-            },
-            confirmed_by=sender,
-        )
-    )
-    session.commit()
-
-
 @pytest.mark.usefixtures("erp")
 def test_the_facts_of_a_stored_invoice_are_complete(
     session: Session, sender: uuid.UUID
@@ -175,15 +167,24 @@ def test_the_facts_of_a_stored_invoice_are_complete(
     assert set(run_checks(facts)) == set(CHECKS[facts.type]) & set(BUILT)
 
 
-@pytest.mark.usefixtures("erp")
+@pytest.mark.usefixtures("erp", "files")
 def test_the_facts_of_a_stored_delivery_sheet_are_complete(
     session: Session, sender: uuid.UUID, calls: ErpCalls
 ) -> None:
-    add_layout(session, sender, VALE)
+    content = sheet_file()
+    add_layout(session, sender, VALE, content)
     insert_payable("ENT-0457")  # payables are for invoices only
-    case = stored_case(session, sender, sheet(CELLS), type=DocumentType.delivery_sheet)
+    type = DocumentType.delivery_sheet
+    case = stored_case(session, sender, sheet(CELLS), type, content=content)
 
     facts = gathered(session, case)
+
+    lines = [f for f in facts.reading.fields if f.name.startswith("lines.")]
+    assert [(f.name, f.value, f.cell) for f in lines] == [
+        ("lines.1.item", "P-204", "A2"),
+        ("lines.1.description", "Flange usinada", "B2"),
+        ("lines.1.quantity", "50", "C2"),
+    ]
 
     assert calls.made[0] == ("get_supplier", {"name": VALE_NAME})
     assert calls.tools == ["get_supplier", "get_order", "get_receipts"]
@@ -509,7 +510,7 @@ BY_CNPJ_OR_NAME = pytest.mark.parametrize(
     ("rule", "number", "quantity"),
     [(Rule.K4, "ENT-2", "30"), (Rule.K7, "ENT-1", "10")],  # 30 + 30 is above 50
 )
-@pytest.mark.usefixtures("erp")
+@pytest.mark.usefixtures("erp", "files")
 def test_a_sheet_checked_with_the_erp_off_still_counts(
     session: Session,
     sender: uuid.UUID,
@@ -519,12 +520,15 @@ def test_a_sheet_checked_with_the_erp_off_still_counts(
     number: str,
     quantity: str,
 ) -> None:
+    content = sheet_file(int(quantity))
+    add_layout(session, sender, VALE, content)
     first = stored_case(
         session,
         sender,
         numbered_sheet("ENT-1", quantity, supplier_cnpj),
         type=DocumentType.delivery_sheet,
         status=CaseStatus.checking,
+        content=content,
     )
     calls.fails_at = 1
     unanswered = gathered(session, first)
@@ -537,6 +541,7 @@ def test_a_sheet_checked_with_the_erp_off_still_counts(
         sender,
         numbered_sheet(number, quantity, supplier_cnpj),
         type=DocumentType.delivery_sheet,
+        content=content,
     )
 
     outputs = run_checks(gathered(session, second))
@@ -616,29 +621,64 @@ def test_only_the_terms_of_approved_cases_of_the_supplier_are_given(
 
 
 @pytest.mark.parametrize(
-    ("cells", "layout_of", "known"),
+    ("titles", "layout_of", "known"),
     [
-        (CELLS, VALE, True),
-        ({**CELLS, "lines.1.item": "B2"}, VALE, False),
-        ({"lines.1.item": "A2"}, VALE, False),
-        ({"lines.1.quantity": "C2"}, VALE, False),
-        (CELLS, OTHER, False),
-        (CELLS, None, False),
+        (TITLES, VALE, True),
+        # Another title over the same letters
+        (["Código", "Descrição", "Quantidade entregue"], VALE, False),
+        (["Descrição", "Código", "Qtde entregue"], VALE, False),
+        ([*TITLES, "Lote"], VALE, False),
+        (TITLES, OTHER, False),
+        (TITLES, None, False),
     ],
 )
-@pytest.mark.usefixtures("erp")
-def test_a_sheet_layout_is_known_by_its_column_letters(
+@pytest.mark.usefixtures("erp", "files")
+def test_a_sheet_layout_is_known_by_the_supplier_and_the_column_titles(
     session: Session,
     sender: uuid.UUID,
-    cells: dict[str, str],
+    titles: list[str],
     layout_of: str | None,
     known: bool,
 ) -> None:
     if layout_of:
-        add_layout(session, sender, layout_of)
-    case = stored_case(session, sender, sheet(cells), type=DocumentType.delivery_sheet)
+        add_layout(session, sender, layout_of, sheet_file())
+    type, content = DocumentType.delivery_sheet, sheet_file(titles=titles)
+    case = stored_case(session, sender, sheet(CELLS), type, content=content)
 
-    assert gathered(session, case).columns_confirmed is known
+    facts = gathered(session, case)
+
+    assert facts.columns_confirmed is known
+    assert bool(line_numbers(facts.reading)) is known
+
+
+@pytest.mark.usefixtures("erp", "files")
+def test_a_header_with_no_fingerprint_matches_no_layout(
+    session: Session, sender: uuid.UUID
+) -> None:
+    content = workbook(
+        ["Código", "Descrição", "Quantidade"],
+        [None, None, "Pedida", "2026"],
+        ["P-204", "Flange usinada", 100, 60],
+        merged=["A1:A2", "B1:B2", "C1:D1"],
+    )
+    assert read_header(content).header_fingerprint == ""
+    columns = {"item": "A", "description": "B", "quantity": "D", "header_rows": [1, 2]}
+    session.add(
+        SheetLayout(
+            supplier_cnpj=VALE,
+            header_fingerprint="",
+            columns=columns,
+            confirmed_by=sender,
+        )
+    )
+    session.commit()
+    type = DocumentType.delivery_sheet
+    case = stored_case(session, sender, sheet(CELLS), type, content=content)
+
+    facts = gathered(session, case)
+
+    assert facts.columns_confirmed is False
+    assert line_numbers(facts.reading) == []
 
 
 def test_passages_and_limits_are_those_of_the_version_in_force(

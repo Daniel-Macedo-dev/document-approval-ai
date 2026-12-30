@@ -46,9 +46,9 @@ const posting = (data?: Case) =>
   data?.document.type === "invoice" &&
   ["approved", "posting"].includes(data.status)
 
-// Values that wait for an approval are not swapped under who reads them: the
-// server refuses an approval of old ones, and the screen says so
-const mayReload = (data?: Case) => !data?.allowed_actions.includes("approve")
+// Values that wait for a decision are not swapped under who reads them: the
+// server refuses a decision on old ones, and the screen says so
+const mayReload = (data?: Case) => !data?.allowed_actions.length
 
 // The server refuses a case that is not there, or not to be seen, with a 403 and
 // its code; 422 is the answer to an id that is not one
@@ -257,7 +257,6 @@ function CaseView({
             />
           </section>
           <Decision data={data} {...load} />
-          {/* Reject and send back go there too, later */}
         </div>
         {wide && (
           <div className="order-first min-w-0">
