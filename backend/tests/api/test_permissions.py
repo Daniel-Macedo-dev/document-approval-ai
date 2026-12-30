@@ -21,7 +21,6 @@ from tests.flow.make import stored_case
 from tests.utils.user import create_person
 
 API = settings.API_V1_STR
-OWN_RULE = "Super users are not allowed to delete themselves"
 EVERYONE = set(Role)
 DECIDERS = {Role.reviewer, Role.approver}
 ADMIN = {Role.administrator}
@@ -33,7 +32,6 @@ ACCESS: dict[tuple[str, str], set[Role] | None] = {
     ("GET", "/users/me"): EVERYONE,
     ("PATCH", "/users/me"): EVERYONE,
     ("PATCH", "/users/me/password"): EVERYONE,
-    ("DELETE", "/users/me"): EVERYONE,
     ("GET", "/users/{user_id}"): EVERYONE,
     ("GET", "/users/"): ADMIN,
     ("POST", "/users/"): ADMIN,
@@ -100,10 +98,7 @@ def test_every_route_is_tried_with_every_role(client: TestClient, db: Session) -
             url = path.replace("{user_id}", str(user_id))
             url = API + url.replace("{id}", str(uuid.uuid4()))
             r = client.request(method, url, headers=headers)
-            if (method, path, role) == ("DELETE", "/users/me", Role.administrator):
-                # The table lets it through: the route has a rule of its own
-                right = r.json()["detail"] == OWN_RULE
-            elif allowed is None or role in allowed:
+            if allowed is None or role in allowed:
                 right = (
                     r.status_code not in (401, 403)
                     or r.json().get("code") == "not_found"

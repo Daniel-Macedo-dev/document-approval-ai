@@ -15,6 +15,8 @@ const serverMessages: Record<string, () => string> = {
   "The user with this id does not exist in the system": () =>
     t("server.userNotFound"),
   "User not found": () => t("server.userNotFound"),
+  "This user has history and cannot be deleted. Switch the account off.": () =>
+    t("codes:refusal.has_history"),
 }
 
 function extractErrorMessage(err: Error): string {

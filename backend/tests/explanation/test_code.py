@@ -12,12 +12,13 @@ from app.checks.k1 import check_k1
 from app.checks.k2 import check_k2
 from app.checks.k3 import check_k3
 from app.checks.k6 import check_k6
+from app.checks.k7 import check_k7
 from app.explanation import by_code, explain, refusals
 from app.explanation import code as written
 from app.explanation.sentences import sentences
 from app.initial_data import PASSAGE, POLICIES_DIR
 from app.schemas.cases import CaseCheck, CaseFinding, Passage
-from app.statuses import CheckOutcome, Reason, Rule
+from app.statuses import CaseStatus, CheckOutcome, Reason, Rule
 from tests.checks.labelled import BUYER, LIMIT_VALUES, passage_id
 from tests.checks.make import INACTIVE, OTHER, facts, order, other
 from tests.explanation.test_guard import CHECKS, TOTAL
@@ -201,8 +202,20 @@ def k3(changes: dict[str, object]) -> CaseCheck:
     return checked(Rule.K3, check_k3(facts(changes)))
 
 
+def k7(**parts: Any) -> CaseCheck:
+    return checked(Rule.K7, check_k7(facts(**parts)))
+
+
 def vale(policy: str, sections: str) -> str:
     return f"Vale a {policy}, {sections}: uma pessoa precisa decidir."
+
+
+SAME = "Outro documento parece ser o mesmo. "
+# The file of the current document, under another number, and the other way round
+COPY = other(fingerprint="f" * 64, number="1")
+TWIN = other(number="000819")
+SAME_FILE = k7(other_cases=[COPY])
+SAME_NUMBER = k7(other_cases=[TWIN])
 
 
 NOT_REGISTERED = k1({"supplier_cnpj": "00000014000101"}, supplier=None)
@@ -294,14 +307,19 @@ FAILS: list[tuple[Reason, CaseCheck, str]] = [
         ZERO_TOTAL,
         "O total da nota é nulo. " + vale("POL-07", "seção 2.3"),
     ),
+    (Reason.same_file, SAME_FILE, SAME + vale("POL-06", "seção 2.1")),
+    (Reason.same_number, SAME_NUMBER, SAME + vale("POL-06", "seção 2.2")),
 ]
 
 
 @pytest.mark.parametrize(
     ("reason", "check", "text"),
-    [pytest.param(*case, id=case[0].value) for case in FAILS],
+    [
+        *(pytest.param(*case, id=case[0].value) for case in FAILS),
+        pytest.param(Reason.total_above_tolerance, k6(), STORY, id="K6"),
+    ],
 )
-def test_every_fail_reason_of_k1_k2_and_k3_is_told_and_proved(
+def test_every_fail_reason_is_told_and_proved(
     reason: Reason, check: CaseCheck, text: str
 ) -> None:
     assert check.result == CheckOutcome.fail
@@ -310,6 +328,7 @@ def test_every_fail_reason_of_k1_k2_and_k3_is_told_and_proved(
     told = by_code([check])
 
     assert told.text == text
+    assert 2 <= len(sentences(told.text)) <= 4
     assert only_the_charged_sentence_compares(told.text)
     assert refusals(told.text, [check], told.passages) == []
     assert explain([check]) == told
@@ -377,6 +396,55 @@ LINE_2: dict[str, object] = {
             id="three policies",
         ),
         pytest.param(
+            [INACTIVE_SUPPLIER, CLOSED, TOTAL_DIFFERS, SAME_NUMBER],
+            "Pela POL-01, seção 2.1, o fornecedor do documento está inativo; "
+            "pela POL-02, seção 2.2, o pedido citado no documento está encerrado; "
+            "pela POL-07, seção 2.2, o total informado na nota, de R$ 5.900,01, "
+            "difere do total calculado, de R$ 5.900,00; "
+            "pela POL-06, seção 2.2, outro documento parece ser o mesmo. "
+            "Uma pessoa precisa decidir.",
+            id="four policies",
+        ),
+        pytest.param(
+            [k7(other_cases=[COPY, TWIN])],
+            SAME + vale("POL-06", "seções 2.1 e 2.2"),
+            id="same file and same number",
+        ),
+        pytest.param(
+            [
+                k7(
+                    other_cases=[
+                        COPY.model_copy(update={"status": CaseStatus.sent_back})
+                    ]
+                )
+            ],
+            SAME + vale("POL-06", "seção 3.1"),
+            id="same file that was sent back",
+        ),
+        pytest.param(
+            [k7(other_cases=[TWIN.model_copy(update={"status": CaseStatus.rejected})])],
+            SAME + vale("POL-06", "seção 3.2"),
+            id="number of a rejected document",
+        ),
+        pytest.param(
+            [
+                k7(
+                    payables=[
+                        {
+                            "payable_id": 7,
+                            "supplier_cnpj": "00000014000100",
+                            "invoice_number": "000819",
+                            "order_number": None,
+                            "amount": "5900.00",
+                            "payment_date": "2026-12-21",
+                        }
+                    ]
+                )
+            ],
+            SAME + vale("POL-06", "seção 4.2"),
+            id="number with a payable",
+        ),
+        pytest.param(
             [TOTAL_DIFFERS, k6()],
             "Pela POL-07, seção 2.2, o total informado na nota, de R$ 5.900,01, "
             "difere do total calculado, de R$ 5.900,00. "
@@ -415,7 +483,7 @@ def test_several_findings_are_told_and_proved(
     assert explain(checks) == told
 
 
-# One check for each of the 14 reasons that have a sentence
+# One check for each of the 16 reasons that have a sentence
 ONE_EACH = [*(check for _, check, _ in FAILS), k6()]
 ORDER_OF_ZERO = k6("10.00", order=order(total="0"))
 

@@ -47,6 +47,8 @@
 | Ollama | 0.40.26 | MIT | run models locally |
 | `embeddinggemma` | not stated | Gemma Terms of Use | policy search; used, not shipped with the repository; read the terms again before hosting it for others |
 | EmbedPDF (`@embedpdf/viewer-react`) | 3.10.0 | Apache-2.0 | show documents and mark a value on the page; chosen over react-pdf because toolbar, zoom and scroll come with it, the mark stays within 2 px and it loads nothing from another origin |
+| MCP SDK | 2.4.1 | MIT | ERP server, its bearer keys, and calls made by code |
+| MCP Inspector | 2.21.0 | MIT, moving to Apache-2.0 | check the ERP server from the command line (`--cli`) |
 
 ## Planned
 
@@ -58,8 +60,6 @@ None of these is in the repository yet. The versions are those noted when each t
 | langgraph-checkpoint-postgres | 3.3.0 | MIT | saved state of the flow |
 | Procrastinate | 3.12.0 | MIT | job queue inside PostgreSQL |
 | `langchain[mcp]` | 1.7.1 | MIT | model calls and tools (its MCP part is beta) |
-| MCP SDK | 2.4.1 | MIT | ERP server and calls made by code |
-| MCP Inspector | 2.21.0 | MIT, moving to Apache-2.0 | test the ERP server |
 | `qwen3.5:4b` | 4b | Apache-2.0 | language model |
 | pypdfium2 | 5.16.1 | BSD and Apache | PDF reader |
 | Docling | 2.159.2 | MIT | tested as a PDF reader; used only if it does better |

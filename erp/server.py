@@ -1,12 +1,15 @@
 """The ERP's MCP server, over its own database.
 
 Money and quantities are text with a point. Dates are YYYY-MM-DD. The tables
-are filled at start with data/reference; what is there already stays.
+are filled at start with data/reference; what is there already stays. Every
+request needs a bearer key: ERP_READ_KEY to read, ERP_WRITE_KEY also to write.
 """
 
+import hmac
 import json
 import logging
 import os
+import sys
 import unicodedata
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -14,14 +17,103 @@ from pathlib import Path
 from typing import Any, Literal
 
 import psycopg
+import uvicorn
+from mcp.server import MethodHandler, MethodMiddleware, ServerRequestContext
+from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
+from mcp.server.auth.provider import AccessToken
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
+from mcp.shared.exceptions import MCPError
+from mcp_types import (
+    INVALID_PARAMS,
+    CallToolRequestParams,
+    ListToolsResult,
+    PaginatedRequestParams,
+    Result,
+)
 from psycopg.rows import dict_row
-from pydantic import BaseModel
+from pydantic import AnyHttpUrl, BaseModel
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-server = MCPServer("erp")
 logger = logging.getLogger(__name__)
 
 REFERENCE = Path(__file__).parents[1] / "data" / "reference"
+# All that a key without the "write" scope may list and call: a new tool is not
+# in it until someone adds it
+READING_TOOLS = ("get_supplier", "get_order", "get_receipts", "list_payables")
+
+
+class AccessKeys:
+    """The SDK's token check for the two keys. Before `load` it accepts nobody."""
+
+    read = write = b""
+
+    def load(self) -> None:
+        """Ends the process if the keys would not protect; it never shows them."""
+        read = os.environ.get("ERP_READ_KEY", "")
+        write = os.environ.get("ERP_WRITE_KEY", "")
+        if not read.strip() or not write.strip() or read.strip() == write.strip():
+            sys.exit("ERP_READ_KEY and ERP_WRITE_KEY must both be set, and differ")
+        self.read, self.write = read.encode(), write.encode()
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        sent = token.encode()
+        # Both are compared every time, each in constant time
+        reads = hmac.compare_digest(sent, self.read)
+        writes = hmac.compare_digest(sent, self.write)
+        if not self.read or not (reads or writes):
+            return None
+        # One client_id for each key: the SDK ties a session to it
+        client_id, scopes = (
+            ("erp-write", ["read", "write"]) if writes else ("erp-read", ["read"])
+        )
+        return AccessToken(token=token, client_id=client_id, scopes=scopes)
+
+
+def _may_use(ctx: ServerRequestContext[Any], tool: str) -> bool:
+    """By the key of the current request. Without one, nothing."""
+    user = ctx.request.user if ctx.request else None
+    return isinstance(user, AuthenticatedUser) and (
+        "write" in user.scopes or tool in READING_TOOLS
+    )
+
+
+class DenyByDefault(MethodMiddleware):
+    async def on_list_tools(
+        self,
+        ctx: ServerRequestContext[Any],
+        params: PaginatedRequestParams,
+        call_next: MethodHandler[PaginatedRequestParams, ListToolsResult],
+    ) -> ListToolsResult:
+        result = await call_next(ctx, params)
+        result.tools = [tool for tool in result.tools if _may_use(ctx, tool.name)]
+        return result
+
+    async def on_call_tool(
+        self,
+        ctx: ServerRequestContext[Any],
+        params: CallToolRequestParams,
+        call_next: MethodHandler[CallToolRequestParams, Result],
+    ) -> Result:
+        if not _may_use(ctx, params.name):
+            # Neither the name nor an argument: both are the caller's text
+            logger.warning("refused a tool call: this key may only read")
+            raise MCPError(code=INVALID_PARAMS, message="this key may only read")
+        return await call_next(ctx, params)
+
+
+keys = AccessKeys()
+server = MCPServer(
+    "erp",
+    token_verifier=keys,
+    # There is no login service: the SDK asks for an issuer, so a placeholder
+    auth=AuthSettings(
+        issuer_url=AnyHttpUrl("http://erp.invalid"),
+        resource_server_url=None,
+        required_scopes=["read"],
+    ),
+    middleware=[DenyByDefault()],
+)
 
 
 class Supplier(BaseModel):
@@ -267,6 +359,25 @@ def load_reference() -> None:
                     )
 
 
+def _log_refused(app: ASGIApp) -> ASGIApp:
+    """One warning for a request that is refused for its key, with nothing of it."""
+
+    async def logged(scope: Scope, receive: Receive, send: Send) -> None:
+        async def watched(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                if status in (401, 403):
+                    logger.warning("refused a request for its key: HTTP %d", status)
+            await send(message)
+
+        await app(scope, receive, watched)
+
+    return logged
+
+
 if __name__ == "__main__":
+    keys.load()  # first: without good keys nothing else happens
     load_reference()
-    server.run("streamable-http", host="0.0.0.0", port=8000)
+    # This host also leaves the SDK's host check off: clients call by host name
+    app = _log_refused(server.streamable_http_app(host="0.0.0.0"))
+    uvicorn.run(app, host="0.0.0.0", port=8000)
