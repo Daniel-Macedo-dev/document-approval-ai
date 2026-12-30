@@ -21,6 +21,7 @@ from tests.utils.user import create_person
 
 URL = f"{settings.API_V1_STR}/policy-limits"
 L1 = "APPROVAL_LIMIT_LEVEL_1"
+L2 = "APPROVAL_LIMIT_LEVEL_2"
 TOTAL = "TOTAL_TOLERANCE_PERCENT"
 SENTENCE = "O aprovador de nível 1 aprova notas fiscais com valor total de até R$ {}, inclusive."
 
@@ -348,6 +349,36 @@ def test_two_changes_of_a_limit_at_once_take_turns(
     scratch.rollback()
     stored = select(Policy.version).where(Policy.code == "POL-08")
     assert scratch.exec(stored.order_by(col(Policy.version))).all() == versions
+
+
+@pytest.mark.parametrize(
+    ("level_2", "most"),  # the most that level 1 and level 2 may approve
+    [
+        ("50000", ("10000.00", "50000.00")),
+        ("5000", ("5000.00", "5000.00")),  # set below level 1
+    ],
+)
+def test_the_level_2_limit_is_the_ceiling_of_every_level(
+    scratch: Session, level_2: str, most: tuple[str, str]
+) -> None:
+    load_policies(scratch)
+    scratch.get_one(PolicyLimit, L2).value = Decimal(level_2)
+    scratch.commit()
+
+    for level, amount in enumerate(most, start=1):
+        assert not _above(scratch, Decimal(amount), level)
+        assert _above(scratch, Decimal(amount) + Decimal("0.01"), level)
+
+
+@pytest.mark.parametrize(("missing", "level"), [(L1, 1), (L2, 1), (L2, 2)])
+def test_without_the_own_limit_or_the_ceiling_everything_is_above(
+    scratch: Session, missing: str, level: int
+) -> None:
+    load_policies(scratch)
+    scratch.delete(scratch.get_one(PolicyLimit, missing))
+    scratch.commit()
+
+    assert _above(scratch, Decimal("0.01"), level)
 
 
 # The story of RULES.md, a little over each limit that a check reads
