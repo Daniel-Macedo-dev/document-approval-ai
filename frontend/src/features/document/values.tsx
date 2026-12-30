@@ -1,6 +1,42 @@
+import { CircleHelp, CircleSlash } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import type { ReadField } from "@/client"
 import { DateText } from "@/components/Common/DateText"
+import { useWords } from "@/i18n/words"
+import { cn } from "@/lib/utils"
+
+// Never green, red or amber: those are only for check results
+const icons = { found: null, unclear: CircleHelp, missing: CircleSlash }
+
+// A value that was not read well is shown as printed, never formatted
+export function ReadValue({ field }: { field: ReadField }) {
+  const { t } = useTranslation()
+  const { name, state, value, original_text } = field
+  if (state === "unclear" && original_text) {
+    return <span className="whitespace-pre-wrap">{original_text}</span>
+  }
+  if (state !== "found" || value === null) {
+    return <span className="text-muted-foreground">{t("notInformed")}</span>
+  }
+  return <Value name={name} value={value} />
+}
+
+export function StateMark({ state }: { state: ReadField["state"] }) {
+  const words = useWords()
+  const Icon = icons[state]
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap",
+        Icon ? "font-semibold" : "text-muted-foreground",
+      )}
+    >
+      {Icon && <Icon aria-hidden className="size-3.5" />}
+      {words.field[state]}
+    </span>
+  )
+}
 
 export const lineOf = (name: string) =>
   Number(/^lines\.(\d+)\./.exec(name)?.[1] ?? 0)
