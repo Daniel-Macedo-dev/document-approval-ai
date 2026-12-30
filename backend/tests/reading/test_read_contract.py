@@ -57,7 +57,7 @@ def state_of(reading: Reading, *names: str) -> list[FieldState]:
 
 
 @pytest.mark.parametrize("name", contracts.names())
-def test_the_header_of_a_committed_contract_is_that_of_its_truth(
+def test_the_fields_of_a_committed_contract_are_those_of_its_truth(
     model: FakeModel, name: str
 ) -> None:
     model.reply = contracts.truth_answer(name)
@@ -69,14 +69,18 @@ def test_the_header_of_a_committed_contract_is_that_of_its_truth(
     assert all(f.boxes for f in reading.fields if f.state == FieldState.found)
 
 
-def test_only_the_header_is_given_and_no_line(model: FakeModel) -> None:
+def test_the_header_is_given_and_then_the_lines(model: FakeModel) -> None:
     model.reply = contracts.truth_answer("ct-01")
 
     reading = read(contracts.pdf("ct-01"))
 
     assert reading.prompt_version == "contract-1"
     assert [call.step for call in reading.model_calls] == ["read_contract"]
-    assert [f.name for f in reading.fields] == list(HEADER)
+    line = ("item", "description", "unit_price", "clause")
+    assert [f.name for f in reading.fields] == [
+        *HEADER,
+        *(f"lines.1.{name}" for name in line),
+    ]
 
 
 VALID = "Este contrato vigora de 01/01/2026 a 31/12/2026"
@@ -169,7 +173,7 @@ def test_the_dates_and_the_term_are_found_in_their_forms(
         "valid_until": (FieldState.found, "2026-12-31", 1),
         "payment_term_days": (FieldState.found, days, 1),
     }
-    assert reading.fields[-1].original_text == term
+    assert reading.fields[len(HEADER) - 1].original_text == term
 
 
 F, U, M = FieldState.found, FieldState.unclear, FieldState.missing

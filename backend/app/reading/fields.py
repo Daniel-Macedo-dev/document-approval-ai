@@ -45,6 +45,9 @@ _NAMED_BY = {
 }
 
 Line = dict[str, str | None]
+# Where a sentence of a contract ends: a point before a new one or a clause number,
+# or a form that was taken out
+_END = re.compile(r"\0|\.(?=\s*\Z|\s+(?:[A-ZÀ-Þ]|\d+\.\d))")
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,24 @@ class Row:
 
 def _clean(printed: str | None) -> str | None:
     return " ".join((printed or "").split()) or None
+
+
+def _printed(value: str | None) -> str | None:
+    """As `_clean`, and None for a JSON null written as text."""
+    printed = _clean(value)
+    return None if printed and printed.casefold() == "null" else printed
+
+
+def _no_value(name: str) -> ReadField:
+    return ReadField(
+        name=name,
+        value=None,
+        original_text=None,
+        state=FieldState.unclear,
+        page=None,
+        boxes=None,
+        cell=None,
+    )
 
 
 def _field(
