@@ -36,6 +36,7 @@ _TEXTS = _SPREADSHEET + "sharedStrings+xml"
 _TABS = ("worksheet", "chartsheet", "dialogsheet")  # kinds of relation to a tab
 _TAB_TYPES = tuple(f"{_SPREADSHEET}{kind}+xml" for kind in _TABS)
 _MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_SHEET_ROOTS = tuple(f"{_MAIN}{kind}" for kind in _TABS)  # the root of a tab
 _ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 _RELATION = "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship"
 
@@ -180,9 +181,6 @@ def _check_workbook(package: zipfile.ZipFile, types: ElementTree.Element) -> int
     relations = {
         name: _relations(package, name) for name in names if name.endswith(".rels")
     }
-    targets = {part for each in relations.values() for _, part in each.values()}
-    if not targets | set(declared) <= names:
-        raise Unsafe("damaged")
 
     # The workbook is found by its relation and its type, never by its name
     root = relations.get("_rels/.rels", {}).values()
@@ -190,6 +188,8 @@ def _check_workbook(package: zipfile.ZipFile, types: ElementTree.Element) -> int
     if len(mains) != 1:
         raise Unsafe("wrong_type")
     main = mains[0]
+    if main not in names:
+        raise Unsafe("damaged")
     extension = posixpath.splitext(main)[1][1:].lower()
     others = [kind for part, kind in declared.items() if part != main]
     # openpyxl takes a part by its type: no other may look like the workbook
@@ -206,7 +206,7 @@ def _check_workbook(package: zipfile.ZipFile, types: ElementTree.Element) -> int
     book = relations.get(posixpath.join(folder, "_rels", f"{base}.rels"), {})
     texts = [part for part, kind in declared.items() if kind == _TEXTS]
     used = {part for kind, part in book.values() if kind == "sharedStrings"}
-    if len(texts) > 1 or not used <= set(texts):
+    if len(texts) > 1 or not used <= set(texts) <= names:
         raise Unsafe("damaged")
 
     listed = ElementTree.fromstring(package.read(main))
@@ -214,9 +214,15 @@ def _check_workbook(package: zipfile.ZipFile, types: ElementTree.Element) -> int
     named = [book.get(tab.get(_ID, ""), ("", ""))[1] for tab in tabs]
     held = {part for kind, part in book.values() if kind in _TABS}
     held |= {part for part, kind in declared.items() if kind in _TAB_TYPES}
+    held &= names  # a type or a relation with no part holds no tab
     # A tab without its part, two on one part, or a part that no tab names
     if len(set(named)) < len(named) or set(named) != held:
         raise Unsafe("damaged")
+    for part in named:  # the reader takes another XML as a tab with no cells
+        with package.open(part) as stream:  # only the root: memory is limited
+            _, root = next(ElementTree.iterparse(stream, events=("start",)))
+        if root.tag not in _SHEET_ROOTS:
+            raise Unsafe("damaged")
     return len(named)
 
 
