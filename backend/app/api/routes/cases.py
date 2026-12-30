@@ -9,18 +9,13 @@ from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep, TokenDep, get_current_user, read_user
 from app.api.refusal import REFUSALS, RefusalRoute, Refused, not_built
+from app.api.routes.history import read_case_history
 from app.decisions.approve import decide
 from app.decisions.rules import only_sent_by, visible
 from app.flow.tasks import queue_case
 from app.flow.view import case_row, case_view, checks_of, supplier_names, with_erp
 from app.models import Document, User, WorkCase
-from app.schemas.cases import (
-    Case,
-    CaseList,
-    DecisionCreate,
-    HistoryEntry,
-    SheetColumnsUpdate,
-)
+from app.schemas.cases import Case, CaseList, DecisionCreate, SheetColumnsUpdate
 from app.schemas.errors import RefusalCode
 from app.statuses import Action, CaseStatus, DocumentType
 
@@ -122,12 +117,9 @@ def decide_case(
     return with_erp(case_view(session, session.get_one(WorkCase, id), user))
 
 
-@router.get("/{id}/history")
-def read_case_history(id: uuid.UUID) -> list[HistoryEntry]:
-    """
-    Get what happened to a case, oldest first.
-    """
-    not_built()
+# On this router, not included from one of its own: the table of permissions finds
+# a route by its path with the prefix of its router
+router.add_api_route("/{id}/history", read_case_history, methods=["GET"])
 
 
 @router.put("/{id}/sheet-columns")

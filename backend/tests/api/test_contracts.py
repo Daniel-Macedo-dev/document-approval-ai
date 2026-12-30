@@ -35,11 +35,11 @@ BUILT_ROUTES = {
     ("get", f"{API}/documents/{{id}}/file"),
     ("get", f"{API}/cases"),
     ("get", f"{API}/cases/{{id}}"),
+    ("get", f"{API}/cases/{{id}}/history"),
     ("post", f"{API}/cases/{{id}}/decisions"),
 }
 # A valid request for every route that is not built yet
 SAMPLES: dict[tuple[str, str], dict[str, Any]] = {
-    ("get", f"{API}/cases/{{id}}/history"): {},
     ("put", f"{API}/cases/{{id}}/sheet-columns"): {
         "json": {
             "columns": {
@@ -55,7 +55,6 @@ SAMPLES: dict[tuple[str, str], dict[str, Any]] = {
 }
 # Who may call each of them
 CALLERS: dict[tuple[str, str], tuple[Role, ...]] = {
-    ("get", f"{API}/cases/{{id}}/history"): tuple(Role),
     ("put", f"{API}/cases/{{id}}/sheet-columns"): (Role.reviewer,),
     ("get", f"{API}/metrics"): (Role.reviewer, Role.approver, Role.administrator),
 }

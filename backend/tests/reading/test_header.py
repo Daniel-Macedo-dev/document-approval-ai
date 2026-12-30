@@ -50,7 +50,7 @@ def header_of(*rows: list[Any]) -> SheetHeader:
 
 
 def lines(reading: Reading) -> list[tuple[str | None, str | None]]:
-    """(cell, value) of the lines, without the date above the table."""
+    """(cell, value) of the lines, without the fields above the table."""
     return [(f.cell, f.value) for f in reading.fields if f.name.startswith("lines.")]
 
 
@@ -94,7 +94,7 @@ def test_a_sheet_with_no_columns_given_is_read_with_the_proposed_ones(
     confirmed = asyncio.run(read_sheet(content, documents.truth(name).columns))
 
     assert proposal.status == RunStatus.done
-    fields = [read_header(content).delivered_on, *confirmed.fields]
+    fields = [*read_header(content).fields, *confirmed.fields]
     assert proposal == confirmed.model_copy(update={"fields": fields})
 
 

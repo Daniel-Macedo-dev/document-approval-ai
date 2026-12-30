@@ -33,6 +33,8 @@ def erp_database() -> psycopg.Connection:
         user="erp",
         password=ERP_PASSWORD,
         connect_timeout=5,
+        # In place of PGOPTIONS, whose role in the flow tests this server lacks
+        options="-c lock_timeout=30s -c statement_timeout=60s",
     )
 
 
