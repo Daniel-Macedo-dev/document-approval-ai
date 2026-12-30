@@ -1,0 +1,25 @@
+{
+  "event": {
+    "attempt": "An attempt was refused",
+    "changed": "The status changed",
+    "changedTo": "The status changed to {{status}}",
+    "decided": "A decision was recorded",
+    "passed": "Passed to approver",
+    "received": "Document received",
+    "refused": "Refused: {{action}}",
+    "whileDeciding": "The status changed to {{status}} while {{name}} was deciding",
+    "whileUnnamed": "The status changed to {{status}} while a person without a name was deciding"
+  },
+  "failed": "The history could not be loaded.",
+  "loading": "Loading the history…",
+  "notAccepted": "The attempt was not accepted.",
+  "title": "History",
+  "what": "What happened",
+  "when": "When",
+  "who": {
+    "column": "Who",
+    "noName": "Person without a name",
+    "platform": "Platform",
+    "unknown": "Unknown author"
+  }
+}

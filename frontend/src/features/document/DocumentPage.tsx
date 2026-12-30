@@ -21,6 +21,7 @@ import { useWords } from "@/i18n/words"
 import { Checks } from "./Checks"
 import { Decision } from "./Decision"
 import { Fields } from "./Fields"
+import { History } from "./History"
 import { Paper } from "./Paper"
 import { Sheet } from "./Sheet"
 import { checkSelection, fieldSelection, type Selection } from "./selection"
@@ -285,6 +286,7 @@ function CaseView({
               }}
             />
           </section>
+          <History id={data.id} loadedAt={load.loadedAt} />
           <Decision data={data} {...load} />
         </div>
         {wide && (
