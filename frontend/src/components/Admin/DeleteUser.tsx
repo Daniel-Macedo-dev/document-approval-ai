@@ -38,6 +38,8 @@ const DeleteUser = ({ id, opener }: DeleteUserProps) => {
 
   const mutation = useMutation({
     mutationFn: deleteUser,
+    // Sent now or failed now: never kept to be sent later
+    networkMode: "always",
     onSuccess: () => {
       showSuccessToast(t("deleted"))
       setIsOpen(false)
@@ -71,7 +73,15 @@ const DeleteUser = ({ id, opener }: DeleteUserProps) => {
                 {t("common:button.cancel")}
               </Button>
             </DialogClose>
-            <LoadingButton type="submit" loading={mutation.isPending}>
+            <LoadingButton
+              type="submit"
+              loading={mutation.isPending}
+              // Not the second click of a double click: the button may not be
+              // disabled yet, or be enabled again
+              onClick={(event) => {
+                if (event.detail > 1) event.preventDefault()
+              }}
+            >
               <Trash2 />
               {t("delete")}
             </LoadingButton>

@@ -78,6 +78,7 @@
     "badPassword": "Incorrect current password",
     "emailTaken": "A user with this email already exists",
     "inactive": "Inactive user",
+    "noAnswer": "The server did not answer. Check before trying again.",
     "noPermission": "You are not allowed to do this",
     "samePassword": "The new password cannot be the same as the current one",
     "unknown": "That did not work. Try again.",

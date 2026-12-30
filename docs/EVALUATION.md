@@ -8,7 +8,7 @@ From the repository root:
 bash scripts/check.sh evals
 ```
 
-It scores the saved model answers of the documents against their truth files, and what the checks of the product do with those readings. It calls no model and its container has no network. It exits with 0 only when every measured pass line is met and there is no problem, and with 1 otherwise. It runs [Inspect AI](https://inspect.aisi.org.uk/) with one sample for each document and a scorer that compares by code.
+It scores the saved model answers of the documents against their truth files, and what the checks of the product do with those readings. It calls no model and its container has no network. It exits with 0 only when no line is missed, there is no problem and the result agrees with the [accepted one](#the-accepted-result), and with 1 otherwise. It runs [Inspect AI](https://inspect.aisi.org.uk/) with one sample for each document and a scorer that compares by code.
 
 ## The pass lines
 
@@ -23,9 +23,10 @@ A mark is `at_least_percent`, `at_least` (with `of`, the number that must have b
 
 A line is never met about less than it should measure:
 
-- each measured kind says how many `documents` it has. With more or fewer, or with one that is not in [`data/reference/arrival.json`](../data/reference/arrival.json), the missing and the unlisted ones are named and the command fails. A kind that the command measures and the pass lines do not list is named too;
+- each measured kind says how many `documents` it has. With more or fewer, with one that is not in [`data/reference/arrival.json`](../data/reference/arrival.json), or with one that `arrival.json` names and that is not measured, the missing and the unlisted ones are named and the command fails. A kind that the command measures and the pass lines do not list is named too;
 - with any of these, or a problem in a document, no line of that kind is met, and no line that is not of one kind;
-- a key of a line that is not known, such as a misspelled mark, is named, the line is `missed` and the command fails.
+- a key of a line that is not known, such as a misspelled mark, is named, the line is `missed` and the command fails;
+- the wrong values with no sign of doubt and the seconds are only published. A mark or an `of` on one of them is not compared, so the line is `missed`, the summary says so and the command fails.
 
 With 30 documents there are 180 critical fields, so one wrong critical value still meets 95%. A met line is not a promise that no value is wrong: read the misses.
 
@@ -63,13 +64,47 @@ The result and the printed summary give the names of these checks, or `none`. `n
 - **Right:** `found`, with the value and page of the truth file, or `missing` where the truth file has none.
 - **Unclear:** the reading shows the value as doubtful, for a person to look at. It is not right.
 - **Silent:** a value that is wrong, or left out, with no sign of doubt.
-- **Problem:** something that is not a reading of a saved answer, such as a missing or damaged answer, truth file or PDF, an unknown status or field state, or checks that could not run. It is named with its document, all fields of that document count as unclear, and the command fails. Such a document is never consistent and never right, and a good one is also a miss. If its truth file cannot be read, it is not known whether it has a fault, so it is in neither count of documents.
+- **Problem:** something that is not a reading of a saved answer, such as a missing or damaged answer, truth file or PDF, an unknown status or field state, checks that could not run, or a truth file whose `planted_faults` and `expected_route` disagree (there are faults exactly when the route is `waiting_review`). It is named with its document, all fields of that document count as unclear, and the command fails. Such a document is never consistent and never right, and a good one is also a miss. If its truth file cannot be read, or disagrees with itself in this way, it is not known whether it has a fault, so it is in neither count of documents.
 
 A saved answer that was cut or does not match the schema is a normal reading with nothing right, not a problem.
 
 ## The result
 
-`evals/out/result.json` holds the documents scored, every pass line with its status, the counts and the misses behind them, and the problems. The same answers give the same bytes. A run that is stopped leaves no result file. The Inspect log is in `evals/out/log`.
+`evals/out/result.json` holds the documents scored, every pass line with its status, the counts and the misses behind them, the problems and the fingerprints. The same tree gives the same bytes. A run that is stopped leaves no result file. The Inspect log is in `evals/out/log`.
+
+## The accepted result
+
+[`evals/accepted.json`](../evals/accepted.json) is the last accepted result: a byte for byte copy of a `result.json`, committed. After it writes the result, the command compares the two. **Every difference fails, except in the two fingerprints of the code**, also when the new numbers are better or every pass line is met: a change of a count, a status, a named miss or a problem is always seen and accepted by a person. A file that is missing or cannot be read fails too, and so does one that was reformatted, that was edited by hand anywhere but in those two fingerprints, or that lacks one of them.
+
+Each difference is printed on one line, with its path in the result and both values, so that it names the changed part, the worse line and the document:
+
+```text
+not the accepted result: kinds.invoice.lines.critical_fields.right: 178 -> 177
+```
+
+The fingerprints are SHA-256 digests of what a result comes from:
+
+| Fingerprint | Of what | Compared |
+|---|---|---|
+| `prompts` | the rules, the question, the prompt version and the schema of the answer | yes |
+| `model` | the model name and its options | yes |
+| `reading_code` | `backend/app/reading` and `backend/app/truth.py` | no |
+| `check_code` | `backend/app/checks`, `flow/facts.py`, `flow/store.py`, `statuses.py` and `initial_data.py` | no |
+| `policy_text` | `docs/policies` | yes |
+| `documents` | one for each document of `arrival.json` and each invoice (its PDF or workbook and its truth file), and one for each file of `data/reference` | yes |
+
+A digest of files covers their names and contents, so a renamed, added or removed file changes it. A compared fingerprint that differs is named and the command fails, even when no number moves.
+
+The two fingerprints of the code are in the result for information only. A change of code that makes the score worse shows in the numbers, and Git already names a change of code. The limit: **a change of code that moves no number on the measured documents passes**, although it can read or check another document differently. In `accepted.json` these two are those of the accepted run, so they can be older than the code.
+
+A change of code that moves no number needs no new accepted result. To accept a new result:
+
+1. run `bash scripts/check.sh evals`;
+2. read the differences that it prints, and make sure that each one is expected;
+3. copy `evals/out/result.json` to `evals/accepted.json`;
+4. commit it together with the change that caused it.
+
+The command never writes `evals/accepted.json`.
 
 ## A new type of document
 

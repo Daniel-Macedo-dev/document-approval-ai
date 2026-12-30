@@ -5,6 +5,7 @@ process, with a limit of time and memory, opens the file as the reader will.
 Run as a module, this is that child: it needs no settings and no database.
 """
 
+import gc
 import io
 import json
 import logging
@@ -18,6 +19,8 @@ import threading
 import zipfile
 import zlib
 from pathlib import Path
+from typing import IO, Any
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 from app.statuses import DocumentType
@@ -219,11 +222,26 @@ def _check_workbook(package: zipfile.ZipFile, types: ElementTree.Element) -> int
     if len(set(named)) < len(named) or set(named) != held:
         raise Unsafe("damaged")
     for part in named:  # the reader takes another XML as a tab with no cells
-        with package.open(part) as stream:  # only the root: memory is limited
-            _, root = next(ElementTree.iterparse(stream, events=("start",)))
-        if root.tag not in _SHEET_ROOTS:
-            raise Unsafe("damaged")
+        with package.open(part) as stream:
+            _check_tab(stream)
     return len(named)
+
+
+def _check_tab(stream: IO[bytes]) -> None:
+    """The root is of a tab, and its rows, if any, are of the main namespace."""
+    depth = 0
+    for event, element in ElementTree.iterparse(stream, events=("start", "end")):
+        if event == "end":
+            depth -= 1
+            element.clear()  # only the shape counts: memory is limited
+            continue
+        if depth == 0 and element.tag not in _SHEET_ROOTS:
+            raise Unsafe("damaged")
+        if depth == 1 and element.tag.rpartition("}")[2] == "sheetData":
+            if element.tag != f"{_MAIN}sheetData":  # read as a tab with no cells
+                raise Unsafe("damaged")
+            return  # the reader reads the rows: no need to parse them here
+        depth += 1
 
 
 def _open_apart(
@@ -262,22 +280,42 @@ def _open_apart(
     raise Unsafe("damaged")
 
 
+def _read_sheet(content: bytes) -> int:
+    """Runs all that the reader runs on a sheet. Gives the tabs that it read."""
+    from app.reading import sheet
+
+    real = sheet._tabs
+    tabs: list[Any] = []
+
+    def remembered(data: bytes) -> list[Any]:
+        tabs.extend(real(data))
+        return tabs
+
+    with patch.object(sheet, "_tabs", remembered):  # so as not to load it again
+        pages = sheet._read(content, None).pages_received
+    if not pages:  # `_read` takes a MemoryError for a bad file too: meet it again
+        gc.collect()  # the first try left its cells in reference cycles
+        real(content)
+    # With columns that a person confirms, the reader looks for quantities in the
+    # tabs also when code proposed none: its cost is cells by titles
+    for tab in tabs:
+        sheet._has_quantities(tab, 0)
+    return pages
+
+
 def opened(content: bytes, type: DocumentType, max_pages: int) -> int:
     """Opens all of the file as the reader will, and counts its pages or tabs."""
     # Loaded here: the child limits its memory before the libraries come
-    from app.reading import pdf, sheet
+    from app.reading import pdf
 
     try:
         if type == DocumentType.delivery_sheet:
             named = _check_parts(content)  # before openpyxl reads any of them
-            tabs = sheet._tabs(content)
-            pages = len(tabs)
+            if named > max_pages:  # before any tab is read
+                raise Unsafe("too_many_pages")
+            pages = _read_sheet(content)
             if pages != named:  # the reader left a tab out, or read another list
                 raise Unsafe("damaged")
-            if pages > max_pages:
-                raise Unsafe("too_many_pages")
-            # The reader holds the joined text of all tabs at once: it has to fit
-            _held = [sheet._hidden(tab) for tab in tabs]
         else:
             try:
                 document = pdf.pypdfium2.PdfDocument(content)

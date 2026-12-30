@@ -30,15 +30,23 @@ CRITICAL = (
     "total",
 )
 # The fields of a contract that are read so far: only these are compared
-CONTRACT_FIELDS = ("number", "supplier_name", "supplier_cnpj", "recipient_cnpj")
+CONTRACT_FIELDS = (
+    "number",
+    "supplier_name",
+    "supplier_cnpj",
+    "recipient_cnpj",
+    "valid_from",
+    "valid_until",
+    "payment_term_days",
+)
 # What the report says of the fields counted, by the type of document
 COUNTED = {
     DocumentType.invoice: "Critical fields: supplier name and CNPJ, order number,"
     " number, issue date, total. Check fields: all but supplier name and"
     " descriptions.",
     DocumentType.contract: "Only the fields read so far are compared. Critical"
-    " fields: number, supplier name and CNPJ, recipient CNPJ. Check fields: all of"
-    " these but supplier name.",
+    " fields: number, supplier name and CNPJ, recipient CNPJ, validity dates and"
+    " payment term. Check fields: all of these but supplier name.",
 }
 NUMBERS = {
     "quantity",

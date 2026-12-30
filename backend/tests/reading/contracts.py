@@ -7,8 +7,8 @@ from app.truth import FIELD_NAMES, TruthFile
 
 CONTRACTS = Path(__file__).parents[3] / "data" / "contracts"
 HEADER = FIELD_NAMES[DocumentType.contract].header
-READ = ("number", "supplier_name", "supplier_cnpj", "recipient_cnpj")  # so far
-LATER = tuple(name for name in HEADER if name not in READ)
+PARTIES = ("number", "supplier_name", "supplier_cnpj", "recipient_cnpj")
+TERMS = ("valid_from", "valid_until", "payment_term_days")
 _LINE = ("item", "description", "unit_price")  # those the model is asked for
 
 
@@ -38,11 +38,11 @@ def truth_answer(name: str) -> dict[str, object]:
 
 
 def expected(name: str) -> dict[str, tuple[FieldState, str | None, int | None]]:
-    """State, value and page of each field read, as the truth file has them."""
+    """State, value and page of each header field, as the truth file has them."""
     fields = truth(name).fields
     return {
         n: (FieldState.found, fields[n].value, fields[n].page)
         if n in fields
         else (FieldState.missing, None, None)
-        for n in READ
+        for n in HEADER
     }
