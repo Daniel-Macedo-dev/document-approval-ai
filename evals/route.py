@@ -1,9 +1,10 @@
-"""Where the checks of the product send an invoice, from its saved reading.
+"""Where the checks of the product send a document, from its saved reading.
 
-The only thing taken from the truth file of the invoice itself to send it is its
+The only thing taken from the truth file of the document itself to send it is its
 type. The cases before it come from their truth files, and the ERP answers from
 data/reference. To name the checks that stop a wrong value, the value of that one
-field is also taken from it.
+field is also taken from it. A document is named as in arrival.json,
+`<folder>/<name>`.
 """
 
 import asyncio
@@ -16,6 +17,7 @@ from typing import Any
 from unittest.mock import patch
 
 from app.checks import CheckOutput, ContractTerm, Facts
+from app.checks.supplier import as_name
 from app.core.config import settings
 from app.flow import erp
 from app.flow.facts import _order, _payables, _supplier
@@ -74,10 +76,14 @@ def _posted(entry: str, cnpj: str, number: str) -> list[dict[str, Any]]:
 
 
 def _erp(entry: str, tool: str, asked: dict[str, str]) -> Any:
-    """What the ERP server would answer about an invoice."""
-    if tool == "get_supplier":  # an invoice is only ever asked by CNPJ
+    """What the ERP server would answer about a document."""
+    if tool == "get_supplier":  # by name only for a sheet that shows no CNPJ
         suppliers = dataset.reference("suppliers")
-        found = [row for row in suppliers if row["cnpj"] == asked["cnpj"]]
+        if "cnpj" in asked:
+            found = [row for row in suppliers if row["cnpj"] == asked["cnpj"]]
+        else:
+            name = as_name(asked["name"])
+            found = [row for row in suppliers if as_name(row["name"]) == name]
         if len(found) != 1:
             return None
         return found[0] | {"active": found[0]["status"] == "active"}
@@ -96,12 +102,15 @@ def _erp(entry: str, tool: str, asked: dict[str, str]) -> Any:
     return found[0] | {"lines": labelled.lines_of("order_lines", found[0]["number"])}
 
 
-def facts(name: str, reading: Reading) -> Facts:
+def facts(entry: str, reading: Reading, columns_confirmed: bool = True) -> Facts:
     """The facts of the case, as app.flow.facts.gather gathers them."""
-    entry = f"invoices/{name}"
     # Kept from these: the type, the file, the earlier cases, the limits and the
     # passages. All that the product takes from the reading is replaced below
     base: Facts = labelled.facts(entry)
+    if base.type == DocumentType.delivery_sheet and not columns_confirmed:
+        # No line of an unconfirmed sheet reaches a check
+        above = [f for f in reading.fields if not f.name.startswith("lines.")]
+        reading = reading.model_copy(update={"fields": above})
 
     async def answer(tool: str, /, **asked: Any) -> Any:
         return _erp(entry, tool, asked)
@@ -109,7 +118,9 @@ def facts(name: str, reading: Reading) -> Facts:
     async def gather() -> Facts:
         supplier = await _supplier(reading, base.type)
         order, receipts = await _order(reading)
-        payables = await _payables(reading, supplier.cnpj) if supplier else []
+        payables = []
+        if supplier and base.type == DocumentType.invoice:
+            payables = await _payables(reading, supplier.cnpj)
         cnpj = supplier.cnpj if supplier else ""
         terms = [
             ContractTerm(
@@ -122,6 +133,7 @@ def facts(name: str, reading: Reading) -> Facts:
             update={
                 "buyer_cnpj": settings.BUYER_CNPJ,
                 "reading": reading,
+                "columns_confirmed": columns_confirmed,
                 "supplier": supplier,
                 "order": order,
                 "receipts": receipts,
@@ -134,17 +146,21 @@ def facts(name: str, reading: Reading) -> Facts:
         return asyncio.run(gather())
 
 
-def run(name: str, reading: Reading) -> dict[Rule, CheckOutput]:
-    return run_checks(facts(name, reading))
+def run(
+    entry: str, reading: Reading, columns_confirmed: bool = True
+) -> dict[Rule, CheckOutput]:
+    return run_checks(facts(entry, reading, columns_confirmed))
 
 
-def held(reading: Reading, outputs: dict[Rule, CheckOutput]) -> list[str]:
+def held(
+    kind: DocumentType, reading: Reading, outputs: dict[Rule, CheckOutput]
+) -> list[str]:
     """Why a person gets it, by the rule of record_checks; empty when consistent."""
     if reading.status != RunStatus.done:
         return [str(reading.status)]
     return [
         str(rule)
-        for rule in CHECKS[DocumentType.invoice]
+        for rule in CHECKS[kind]
         if rule not in outputs or outputs[rule].result != CheckOutcome.pass_
     ]
 
@@ -154,11 +170,12 @@ def _objections(output: CheckOutput) -> Counter[str]:
 
 
 def stopped_by(
-    name: str,
+    entry: str,
     reading: Reading,
     outputs: dict[Rule, CheckOutput],
     field: str,
     truth: tuple[str, int] | None,  # value and page; None when it has no such field
+    columns_confirmed: bool = True,
 ) -> str:
     """The checks not passed that lose an objection when this field is corrected."""
     fields = [f for f in reading.fields if f.name != field]
@@ -176,7 +193,8 @@ def stopped_by(
         read = next((f for f in reading.fields if f.name == field), empty)
         right = {"value": value, "original_text": value, "page": page}
         fields.append(read.model_copy(update=right | {"state": FieldState.found}))
-    corrected = run(name, reading.model_copy(update={"fields": fields}))
+    changed = reading.model_copy(update={"fields": fields})
+    corrected = run(entry, changed, columns_confirmed)
     stops = [
         str(rule)
         for rule, output in outputs.items()
