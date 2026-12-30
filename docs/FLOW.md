@@ -34,7 +34,7 @@ graph TD;
 |---|---|
 | `read` | Code reads the file. The local model is asked for the values that code cannot find (see the diagram in the [README](../README.md#how-it-is-built)). The values are stored as a new run of the case. |
 | `check` | Code gathers the facts from the ERP and the database, runs the checks of the document type and gives the case its route: `waiting_approval` only when the reading finished and every check passed, else `waiting_review`. |
-| `explain` | Code writes why the case waits, from the checks that did not pass, and a guard drops a text that it cannot prove. The API returns this text; the page of a case does not show it. A version written by the model exists and is off by default. |
+| `explain` | Code writes why the case waits, from the checks that did not pass, and a guard drops a text that it cannot prove. The API returns this text, and the page of a case shows it while the case waits. A version written by the model exists and is off by default. |
 | `wait` | LangGraph `interrupt()`: the graph stops here until a person decides. A case that is already rejected or sent back ends without stopping. |
 | `post` | For an invoice only: writes the payable to the ERP, then marks the case `posted`. |
 

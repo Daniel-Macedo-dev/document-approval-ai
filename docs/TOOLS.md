@@ -23,6 +23,7 @@
 | Vite | 8.3.8 | not stated | web build |
 | Tailwind CSS | 4.3.5 | not stated | styles |
 | shadcn/ui | components copied into the repository | not stated | interface components |
+| `cn` | 0.5.2 | not stated | join the class names of the text area component; other components use the project's own `cn` in `frontend/src/lib/utils.ts` |
 | Lucide | 1.81.0 | not stated | icons |
 | TanStack Query | 5.108.4 | not stated | data fetching |
 | TanStack Router | 1.170.46 | not stated | pages and routes |
@@ -84,7 +85,6 @@ The code uses none of these yet. `langchain[mcp]` and the Langfuse SDK are alrea
 | Langfuse (free cloud plan, SDK) | 5.3.0 | MIT | optional copy of traces |
 | `@langfuse/cli` | 1.6.0 | MIT | read Langfuse data from the command line |
 | Recharts | 3.11.3 | MIT | charts |
-| Playwright video, with ffmpeg captions | ffmpeg 9.1 | not stated | release video |
 
 ## Later
 
@@ -98,6 +98,7 @@ Only if the need appears.
 | `bge-m3` | not stated | not stated | policy search, if `embeddinggemma` is not good enough |
 | HyperFrames | 0.10.79 | not stated | video captions, if ffmpeg captions are not good enough |
 | PostgreSQL | 19 | not stated | upgrade, after its first correction release |
+| Playwright video, with ffmpeg captions | ffmpeg 9.1 | not stated | release video |
 
 ## Rejected
 
