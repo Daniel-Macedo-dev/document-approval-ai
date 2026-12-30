@@ -106,6 +106,30 @@ A change of code that moves no number needs no new accepted result. To accept a 
 
 The command never writes `evals/accepted.json`.
 
+## The result today
+
+The counts of [`evals/accepted.json`](../evals/accepted.json): 30 invented invoices, the local model `qwen3.5:4b`, saved answers.
+
+These are the counts for version 1.0. In the story of the test data, invoice 000812 is `inv-01` and invoice 000819 is `inv-12`.
+
+| Measure | Result |
+|---|---|
+| Critical fields right | 179 of 180 (99.4%) |
+| Fields that a check uses, right | 762 of 777 (98.0%) |
+| All fields right | 919 of 937 (98.0%) |
+| Wrong values with no sign of doubt | none measured (0) |
+| Invoices with a planted fault sent on as consistent | 0 of 20 |
+| Good invoices sent to a person without need | 1 of 10 (`inv-13`) |
+| Model seconds per invoice, median and slowest 5% | 3.420 and 34.283 |
+| Contracts and delivery sheets | not measured |
+
+What these counts do not prove:
+
+- The reader was repaired after its errors on these same 30, see [DATA.md](DATA.md#the-measure). The counts say nothing about an invoice nobody has tried.
+- The command runs the checks, not the whole path: it has no database, job or ERP server. Contract prices come from `data/reference/contract_terms.json`, not from contracts that the product read.
+- The documents were made by AI and checked by code and by a second AI family. No person labelled them.
+- The model ran on a video card with 8 GB, on a machine that was also doing other work, so the seconds are not comparable with other measures.
+
 ## A new type of document
 
 1. Add one entry to `KINDS` in `evals/evaluate.py`: how to list its documents, how to measure one and its folder in `arrival.json`.

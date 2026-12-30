@@ -14,7 +14,7 @@ from openpyxl.workbook import Workbook
 from app.core.config import settings
 from app.reading import Reading
 from app.reading.sheet import SheetHeader, read_header, read_sheet
-from app.statuses import RunStatus
+from app.statuses import FieldState, RunStatus
 from app.truth import SheetColumns
 from tests.data import documents
 from tests.reading.conftest import FakeModel
@@ -91,7 +91,10 @@ def test_a_sheet_with_no_columns_given_is_read_with_the_proposed_ones(
     name: str, model: FakeModel
 ) -> None:
     content = documents.path(name).read_bytes()
-    model.reply = {"supplier_name": None}
+    header = read_header(content)
+    model.reply = {
+        field.name: None for field in header.fields if field.state == FieldState.missing
+    }
 
     proposal = asyncio.run(read_sheet(content))
     confirmed = asyncio.run(read_sheet(content, documents.truth(name).columns))
@@ -101,7 +104,7 @@ def test_a_sheet_with_no_columns_given_is_read_with_the_proposed_ones(
     fields = [*read_header(content).fields, *confirmed.fields]
     asked = {
         "model": settings.MODEL_NAME,
-        "prompt_version": "sheet-1",
+        "prompt_version": "sheet-2",
         "model_calls": proposal.model_calls,
     }
     assert proposal == confirmed.model_copy(update={"fields": fields, **asked})
@@ -224,7 +227,8 @@ def test_a_group_title_does_not_complete_a_title_not_understood() -> None:
 def test_an_empty_column_under_a_merged_title_is_never_proposed(
     model: FakeModel,
 ) -> None:
-    model.reply = {"supplier_name": None}
+    asked = ("supplier_name", "number", "order_number", "delivered_on")
+    model.reply = dict.fromkeys(asked)
     made = book(
         ["Quantidade", None, "Material", None],
         ["Pedida", "Entregue", "Código", None],
@@ -489,11 +493,37 @@ def test_the_fingerprint_is_made_of_the_column_titles_only() -> None:
     ids=["changed", "added", "swapped", "moved"],
 )
 def test_another_column_title_gives_another_fingerprint(titles: list[Any]) -> None:
-    first = header_of(TITLES, ["P-1", "Tubo", 5])
+    line: list[Any] = ["P-1", "Tubo", 5]
+    first = header_of(TITLES, line)
 
-    other = header_of(titles, ["P-1", "Tubo", 5])
+    # Moved titles take their line with them
+    other = header_of(titles, [None, *line] if titles[0] is None else line)
 
     assert other.header_fingerprint not in ("", first.header_fingerprint)
+
+
+@pytest.mark.parametrize("above", [["Pedido", "Entrega"], ["Entrega", "Pedido"]])
+def test_two_equal_titles_leave_no_fingerprint(above: list[str]) -> None:
+    header = header_of(
+        [None, None, *above],
+        ["Código", "Descrição", "Qtde", "Qtde"],
+        ["P-1", "Tubo", 100, 60],
+    )
+
+    assert header.header_fingerprint == ""
+
+
+@pytest.mark.parametrize("below", [["Pedida", "Entregue"], ["Entregue", "Pedida"]])
+def test_a_column_with_no_title_beside_a_quantity_leaves_no_fingerprint(
+    below: list[str],
+) -> None:
+    header = header_of(
+        ["Código", "Descrição", "Quantidade"],
+        [None, None, *below],
+        ["P-1", "Tubo", 100, 60],
+    )
+
+    assert header.header_fingerprint == ""
 
 
 def test_sheets_of_one_header_share_a_fingerprint_and_a_changed_one_does_not() -> None:

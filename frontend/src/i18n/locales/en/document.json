@@ -15,9 +15,15 @@
     "approved": "Approval recorded.",
     "approving": "Approving…",
     "current": "This is how the case stands now: {{status}}.",
+    "dialogTitle": "{{action}}: {{document}}",
     "label": "Decision",
     "loading": "Loading the case again…",
-    "noAnswer": "The approval request got no answer.",
+    "noAnswer": "The request got no answer.",
+    "passed": "Passing on to the approver recorded.",
+    "reason": "Reason",
+    "rejected": "Rejection recorded.",
+    "sending": "Sending…",
+    "sentBack": "Send-back recorded.",
     "unread": "The case could not be loaded."
   },
   "field": {
@@ -120,6 +126,14 @@
     "K7": "Duplicate",
     "K8": "Due date and pages",
     "title": "{{rule}} {{name}}"
+  },
+  "sheet": {
+    "cell": "Cell {{cell}}",
+    "download": "Download the file",
+    "downloading": "Downloading…",
+    "failed": "The file could not be downloaded.",
+    "noLines": "No line was read.",
+    "title": "Lines of the sheet"
   },
   "side": {
     "difference": "Difference",

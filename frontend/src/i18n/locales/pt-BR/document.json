@@ -16,9 +16,15 @@
     "approved": "Aprovação registrada.",
     "approving": "Aprovando…",
     "current": "Esta é a situação atual do caso: {{status}}.",
+    "dialogTitle": "{{action}}: {{document}}",
     "label": "Decisão",
     "loading": "Carregando o caso de novo…",
-    "noAnswer": "O pedido de aprovação ficou sem resposta.",
+    "noAnswer": "O pedido ficou sem resposta.",
+    "passed": "Encaminhamento ao aprovador registrado.",
+    "reason": "Motivo",
+    "rejected": "Rejeição registrada.",
+    "sending": "Enviando…",
+    "sentBack": "Devolução registrada.",
     "unread": "Não foi possível carregar o caso."
   },
   "field": {
@@ -121,6 +127,14 @@
     "K7": "Duplicidade",
     "K8": "Vencimento e páginas",
     "title": "{{rule}} {{name}}"
+  },
+  "sheet": {
+    "cell": "Célula {{cell}}",
+    "download": "Baixar o arquivo",
+    "downloading": "Baixando…",
+    "failed": "Não foi possível baixar o arquivo.",
+    "noLines": "Nenhuma linha foi lida.",
+    "title": "Linhas da planilha"
   },
   "side": {
     "difference": "Diferença",

@@ -436,7 +436,15 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
         below.keys() & set(group if counts(texts[column]) else group[1:])
         for column, group in groups.items()
     )
-    # an unread second row of titles: nothing that a person confirmed may be reused
+    # nor do titles that leave two columns alike: the same ones, or none on a column
+    # with cells in a table that has a quantity
+    once = {n for anchor in alone for n in groups[anchor][1:]}  # a merged title, once
+    told = [str([_words(t) for t in titles[c]]) for c in titles.keys() - once]
+    blank_cells = under.keys() - titles.keys() - grouped
+    untold = untold or len(set(told)) < len(told)
+    if blank_cells and any(counts(t) for lines in titles.values() for t in lines):
+        untold = True
+    # in each of these cases nothing that a person confirmed may be reused
     digest = hashlib.sha256(json.dumps(normal).encode()).hexdigest()
     fingerprint = "" if untold else digest
     return Layout(header_rows, columns, fingerprint)

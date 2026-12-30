@@ -267,7 +267,7 @@ A `write_key` that already exists returns the same payable with `created` false,
 
 ### Columns of a delivery sheet
 
-No quantity of a delivery sheet counts before a person has confirmed where its columns are. A confirmed layout (`sheet_layout`) is known again by the supplier and the column titles of the file; a header with no fingerprint matches none.
+No quantity of a delivery sheet counts before a person has confirmed where its columns are. A confirmed layout (`sheet_layout`) is known again by the supplier and the column titles of the file; a header with no fingerprint matches none. It gives the column letters. The header rows are those that code finds in the file being read, so a header that moved up or down drops no line, and a file for which code proposes no column is not confirmed.
 
 - Confirmed: the sheet is checked with those columns, and the lines that were checked replace the stored ones.
 - Not confirmed: the check gets no line, so K4 is `cannot_check` and the case goes to `waiting_review`. The stored lines stay those that code proposed. An approved sheet like this is a case with an unknown quantity, not one with none.

@@ -9,7 +9,7 @@ from typing import Any
 from sqlmodel import Session, select, text
 
 from app.checks import BUILT, CheckOutput, Facts
-from app.decisions.rules import TURNS_DOWN, refusal, visible
+from app.decisions.rules import TURNS_DOWN, hold_for_approval, refusal, visible
 from app.decisions.terms import add_terms
 from app.flow.facts import gather
 from app.flow.store import not_run, record_checks
@@ -120,6 +120,9 @@ def decide(
     # The wait can be long: what was read of the account before it may be old
     session.expire_all()
     user = signed_in()
+    if body.action not in TURNS_DOWN:  # they accept nothing: no limit holds them
+        hold_for_approval(session, user)
+        user = signed_in()  # the 401, or the role and level that are now locked
     case = session.get(WorkCase, case_id)
     document = session.get(Document, case.document_id) if case else None
     if not case or not document or not visible(user, document):

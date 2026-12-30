@@ -5,11 +5,15 @@ import {
   answers,
   approvedAs,
   changed,
+  decidedAs,
   missingId,
   serve,
   serveDecisions,
   serveMissing,
+  sheets,
   toApprove,
+  toDecide,
+  toReview,
 } from "./answers/cases"
 import { edges, empty, full, queueUrl, serveQueue } from "./answers/queue"
 import { pdf, serveUser, unsafe, uploadUrl } from "./answers/upload"
@@ -146,8 +150,11 @@ const caseOpened = async (page: Page, answer: Case) => {
 const casePage = (answer: Case) => async (page: Page) => {
   await serve(page, answer)
   await caseOpened(page, answer)
-  // A case still being read shows no paper, and a phone only on demand
-  if (!narrow(page) && answer.status !== "reading") {
+  // A case still being read shows no paper, a sheet none at all, and a phone
+  // only on demand
+  const noPaper =
+    answer.status === "reading" || answer.document.type === "delivery_sheet"
+  if (!narrow(page) && !noPaper) {
     await paperDrawn(page, answer)
   }
 }
@@ -209,6 +216,43 @@ const decided =
     await press(page, "Aprovar")
     await see(page, text)
     if (grey) await greyed(page)
+  }
+
+// The dialog of an action that asks for a reason. With "after", what the case is
+// once the server answers: with the decision, or with a refusal
+const asking =
+  (answer: Case, action: string, after?: Case, refusal?: string) =>
+  async (page: Page) => {
+    const now = { answer }
+    await serveDecisions(page, now, (route) => {
+      if (!after) return
+      now.answer = after
+      return refusal ? refuse(route, refusal) : route.fulfill({ json: after })
+    })
+    await caseOpened(page, answer)
+    if (!narrow(page)) await paperDrawn(page, answer)
+    await press(page, action)
+    await see(page, "Motivo")
+  }
+
+// The button of the dialog, named as the one that opened it
+const confirm = (page: Page, action: string) =>
+  page.getByRole("dialog").getByRole("button", { name: action }).click()
+
+const reasonMissing = async (page: Page) => {
+  await asking(toDecide, "Rejeitar")(page)
+  await confirm(page, "Rejeitar")
+  await see(page, "O motivo é obrigatório")
+}
+
+// The bar after a reason was sent, and the words that show the answer arrived
+const reasonSent =
+  (answer: Case, action: string, after: Case, text: string, refusal?: string) =>
+  async (page: Page) => {
+    await asking(answer, action, after, refusal)(page)
+    await page.getByLabel("Motivo").fill("Total acima do pedido de compra.")
+    await confirm(page, action)
+    await see(page, text)
   }
 
 const greyed = (page: Page) =>
@@ -362,10 +406,52 @@ export const shots: [string, string, "guest" | "admin", Go][] = [
     ),
   ],
   ["document", "approve-no-action", "admin", casePage(answers.waiting)],
+  ["document", "decide-approver-window", "admin", casePage(toDecide)],
+  ["document", "decide-reviewer-window", "admin", casePage(toReview)],
+  ["document", "decide-dialog-window", "admin", asking(toDecide, "Rejeitar")],
+  ["document", "decide-dialog-error-window", "admin", reasonMissing],
+  [
+    "document",
+    "decide-rejected-window",
+    "admin",
+    reasonSent(
+      toDecide,
+      "Rejeitar",
+      decidedAs(toDecide, "rejected"),
+      "Rejeição registrada.",
+    ),
+  ],
+  [
+    "document",
+    "decide-refused-window",
+    "admin",
+    reasonSent(
+      toDecide,
+      "Devolver",
+      decidedAs(toDecide, "rejected"),
+      "O documento não está mais nesta etapa",
+      "wrong_status",
+    ),
+  ],
+  [
+    "document",
+    "decide-passed-window",
+    "admin",
+    reasonSent(
+      toReview,
+      "Encaminhar ao aprovador",
+      decidedAs(toReview, "waiting_approval"),
+      "Encaminhamento ao aprovador registrado.",
+    ),
+  ],
   ["document", "mark-number-window", "admin", markOn("000812")],
   ["document", "mark-cnpj-window", "admin", markOn(cnpj)],
   ["document", "mark-number-grey-window", "admin", markOn("000812", true)],
   ["document", "mark-cnpj-grey-window", "admin", markOn(cnpj, true)],
+  ["document", "sheet-waiting", "admin", casePage(sheets.waiting)],
+  ["document", "sheet-unclear", "admin", casePage(sheets.unclear)],
+  ["document", "sheet-no-line", "admin", casePage(sheets.empty)],
+  ["document", "sheet-long", "admin", casePage(sheets.long)],
   ["queue", "full", "admin", queue(full, "Nota fiscal 000810")],
   ["queue", "edges", "admin", queue(edges, "Nota fiscal 000827")],
   ["queue", "empty", "admin", queue(empty, "Nenhum documento na fila")],

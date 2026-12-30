@@ -507,6 +507,30 @@ export const approvedAs = (status: "approved" | "posted"): Case => ({
       : null,
 })
 
+// The person on screen is an approver
+export const toDecide: Case = {
+  ...toApprove,
+  allowed_actions: ["approve", "reject", "send_back"],
+}
+
+// The person on screen is the reviewer of the blocked invoice
+export const toReview: Case = {
+  ...blocked,
+  allowed_actions: ["reject", "send_back", "pass_to_approver"],
+  seen_fingerprint: "seen-1",
+}
+
+/** A case as the server answers it after a decision. */
+export const decidedAs = (
+  from: Case,
+  status: "rejected" | "sent_back" | "waiting_approval",
+): Case => ({
+  ...from,
+  status,
+  allowed_actions: [],
+  seen_fingerprint: "seen-decided",
+})
+
 /**
  * Like serve, for a case that changes: it answers what `now` holds at the time of
  * the request. The decisions are answered by `decide`, and kept in `sent`.
@@ -525,6 +549,134 @@ export const serveDecisions = async (
     return decide(route, sent)
   })
   return sent
+}
+
+// Delivery sheets: each value has the cell of the file, and no place on a page
+const inCell = (name: string, value: string, cell: string): ReadField => ({
+  name,
+  value,
+  original_text: value,
+  state: "found",
+  page: null,
+  boxes: null,
+  cell,
+})
+
+const sheetHeader = [
+  inCell("number", "ENT-0830", "B2"),
+  inCell("supplier_name", supplier, "B3"),
+  inCell("supplier_cnpj", "00000014000100", "B4"),
+  inCell("recipient_cnpj", "11111111000111", "B5"),
+  inCell("order_number", "PO-4471", "B6"),
+  inCell("delivered_on", "2026-12-15", "B7"),
+]
+
+// The lines start in row 10 of the file
+const sheetLine = (
+  line: number,
+  description: string,
+  quantity: string,
+): ReadField[] => {
+  const row = line + 9
+  const item = `P-${String(line).padStart(3, "0")}`
+  return [
+    inCell(`lines.${line}.item`, item, `A${row}`),
+    inCell(`lines.${line}.description`, description, `B${row}`),
+    inCell(`lines.${line}.quantity`, quantity, `C${row}`),
+  ]
+}
+
+const tooMany = (line: number): CaseCheck => ({
+  rule: "K4",
+  result: "fail",
+  findings: [
+    finding("2.3", {
+      reason: "quantity_above_allowed",
+      expected: { ordered: "20" },
+      found: { quantity: "24" },
+      difference: { units: "4" },
+      fields: [`lines.${line}.item`, `lines.${line}.quantity`, "order_number"],
+      passage: {
+        id: id(42),
+        policy_code: "POL-04",
+        section: "2.1",
+        text: "A tolerância de quantidade é de 0 unidade.",
+      },
+    }),
+  ],
+})
+
+const sheet = (n: number, lines: ReadField[], checks: CaseCheck[]): Case => {
+  const number = `ENT-0${n}`
+  return answer(n, number, {
+    status: "waiting_review",
+    total: null,
+    document: {
+      id: id(n + 100),
+      type: "delivery_sheet",
+      number,
+      file_name: `entrega-${n}.xlsx`,
+      pages_received: 1,
+      pages_read: 1,
+    },
+    fields: [...sheetHeader, ...lines],
+    checks,
+  })
+}
+
+export const sheets = {
+  waiting: sheet(
+    830,
+    [
+      ...sheetLine(1, "Flange usinada", "50"),
+      ...sheetLine(
+        2,
+        `Conjunto de vedação para flange, ref. FICT${"0123456789".repeat(4)}`,
+        "24",
+      ),
+      ...sheetLine(3, "Anel de vedação", "12"),
+    ],
+    [orderPasses, tooMany(2)],
+  ),
+  unclear: sheet(
+    831,
+    [
+      ...sheetLine(1, "Flange usinada", "50").map((field) =>
+        field.name.endsWith("quantity")
+          ? {
+              ...field,
+              value: null,
+              original_text: "5O un.",
+              state: "unclear" as const,
+            }
+          : field,
+      ),
+      ...sheetLine(2, "Anel de vedação", "12").map((field) =>
+        field.name.endsWith("quantity")
+          ? {
+              ...field,
+              value: null,
+              original_text: null,
+              state: "missing" as const,
+              cell: null,
+            }
+          : field,
+      ),
+    ],
+    [
+      cannotCheck("K4", "data_unclear", "lines.1.quantity", [
+        "lines.1.quantity",
+      ]),
+    ],
+  ),
+  empty: sheet(832, [], [cannotCheck("K4", "data_missing", "lines")]),
+  long: sheet(
+    833,
+    Array.from({ length: 40 }, (_, index) =>
+      sheetLine(index + 1, "Flange usinada", "10"),
+    ).flat(),
+    [tooMany(35)],
+  ),
 }
 
 export const missingId = id(404)

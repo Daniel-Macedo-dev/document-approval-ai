@@ -21,7 +21,9 @@ import { Checks } from "./Checks"
 import { Decision } from "./Decision"
 import { Fields } from "./Fields"
 import { Paper } from "./Paper"
+import { Sheet } from "./Sheet"
 import { checkSelection, fieldSelection, type Selection } from "./selection"
+import { lineOf } from "./values"
 import { Why } from "./Why"
 
 // Where the paper stands beside the evidence (Tailwind's "lg")
@@ -44,9 +46,9 @@ const posting = (data?: Case) =>
   data?.document.type === "invoice" &&
   ["approved", "posting"].includes(data.status)
 
-// Values that wait for an approval are not swapped under who reads them: the
-// server refuses an approval of old ones, and the screen says so
-const mayReload = (data?: Case) => !data?.allowed_actions.includes("approve")
+// Values that wait for a decision are not swapped under who reads them: the
+// server refuses a decision on old ones, and the screen says so
+const mayReload = (data?: Case) => !data?.allowed_actions.length
 
 // The server refuses a case that is not there, or not to be seen, with a 403 and
 // its code; 422 is the answer to an id that is not one
@@ -204,6 +206,10 @@ function CaseView({
   }
   const selectCheck = (check: Case["checks"][number]) =>
     setSelection(checkSelection(check, data.fields))
+  const isSheet = data.document.type === "delivery_sheet"
+  const sheet = isSheet && (
+    <Sheet data={data} selection={selection} onSelect={setSelection} />
+  )
 
   return (
     <div className="flex flex-col gap-6">
@@ -211,16 +217,17 @@ function CaseView({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(400px,2fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <Why data={data} />
-          {!wide && (
-            <Button
-              variant="outline"
-              className="h-11 self-start"
-              onClick={(event) => openPaper(event.currentTarget)}
-            >
-              <FileText aria-hidden />
-              {t("paper.view")}
-            </Button>
-          )}
+          {!wide &&
+            (sheet || (
+              <Button
+                variant="outline"
+                className="h-11 self-start"
+                onClick={(event) => openPaper(event.currentTarget)}
+              >
+                <FileText aria-hidden />
+                {t("paper.view")}
+              </Button>
+            ))}
           <HiddenWords found={data.hidden_text} />
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">{t("checks.title")}</h2>
@@ -229,7 +236,7 @@ function CaseView({
               selected={selection?.key}
               onSelect={selectCheck}
               onShow={
-                wide
+                wide || isSheet
                   ? undefined
                   : (check, from) => {
                       selectCheck(check)
@@ -241,30 +248,31 @@ function CaseView({
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">{t("table.title")}</h2>
             <Fields
-              fields={data.fields}
+              fields={data.fields.filter((f) => !isSheet || !lineOf(f.name))}
               selected={selection?.key}
               onSelect={(field, from) => {
                 setSelection(fieldSelection(field))
-                if (!wide) openPaper(from)
+                if (!wide && !isSheet) openPaper(from)
               }}
             />
           </section>
           <Decision data={data} {...load} />
-          {/* Reject and send back go there too, later */}
         </div>
         {wide && (
-          <div className="order-first">
-            <div className="sticky top-16 mx-auto flex max-w-[calc((100dvh-7rem)*210/297)] flex-col gap-2">
-              <Paper
-                documentId={data.document.id}
-                selection={selection}
-                className="aspect-[210/297] w-full"
-              />
-            </div>
+          <div className="order-first min-w-0">
+            {sheet || (
+              <div className="sticky top-16 mx-auto flex max-w-[calc((100dvh-7rem)*210/297)] flex-col gap-2">
+                <Paper
+                  documentId={data.document.id}
+                  selection={selection}
+                  className="aspect-[210/297] w-full"
+                />
+              </div>
+            )}
           </div>
         )}
       </div>
-      {!wide && (
+      {!wide && !isSheet && (
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent
             showCloseButton={false}

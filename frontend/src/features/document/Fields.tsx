@@ -4,7 +4,6 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
-import { CircleHelp, CircleSlash } from "lucide-react"
 import { Fragment, type ReactNode, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -17,14 +16,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { useWords } from "@/i18n/words"
 import { cn } from "@/lib/utils"
-import { lineOf, useFieldName, Value } from "./values"
+import { lineOf, ReadValue, StateMark, useFieldName } from "./values"
 
 const features = tableFeatures({})
-
-// Never green, red or amber: those are only for check results
-const icons = { found: null, unclear: CircleHelp, missing: CircleSlash }
 
 // On a phone each row is a block: the name, then the value and its state
 const responsive =
@@ -41,7 +36,6 @@ export function Fields({
   onSelect: (field: ReadField, from: HTMLElement) => void
 }) {
   const { t } = useTranslation("document")
-  const words = useWords()
   const fieldName = useFieldName()
   // The header of the document first, then item by item
   const data = useMemo(
@@ -68,39 +62,12 @@ export function Fields({
       header: () => (
         <span className="block text-right">{t("table.value")}</span>
       ),
-      // A value that was not read well is shown as printed, never formatted
-      cell: ({ row: { original } }) => {
-        const { name, state, value, original_text } = original
-        if (state === "unclear" && original_text) {
-          return <span className="whitespace-pre-wrap">{original_text}</span>
-        }
-        if (state !== "found" || value === null) {
-          return (
-            <span className="text-muted-foreground">
-              {t("common:notInformed")}
-            </span>
-          )
-        }
-        return <Value name={name} value={value} />
-      },
+      cell: ({ row: { original } }) => <ReadValue field={original} />,
     },
     {
       id: "state",
       header: () => t("table.state"),
-      cell: ({ row: { original } }) => {
-        const Icon = icons[original.state]
-        return (
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 whitespace-nowrap",
-              Icon ? "font-semibold" : "text-muted-foreground",
-            )}
-          >
-            {Icon && <Icon aria-hidden className="size-3.5" />}
-            {words.field[original.state]}
-          </span>
-        )
-      },
+      cell: ({ row: { original } }) => <StateMark state={original.state} />,
     },
   ]
   const table = useTable({

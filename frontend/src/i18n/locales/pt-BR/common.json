@@ -124,6 +124,7 @@
     "mismatch": "As senhas não coincidem",
     "passwordMax": "A senha deve ter no máximo 128 caracteres",
     "passwordMin": "A senha deve ter pelo menos 8 caracteres",
-    "passwordRequired": "A senha é obrigatória"
+    "passwordRequired": "A senha é obrigatória",
+    "reasonRequired": "O motivo é obrigatório"
   }
 }
