@@ -34,7 +34,7 @@ def test_a_contract_read_twice_gives_the_same_dates_and_term() -> None:
 
 
 @pytest.mark.parametrize("name", DOCUMENTS)
-def test_the_recorded_answers_give_the_header_of_the_truth(name: str) -> None:
+def test_the_recorded_answers_give_the_fields_of_the_truth(name: str) -> None:
     reading = asyncio.run(read_document(contracts.pdf(name), DocumentType.contract))
 
     expected = contracts.expected(name)
