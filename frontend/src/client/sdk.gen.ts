@@ -294,8 +294,8 @@ export class CasesService {
     /**
      * Update Sheet Columns
      *
-     * Say where the lines of a sheet are. Later: only the reviewer, and only for a
-     * delivery sheet in waiting_review.
+     * Confirm, as the reviewer, the proposed columns of a delivery sheet that waits
+     * for review, and run its checks again.
      */
     public static updateSheetColumns<ThrowOnError extends boolean = true>(options: Options<casesUpdateSheetColumnsData, ThrowOnError>) {
         return (options.client ?? client).put<casesUpdateSheetColumnsResponses, casesUpdateSheetColumnsErrors, ThrowOnError>({
