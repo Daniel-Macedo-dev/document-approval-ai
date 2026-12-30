@@ -143,6 +143,41 @@ def test_a_step_that_runs_a_second_time_keeps_the_one_text(
 
 
 @pytest.mark.usefixtures("erp")
+def test_several_reasons_are_told_in_one_text_that_a_second_run_keeps(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made = counted_texts(monkeypatch)
+    real = graph.explain_step
+
+    def cut_after_its_commit(state: graph.State) -> None:
+        real(state)
+        raise RuntimeError("cut off after its commit")
+
+    monkeypatch.setattr(graph, "explain_step", cut_after_its_commit)
+    reading = reading_of("inv-12", recipient_cnpj="15151515000100", total="5900.01")
+    case_id = readings.send(ana, reading)
+    run_jobs()  # the job is to be tried again, in a moment
+    monkeypatch.setattr(graph, "explain_step", real)
+    assert graph_of(case_id) == (0, ("explain",))
+    first = ana.case(case_id)
+
+    sql("UPDATE procrastinate_jobs SET scheduled_at = NULL")  # not in 10 seconds
+    run_jobs()
+
+    second = ana.case(case_id)
+    assert graph_of(case_id) == PAUSED
+    assert len(made) == 1
+    assert failed(second) == {"K1": "other_recipient", "K3": "total_differs"}
+    assert first["explanation"]["text"] == (
+        "Pela POL-01, seção 3.1, o CNPJ do destinatário difere do CNPJ da empresa. "
+        "Pela POL-07, seção 2.2, o total informado na nota, de R$ 5.900,01, difere "
+        "do total calculado, de R$ 5.900,00. Uma pessoa precisa decidir."
+    )
+    assert second["explanation"] == first["explanation"]
+    assert sql("SELECT count(*) FROM run") == [(1,)]
+
+
+@pytest.mark.usefixtures("erp")
 def test_two_workers_at_once_store_one_text(
     readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
 ) -> None:

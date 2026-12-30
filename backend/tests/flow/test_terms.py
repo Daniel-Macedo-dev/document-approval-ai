@@ -184,12 +184,12 @@ def test_an_approved_contract_prices_the_next_invoice(
 
 
 @pytest.mark.usefixtures("erp")
-def test_a_price_is_never_rounded_up(
+def test_each_line_gives_its_price_as_written(
     readings: Readings, ana: Person, carla: Person
 ) -> None:
-    # A second line with more places than the column keeps, and with no clause
+    # A second line with all the places the column keeps, and with no clause
     reading = reading_of(
-        "contracts/ct-01", lines__2__item="X-9", lines__2__unit_price="0.123456"
+        "contracts/ct-01", lines__2__item="X-9", lines__2__unit_price="0.1234"
     )
     contract = waiting_document(ana, readings, reading)
 
@@ -231,6 +231,36 @@ def test_an_amendment_changes_only_what_it_says(
     approve(carla, amendment)
 
     assert rows() == [(contract, *CT_031), (amendment, VALE, "CT-031", 1, *row)]
+
+
+@pytest.mark.usefixtures("erp")
+def test_an_approved_amendment_sets_the_term_of_the_next_invoice(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    approved_contract(ana, carla, readings)
+    longer = amendment_of(payment_term_days="45")
+    approve(carla, waiting_document(ana, readings, longer, AMENDMENT))
+
+    invoice = sent(ana, readings, reading_of("inv-12"), DocumentType.invoice)
+
+    k8 = finding(carla.case(invoice), "K8")
+    assert k8["reason"] == "due_too_early"
+    assert k8["expected"]["due_date"] == "2027-01-04"  # 20/11/2026 and 45 days
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_rejected_contract_gives_no_price(
+    readings: Readings, ana: Person, carla: Person
+) -> None:
+    contract = waiting_for(CONTRACT, ana, readings)
+
+    answer = carla.approve(contract, action="reject")
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["status"] == "rejected"
+    run_jobs()
+    assert decisions() == [(contract, "reject")]
+    assert rows() == []
 
 
 @pytest.mark.parametrize("type", [CONTRACT, SHEET])
@@ -305,16 +335,26 @@ def test_of_two_contracts_of_one_number_approved_at_once_one_gives_prices(
     assert [row[0] for row in rows()] == [winner]
 
 
-@pytest.mark.parametrize("type", [CONTRACT, SHEET])
+@pytest.mark.parametrize("type", [CONTRACT, AMENDMENT, SHEET])
 @pytest.mark.usefixtures("erp")
 def test_an_approval_whose_job_was_lost_is_taken_to_the_end_once(
     type: DocumentType, readings: Readings, ana: Person, carla: Person
 ) -> None:
     """The server can die between the decision and its job."""
-    case_id = waiting_for(type, ana, readings)
+    written: list[tuple[Any, ...]] = []
+    if type == AMENDMENT:
+        written = [(approved_contract(ana, carla, readings), *CT_031)]
+        lower = amendment_of(**NEW_PRICE)
+        case_id = waiting_document(ana, readings, lower, AMENDMENT)
+    else:
+        case_id = waiting_for(type, ana, readings)
     assert graph_of(case_id) == PAUSED
     assert carla.approve(case_id).status_code == 200
-    written = [(case_id, *CT_031)] if type == CONTRACT else []
+    if type == CONTRACT:
+        written = [(case_id, *CT_031)]
+    elif type == AMENDMENT:
+        price = ("P-204", "110.0000", "2026-06-01", None, None, None, 1)
+        written.append((case_id, VALE, "CT-031", 1, *price))
     assert rows() == written  # with the decision, before any job
     sql("DELETE FROM procrastinate_jobs")
 
@@ -440,6 +480,12 @@ def without(name: str) -> Reading:
             reading_of("contracts/ct-01", lines__1__unit_price="0.00"),
             {"K8": "price_not_above_zero"},
         ),
+        # The price table would keep it as zero
+        (
+            CONTRACT,
+            reading_of("contracts/ct-01", lines__1__unit_price="0.00009"),
+            {"K8": "data_unclear"},
+        ),
         (CONTRACT, without("payment_term_days"), {"K8": "data_missing"}),
         # No contract was approved for it to change
         (AMENDMENT, amendment_of(**NEW_PRICE), {"K8": "no_approved_contract"}),
@@ -449,7 +495,13 @@ def without(name: str) -> Reading:
             {"K1": "not_registered", "K7": "no_supplier"},
         ),
     ],
-    ids=["price of zero", "no term", "no contract to amend", "unknown supplier"],
+    ids=[
+        "price of zero",
+        "price the table cannot hold",
+        "no term",
+        "no contract to amend",
+        "unknown supplier",
+    ],
 )
 @pytest.mark.usefixtures("erp")
 def test_what_the_rules_do_not_let_through_gives_no_price(
