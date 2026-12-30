@@ -1,10 +1,12 @@
 """An approval: who may give it, and the one payable it ends in."""
 
 import asyncio
+import threading
 import time
 import uuid
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -502,6 +504,181 @@ def test_role_and_level_are_read_again_after_the_lock(
     assert denials(case_id) == [code]
     assert sql("SELECT count(*) FROM decision") == [(0,)]
     assert ana.case(case_id)["status"] == "waiting_approval"
+
+
+@pytest.fixture
+def limits_restored() -> Generator[None]:
+    """A change of a limit writes a new version of its policy: both are undone."""
+    limits = sql("SELECT code, value, passage_id FROM policy_limit")
+    kept = [policy for (policy,) in sql("SELECT id FROM policy")]
+    yield
+    for code, value, passage in limits:
+        sql(
+            "UPDATE policy_limit SET value = :value, passage_id = :passage"
+            " WHERE code = :code",
+            code=code,
+            value=value,
+            passage=passage,
+        )
+    sql("DELETE FROM policy_passage WHERE NOT policy_id = ANY(:kept)", kept=kept)
+    sql("DELETE FROM policy WHERE NOT id = ANY(:kept)", kept=kept)
+
+
+def change_limit(administrator: Person, level: int, value: str) -> Any:
+    """Changes an approval limit together with its sentence."""
+    code = f"APPROVAL_LIMIT_LEVEL_{level}"
+    rows = administrator.get("/policy-limits").json()
+    row = next(row for row in rows if row["code"] == code)
+    was, now = (
+        f"{Decimal(number):,.2f}".translate(str.maketrans(",.", ".,"))
+        for number in (row["value"], value)
+    )
+    sentence = row["passage"]["text"].replace(was, now)
+    body = {"code": code, "value": value, "sentence": sentence}
+    url = f"{settings.API_V1_STR}/policy-limits"
+    return administrator.client.put(url, headers=administrator.headers, json=body)
+
+
+def change_account(
+    administrator: Person, person: Person, change: dict[str, Any]
+) -> Any:
+    url = f"{settings.API_V1_STR}/users/{person.id}"
+    return administrator.client.patch(url, headers=administrator.headers, json=change)
+
+
+@pytest.mark.parametrize("level", [1, 2])
+@pytest.mark.usefixtures("erp", "limits_restored")
+def test_nobody_approves_above_the_level_2_limit_set_below_level_1(
+    client: TestClient, readings: Readings, ana: Person, level: int
+) -> None:
+    administrator = Person(client, Role.administrator)
+    assert change_limit(administrator, 2, "5000").status_code == 200
+    reviewer = Person(client, Role.reviewer)
+    approver = Person(client, Role.approver, level=level)
+    at = for_review(ana, readings, reading_of("inv-12", total="5000.00"))
+    over = for_review(
+        ana, readings, reading_of("inv-12", number="000820", total="5000.01")
+    )
+
+    assert "pass_to_approver" in reviewer.case(at)["allowed_actions"]
+    assert "pass_to_approver" not in reviewer.case(over)["allowed_actions"]
+    assert refused(reviewer.approve(over, action="pass_to_approver")) == "above_limit"
+    passed = reviewer.approve(at, action="pass_to_approver")
+    assert passed.status_code == 200, passed.text
+    pass_on(over)
+
+    assert "approve" in approver.case(at)["allowed_actions"]
+    assert "approve" not in approver.case(over)["allowed_actions"]
+    assert refused(approver.approve(over)) == "above_limit"
+    approved = approver.approve(at)
+    assert approved.status_code == 200, approved.text
+
+
+def during_an_approval(
+    monkeypatch: pytest.MonkeyPatch,
+    approve: Callable[[], Any],
+    change: Callable[[], Any],
+    meanwhile: Callable[[], object] = lambda: None,
+) -> tuple[Any, Any]:
+    """Holds an approval where it asks the ERP, sees that `change` does not end
+    before it, then lets both end. Gives their answers.
+    """
+    inside, release = threading.Event(), threading.Event()
+    real = approving.gather
+
+    async def held(session: Session, case: WorkCase) -> Any:
+        inside.set()
+        release.wait(20)  # stops only the event loop of this one request
+        return await real(session, case)
+
+    monkeypatch.setattr(approving, "gather", held)
+    with ThreadPoolExecutor(2) as pool:
+        try:
+            approval = pool.submit(approve)
+            assert inside.wait(20), "the approval did not reach the ERP"
+            changed = pool.submit(change)
+            with pytest.raises(TimeoutError):
+                changed.result(timeout=1)
+            meanwhile()
+        finally:
+            release.set()
+        return approval.result(timeout=60), changed.result(timeout=60)
+
+
+@pytest.mark.parametrize(
+    "account",
+    [None, {"is_active": False}, {"role": "reviewer"}, {"approval_level": 2}],
+    ids=["limit", "switched-off", "role", "level"],
+)
+@pytest.mark.usefixtures("erp", "limits_restored")
+def test_a_change_waits_until_the_approval_in_progress_is_saved(
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+    monkeypatch: pytest.MonkeyPatch,
+    account: dict[str, Any] | None,
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    administrator = Person(client, Role.administrator)
+    seen = carla.case(case_id)["seen_fingerprint"]
+    change = (
+        partial(change_limit, administrator, 1, "5000")  # below this invoice
+        if account is None
+        else partial(change_account, administrator, carla, account)
+    )
+
+    approved, changed = during_an_approval(
+        monkeypatch, partial(carla.approve, case_id, seen), change
+    )
+
+    assert approved.status_code == 200, approved.text
+    assert changed.status_code == 200, changed.text
+    assert sql("SELECT count(*) FROM decision") == [(1,)]
+
+
+@pytest.mark.usefixtures("limits_restored")
+def test_a_silent_erp_refuses_the_approval_and_lets_the_change_through(
+    erp: ErpServer,
+    client: TestClient,
+    readings: Readings,
+    ana: Person,
+    carla: Person,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    administrator = Person(client, Role.administrator)
+    seen = carla.case(case_id)["seen_fingerprint"]
+
+    approved, changed = during_an_approval(
+        monkeypatch,
+        partial(carla.approve, case_id, seen),
+        partial(change_limit, administrator, 1, "5000"),
+        meanwhile=erp.stop,
+    )
+
+    assert refused(approved) == "erp_unavailable"
+    assert changed.status_code == 200, changed.text
+    assert denials(case_id) == ["erp_unavailable"]
+    assert carla.case(case_id)["status"] == "waiting_approval"
+
+
+@pytest.mark.usefixtures("erp", "limits_restored")
+def test_a_limit_lowered_while_waiting_for_the_lock_refuses(
+    client: TestClient, readings: Readings, ana: Person, carla: Person
+) -> None:
+    case_id = waiting(ana, readings, reading_of("inv-12"))
+    administrator = Person(client, Role.administrator)
+    seen = carla.case(case_id)["seen_fingerprint"]
+
+    def lower() -> None:
+        assert change_limit(administrator, 1, "5000").status_code == 200
+
+    (answer,) = while_they_wait(partial(carla.approve, case_id, seen), meanwhile=lower)
+
+    assert refused(answer) == "above_limit"
+    assert denials(case_id) == ["above_limit"]
+    assert sql("SELECT count(*) FROM decision") == [(0,)]
 
 
 def by_hand(number: str = "000819") -> None:

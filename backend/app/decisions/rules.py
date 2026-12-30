@@ -62,6 +62,23 @@ def _above(session: Session, total: Decimal | None, level: int | None) -> bool:
     return total is not None and total > min(own.value, ceiling.value)
 
 
+def hold_for_approval(session: Session, user: User) -> None:
+    """Keeps the account and the approval limits as they are until the commit.
+
+    A change of either waits at most as long as the ERP takes to answer: each call
+    has its own timeout (app/flow/erp.py). Approvals already take turns on advisory
+    lock 1, so these shared locks make no cycle.
+    """
+    session.get(User, user.id, with_for_update={"read": True}, populate_existing=True)
+    session.exec(
+        select(PolicyLimit)
+        .where(col(PolicyLimit.code).in_([f"APPROVAL_LIMIT_LEVEL_{n}" for n in (1, 2)]))
+        .order_by(col(PolicyLimit.code))  # the order of a change of a limit
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    ).all()
+
+
 def _safe_payable(
     session: Session,
     case: WorkCase,
