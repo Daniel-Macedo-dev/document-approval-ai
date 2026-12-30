@@ -12,7 +12,6 @@ x-app-environment: &app-environment
   # Empty means the default of app/core/config.py
   ERP_URL: ${ERP_URL:-}
   ERP_READ_KEY: ${ERP_READ_KEY:-}
-  ERP_WRITE_KEY: ${ERP_WRITE_KEY:-}
   BUYER_CNPJ: ${BUYER_CNPJ:-}
   OLLAMA_URL: ${OLLAMA_URL:-}
   MODEL_NAME: ${MODEL_NAME:-}
@@ -67,6 +66,8 @@ services:
         condition: service_healthy
     environment:
       ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?ERP_DB_PASSWORD is not set, see .env.example}
+      ERP_READ_KEY: ${ERP_READ_KEY:?ERP_READ_KEY is not set, see .env.example}
+      ERP_WRITE_KEY: ${ERP_WRITE_KEY:?ERP_WRITE_KEY is not set, see .env.example}
 
   prestart:
     build: *app-build
@@ -105,7 +106,10 @@ services:
         restart: true
       prestart:
         condition: service_completed_successfully
-    environment: *app-environment
+    # Only the worker writes to the ERP: it posts what a person approved
+    environment:
+      <<: *app-environment
+      ERP_WRITE_KEY: ${ERP_WRITE_KEY:-}
     volumes:
       - app-files:${FILES_DIR:-/app/files}
 
