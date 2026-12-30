@@ -34,7 +34,7 @@
     ]
   },
   "fingerprints": {
-    "check_code": "5c7da87306306d709229771b4813cebd9e537c20d2800f9e083a02d574acabcb",
+    "check_code": "dbda1468096b00043f2449f9cc1613655de3c2554604f59402fddf4232ea54d0",
     "documents": {
       "contracts/ct-01": "cb9e64127ef6dd28de44e40fa862907a641858b4f91ec70ed6fd2651f425fe21",
       "contracts/ct-02": "b388c271c93edc1578e9d5174d3c9137cfbeca18384d589c68bea0fc346765b9",
@@ -109,7 +109,7 @@
     "model": "63a04779de27d9ada4eaad62830c8a6f786103d4258bb9e35908ca9a2e13c9ff",
     "policy_text": "5f0d7fd55d12fed8261573ce7ecd4d0cc23eb204c417edacb65d4ab56c502a7b",
     "prompts": "fe16d25a683710a0de39047fc85354516046060f7da20f83c9f3c66b08080169",
-    "reading_code": "544913781b27da2c68049f1ebce3bc35e42a018e11d68177743448c81fcf29c5"
+    "reading_code": "402b00977c19ca598f95cdc8c14a4da067a03bec0c1e1959962fddada61279ca"
   },
   "kinds": {
     "contract": {
