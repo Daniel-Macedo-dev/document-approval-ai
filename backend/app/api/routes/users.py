@@ -2,13 +2,15 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlmodel import col, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import col, func, select, text
 
 from app import crud
-from app.api.deps import CurrentUser, SessionDep, get_current_user
+from app.api.deps import CurrentUser, SessionDep, get_current_user, login_problem
 from app.api.permissions import refuse
 from app.api.refusal import RefusalRoute, Refused
 from app.core.security import get_password_hash, verify_password
+from app.history import manager
 from app.models import (
     Message,
     UpdatePassword,
@@ -28,6 +30,34 @@ router = APIRouter(
     route_class=RefusalRoute,
     dependencies=[Depends(get_current_user)],
 )
+
+
+def _lock_administrators(session: SessionDep, request: Request, person: User) -> None:
+    """Holds the active administrators until the change is committed, and checks
+    that the person still is one, so that of two administrators who switch each
+    other off at the same time, one stays. Nobody can remove their own account
+    from them, so there is always one left.
+    """
+    person_id = person.id
+    administrators = session.exec(
+        select(User.id)
+        .where(User.role == Role.administrator, col(User.is_active))
+        .order_by(col(User.id))
+        .with_for_update()
+    ).all()
+    if person_id in administrators:
+        return
+    current = session.get(User, person_id, populate_existing=True)
+    if current is None:  # deleted meanwhile: there is nobody to record
+        raise login_problem("Could not validate credentials")
+    refuse(session, request, current)
+
+
+def _has_history() -> Refused:
+    return Refused(
+        RefusalCode.has_history,
+        "This user has history and cannot be deleted. Switch the account off.",
+    )
 
 
 @router.get("/", response_model=UsersPublic)
@@ -115,20 +145,6 @@ def read_user_me(current_user: CurrentUser) -> Any:
     return current_user
 
 
-@router.delete("/me", response_model=Message)
-def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
-    """
-    Delete own user.
-    """
-    if current_user.role == Role.administrator:
-        raise Refused(
-            RefusalCode.not_allowed, "Super users are not allowed to delete themselves"
-        )
-    session.delete(current_user)
-    session.commit()
-    return Message(message="User deleted successfully")
-
-
 @router.get("/{user_id}", response_model=UserPublic)
 def read_user_by_id(
     user_id: uuid.UUID,
@@ -152,6 +168,7 @@ def read_user_by_id(
 @router.patch("/{user_id}", response_model=UserPublic)
 def update_user(
     *,
+    request: Request,
     session: SessionDep,
     current_user: CurrentUser,
     user_id: uuid.UUID,
@@ -161,17 +178,16 @@ def update_user(
     Update a user.
     """
 
-    db_user = session.get(User, user_id)
+    _lock_administrators(session, request, current_user)
+    db_user = session.get(User, user_id, populate_existing=True)
     if not db_user:
         raise HTTPException(
             status_code=404,
             detail="The user with this id does not exist in the system",
         )
-    # Or the only administrator could leave nobody able to administer. A flag
-    # that was sent must be true, so an explicit null is refused as well.
+    # Or the only administrator could leave nobody able to administer
     if db_user == current_user and (
-        ("is_active" in user_in.model_fields_set and user_in.is_active is not True)
-        or user_in.role not in (None, Role.administrator)
+        user_in.is_active is False or user_in.role not in (None, Role.administrator)
     ):
         raise Refused(
             RefusalCode.not_allowed,
@@ -197,18 +213,35 @@ def update_user(
 
 @router.delete("/{user_id}")
 def delete_user(
-    session: SessionDep, current_user: CurrentUser, user_id: uuid.UUID
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    user_id: uuid.UUID,
 ) -> Message:
     """
-    Delete a user.
+    Delete a user who has no history.
     """
-    user = session.get(User, user_id)
+    # The lock of a decision (app.decisions.approve), so that none is saved while
+    # this runs. It comes before the lock of the administrators: in the other
+    # order, a delete and a decision could wait for each other for ever.
+    session.connection().execute(text("SELECT pg_advisory_xact_lock(1)"))
+    _lock_administrators(session, request, current_user)
+    user = session.get(User, user_id, with_for_update=True, populate_existing=True)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     if user == current_user:
         raise Refused(
             RefusalCode.not_allowed, "Super users are not allowed to delete themselves"
         )
+    # The record of changes holds the id as text, with no foreign key
+    record = manager.transaction_cls
+    written = select(func.count()).select_from(record)
+    if session.exec(written.where(record.actor_id == str(user.id))).one():
+        raise _has_history()
     session.delete(user)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:  # a row of another table names the person
+        session.rollback()
+        raise _has_history()
     return Message(message="User deleted successfully")

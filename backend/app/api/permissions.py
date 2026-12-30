@@ -29,7 +29,6 @@ PERMISSIONS: dict[tuple[str, str], frozenset[Role] | None] = {
     ("GET", "/users/me"): EVERYONE,
     ("PATCH", "/users/me"): EVERYONE,
     ("PATCH", "/users/me/password"): EVERYONE,
-    ("DELETE", "/users/me"): EVERYONE,
     # The route lets only an administrator read the record of somebody else
     ("GET", "/users/{user_id}"): EVERYONE,
     ("GET", "/users/"): ADMINISTRATOR,
