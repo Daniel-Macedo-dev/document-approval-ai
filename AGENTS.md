@@ -10,9 +10,10 @@ Run from the repository root. They need only Docker, Git and Bash (Git Bash on W
 | `bash scripts/check.sh backend` | migrations on an empty database, `alembic check`, pytest with at least 90% coverage |
 | `bash scripts/check.sh web` | TypeScript and the production build |
 | `bash scripts/check.sh e2e` | health route, front page and browser tests |
+| `bash scripts/check.sh attacks` | forbidden direct calls to the running backend and ERP change nothing, see [docs/SECURITY.md](docs/SECURITY.md) |
 | `bash scripts/check.sh client` | the generated client and route tree are up to date |
 | `bash scripts/check.sh data` | the committed test data matches what the generator writes, the same in two runs (it writes the data again when it does not), and the tests in `backend/tests/data` |
-| `bash scripts/check.sh evals` | the saved model answers against the pass lines, with no model and no network, see [docs/EVALUATION.md](docs/EVALUATION.md) |
+| `bash scripts/check.sh evals` | the saved model answers against the pass lines and the accepted result, with no model and no network, see [docs/EVALUATION.md](docs/EVALUATION.md) |
 | `bash scripts/check.sh secrets` | secrets in the committed history |
 | `bash scripts/check.sh all` | all of the above, stopping at the first failure |
 

@@ -19,8 +19,11 @@ from pydantic import BaseModel
 from app.reading import Reading
 from app.reading.above import read_delivered_on, read_number
 from app.reading.header import (
-    _MONEY,
+    _DELIVERED,
+    _FILLER,
+    _ORDERED,
     _OTHER,
+    _SENT,
     At,
     Cell,
     Layout,
@@ -40,6 +43,7 @@ from app.truth import FIELD_NAMES, SheetColumns
 openpyxl = importlib.import_module("openpyxl")
 _KEYS = FIELD_NAMES[DocumentType.delivery_sheet].lines
 _TOTAL = re.compile(r"(total|subtotal|sub-total|totais|soma)\b")
+_NOTES = {word for word in _OTHER if word.startswith("obs")}
 Quantities = list[Decimal | None]  # None: one that could not be read
 
 
@@ -141,20 +145,26 @@ def _titled(tab: Tab, row: int, column: int) -> bool:
     return at in tab.filled
 
 
+def _title_words(tab: Tab, columns: SheetColumns) -> set[str]:
+    """The words over the quantity column, in every header row."""
+    quantity = _index(columns.quantity or "")
+    words: set[str] = set()
+    for row in columns.header_rows:
+        merged = area(tab.merged, row, quantity)
+        at = (merged.min_row, merged.min_col) if merged else (row, quantity)
+        if cell := tab.shown.get(at):
+            words.update(_known(word) for word in _words(cell.text))
+    return words
+
+
 def _may_deliver(tab: Tab, columns: SheetColumns) -> bool:
     """Whether the tab may still be a table of deliveries."""
     names = {_index(name) for name in (columns.item, columns.description) if name}
     end = max(columns.header_rows)
     if not any(row > end and column in names for row, column in tab.shown):
         return False
-    quantity = _index(columns.quantity or "")
-    for row in columns.header_rows:
-        merged = area(tab.merged, row, quantity)
-        at = (merged.min_row, merged.min_col) if merged else (row, quantity)
-        if (cell := tab.shown.get(at)) and not counts(cell.text):
-            if (_OTHER - _MONEY) & {_known(word) for word in _words(cell.text)}:
-                return False  # its title is no count, such as a note
-    return True
+    words = _title_words(tab, columns)
+    return not (words & _NOTES and words <= _NOTES | _FILLER)  # else only a note
 
 
 def _table(tabs: list[Tab], columns: SheetColumns) -> list[Tab]:
@@ -415,7 +425,20 @@ def _read(content: bytes, columns: SheetColumns | None) -> Reading:
         fields = header.fields if columns else []
     if columns is not None:
         fit = _table(tabs, columns)
-        fields += _fields(fit[0], columns)
+        lines = _fields(fit[0], columns)
+        # What was ordered is not given as delivered because a tab was passed over
+        if _ORDERED & _title_words(fit[0], columns) and any(
+            _may_deliver(tab, columns)
+            and (
+                not _ORDERED & (title := _title_words(tab, columns))
+                or title & (_DELIVERED | _SENT)
+            )
+            for tab in fit[1:]
+        ):
+            lines = [
+                _not_read(f.name) if f.name.endswith(".quantity") else f for f in lines
+            ]
+        fields += lines
         pages_read = len(tabs) - _unread(tabs, fit, _index(columns.quantity or ""))
     return Reading(
         status=RunStatus.reading_error if columns is None else RunStatus.done,

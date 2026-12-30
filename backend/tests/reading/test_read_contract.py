@@ -7,7 +7,7 @@ from app.reading import Reading, read_document, recordings
 from app.statuses import DocumentType, FieldState, RunStatus
 from tests.reading import contracts
 from tests.reading.conftest import FakeModel
-from tests.reading.contracts import HEADER, LATER, READ
+from tests.reading.contracts import HEADER, PARTIES, TERMS
 from tests.reading.pdfs import Box, Write, make_pdf
 
 SUPPLIER = "Fornecedor Exemplo Ltda."
@@ -57,7 +57,7 @@ def state_of(reading: Reading, *names: str) -> list[FieldState]:
 
 
 @pytest.mark.parametrize("name", contracts.names())
-def test_the_four_fields_of_a_committed_contract_are_those_of_its_truth(
+def test_the_header_of_a_committed_contract_is_that_of_its_truth(
     model: FakeModel, name: str
 ) -> None:
     model.reply = contracts.truth_answer(name)
@@ -65,13 +65,11 @@ def test_the_four_fields_of_a_committed_contract_are_those_of_its_truth(
     reading = read(contracts.pdf(name))
 
     assert reading.status == RunStatus.done
-    assert {n: got(reading)[n] for n in READ} == contracts.expected(name)
+    assert got(reading) == contracts.expected(name)
     assert all(f.boxes for f in reading.fields if f.state == FieldState.found)
 
 
-def test_the_dates_and_the_term_are_unclear_and_no_line_is_given(
-    model: FakeModel,
-) -> None:
+def test_only_the_header_is_given_and_no_line(model: FakeModel) -> None:
     model.reply = contracts.truth_answer("ct-01")
 
     reading = read(contracts.pdf("ct-01"))
@@ -79,11 +77,275 @@ def test_the_dates_and_the_term_are_unclear_and_no_line_is_given(
     assert reading.prompt_version == "contract-1"
     assert [call.step for call in reading.model_calls] == ["read_contract"]
     assert [f.name for f in reading.fields] == list(HEADER)
-    for field in reading.fields:
-        if field.name in LATER:
-            assert field.state == FieldState.unclear, field.name
-            assert (field.value, field.original_text) == (None, None)
-            assert (field.page, field.boxes) == (None, None)
+
+
+VALID = "Este contrato vigora de 01/01/2026 a 31/12/2026"
+FULL = f"{VALID}, incluídos o primeiro e o último dia."
+PAID = "O pagamento de cada nota fiscal vence em"
+TERM = f"{PAID} 30 dias contados da sua emissão."
+AGREED = (
+    "O vencimento de cada nota fiscal será o combinado entre as partes em "
+    "documento à parte."
+)
+
+
+def dated(term: str | None = "30 dias", **changed: object) -> dict[str, object]:
+    """An answer that gives the dates of VALID and this term."""
+    dates = {"valid_from": "01/01/2026", "valid_until": "31/12/2026"}
+    return answer(**dates | {"payment_term_days": term} | changed)
+
+
+@pytest.mark.parametrize(
+    ("lines", "term", "days"),
+    [
+        pytest.param((FULL, TERM), "30 dias", "30", id="as committed"),
+        pytest.param(
+            (f"{VALID}.", f"{PAID} 30 (trinta) dias."),
+            "30 (trinta) dias contados da sua emissão",
+            "30",
+            id="words and no tail",
+        ),
+        pytest.param(
+            (FULL, f"{PAID} 30 dias contados da emissão."),
+            "30 dias contados da emissão",
+            "30",
+            id="counted from the issue",
+        ),
+        pytest.param(
+            (
+                "Este contrato vigora de 01/01/2026 a",
+                "31/12/2026.",
+                "O pagamento de cada nota fiscal vence em 14 (catorze)",
+                "dias.",
+            ),
+            "14 (quatorze) dias",
+            "14",
+            id="wrapped",
+        ),
+        pytest.param(
+            (FULL, f"{PAID} 100 (cem) dias."), "100 dias", "100", id="a hundred"
+        ),
+        pytest.param(
+            (FULL, f"{PAID} 121 (cento e vinte e um) dias."),
+            "121 (cento e vinte e um) dias",
+            "121",
+            id="joined words",
+        ),
+        pytest.param(
+            (
+                "Cláusula 2 - Vigência",
+                FULL,
+                "Os preços são sigilosos durante e depois da sua vigência.",
+                "Cláusula 3 - Pagamento",
+                TERM,
+            ),
+            "30 dias",
+            "30",
+            id="headings and a mention with no value",
+        ),
+        pytest.param(
+            (
+                FULL,
+                "Qualquer das partes pode rescindir este contrato "
+                "mediante aviso prévio de 30 dias.",
+                "A rescisão exige antecedência mínima de 30 (trinta) dias.",
+                TERM,
+            ),
+            "30 dias",
+            "30",
+            id="notices of rescission",
+        ),
+    ],
+)
+def test_the_dates_and_the_term_are_found_in_their_forms(
+    model: FakeModel, lines: tuple[str, ...], term: str, days: str
+) -> None:
+    model.reply = dated(term)
+
+    reading = read(contract_pdf(*PAGE, *lines))
+
+    assert {n: got(reading)[n] for n in TERMS} == {
+        "valid_from": (FieldState.found, "2026-01-01", 1),
+        "valid_until": (FieldState.found, "2026-12-31", 1),
+        "payment_term_days": (FieldState.found, days, 1),
+    }
+    assert reading.fields[-1].original_text == term
+
+
+F, U, M = FieldState.found, FieldState.unclear, FieldState.missing
+NO_DATES = [U, U, F]
+NO_TERM = [F, F, U]
+
+
+@pytest.mark.parametrize(
+    ("lines", "reply", "states"),
+    [
+        pytest.param(
+            ("Este contrato vigora de 1 de janeiro de 2026 a 31/12/2026.", TERM),
+            dated(valid_from="1 de janeiro de 2026"),
+            NO_DATES,
+            id="a month by name",
+        ),
+        pytest.param(
+            (FULL, f"{PAID} 30 dias úteis."),
+            dated("30 dias úteis"),
+            NO_TERM,
+            id="working days",
+        ),
+        pytest.param(
+            (FULL, f"{PAID} 30 dias úteis."), dated(), NO_TERM, id="not the form"
+        ),
+        pytest.param((FULL, TERM), dated("30"), NO_TERM, id="a number alone"),
+        pytest.param(
+            (FULL, TERM), dated("30 (sessenta) dias"), NO_TERM, id="words answered"
+        ),
+        pytest.param(
+            (FULL, f"{PAID} 30 (sessenta) dias."),
+            dated(),
+            NO_TERM,
+            id="words on the page",
+        ),
+        pytest.param(
+            (FULL, TERM, f"{PAID} 60 dias."), dated(), NO_TERM, id="two terms"
+        ),
+        pytest.param(
+            (FULL, "Este contrato vigora de 01/02/2026 a 30/11/2026.", TERM),
+            dated(),
+            NO_DATES,
+            id="two validities",
+        ),
+        pytest.param(
+            (f"{VALID}, prorrogável por igual período.", TERM),
+            dated(),
+            NO_DATES,
+            id="a longer sentence",
+        ),
+        pytest.param(
+            (FULL, "A vigência é de 12 meses.", TERM),
+            dated(),
+            NO_DATES,
+            id="another validity",
+        ),
+        pytest.param(
+            (FULL, TERM, "O pagamento será à vista."),
+            dated(),
+            NO_TERM,
+            id="another term",
+        ),
+        pytest.param(
+            (FULL, "Fica prorrogado até 30/06/2027.", TERM),
+            dated(),
+            NO_DATES,
+            id="an extension",
+        ),
+        pytest.param(
+            (FULL, "O contrato encerra em 30/06/2027.", TERM),
+            dated(),
+            NO_DATES,
+            id="another end",
+        ),
+        pytest.param(
+            (FULL, TERM, "As faturas serão quitadas em 60 dias."),
+            dated(),
+            NO_TERM,
+            id="invoices settled",
+        ),
+        pytest.param(
+            (FULL, TERM, "O prazo para liquidação das notas é de 60 dias."),
+            dated(),
+            NO_TERM,
+            id="a term of settlement",
+        ),
+        pytest.param(
+            (FULL, TERM, "As faturas têm prazo de 60 dias."),
+            dated(),
+            NO_TERM,
+            id="a term of the invoices",
+        ),
+        pytest.param(
+            (FULL, TERM, "O boleto ou a duplicata tem prazo de 60 dias."),
+            dated(),
+            NO_TERM,
+            id="a term of a bill",
+        ),
+        pytest.param(
+            (FULL, "O contrato vale até 30/06/2027.", TERM),
+            dated(),
+            NO_DATES,
+            id="good until a date",
+        ),
+        pytest.param(
+            (FULL, "Os preços valem até 30/06/2027.", TERM),
+            dated(),
+            NO_DATES,
+            id="prices good until a date",
+        ),
+        pytest.param(
+            (
+                FULL,
+                "O contrato fica rescindido em 30/06/2027, "
+                "com aviso prévio de 30 dias.",
+                TERM,
+            ),
+            dated(),
+            NO_DATES,
+            id="a date beside a notice",
+        ),
+        pytest.param(
+            (
+                FULL,
+                "O contrato renova-se por 12 meses, "
+                "salvo aviso com antecedência de 30 dias.",
+                TERM,
+            ),
+            dated(),
+            NO_DATES,
+            id="a period beside a notice",
+        ),
+        pytest.param(
+            ("Este contrato vigora de 31/02/2026 a 31/12/2026.", TERM),
+            dated(valid_from="31/02/2026"),
+            [U, F, F],
+            id="an impossible date",
+        ),
+        pytest.param(
+            ("Este contrato tem validade de um ano.", "O vencimento é no dia 10."),
+            dated(None, valid_from=None, valid_until=None),
+            [U, U, U],
+            id="other writings and no value",
+        ),
+        pytest.param(
+            ("Cláusula 3 - Pagamento", AGREED),
+            dated(None, valid_from=None, valid_until=None),
+            [M, M, M],
+            id="a term left to another document",
+        ),
+        pytest.param(
+            (),
+            dated(),
+            [U, U, U],
+            id="values that the page does not show",
+        ),
+    ],
+)
+def test_a_date_or_a_term_in_doubt_is_unclear(
+    model: FakeModel,
+    lines: tuple[str, ...],
+    reply: dict[str, object],
+    states: list[FieldState],
+) -> None:
+    model.reply = reply
+
+    assert state_of(read(contract_pdf(*PAGE, *lines)), *TERMS) == states
+
+
+def test_a_form_that_crosses_a_page_is_not_read(model: FakeModel) -> None:
+    first = text_page(*PAGE, "Este contrato vigora de 01/01/2026 a")
+    model.reply = dated(None)
+
+    reading = read(make_pdf(first, text_page("31/12/2026.")))
+
+    assert state_of(reading, "valid_from", "valid_until") == [U, U]
 
 
 @pytest.mark.parametrize(
@@ -106,7 +368,7 @@ def test_the_dates_and_the_term_are_unclear_and_no_line_is_given(
         # Only the start of the name
         ({"supplier_name": "Fornecedor Exemplo"}, ["supplier_name"]),
         # The page shows the form of each, so none of them is missing
-        (dict.fromkeys(READ), list(READ)),
+        (dict.fromkeys(PARTIES), list(PARTIES)),
     ],
 )
 def test_a_wrong_answer_is_unclear(
@@ -116,8 +378,8 @@ def test_a_wrong_answer_is_unclear(
 
     reading = read()
 
-    assert state_of(reading, *READ) == [
-        FieldState.unclear if name in doubted else FieldState.found for name in READ
+    assert state_of(reading, *PARTIES) == [
+        FieldState.unclear if name in doubted else FieldState.found for name in PARTIES
     ]
 
 
@@ -151,7 +413,7 @@ def test_a_contract_that_shows_no_number_and_no_recipient_cnpj_lacks_them(
 
     reading = read(contract_pdf(*page))
 
-    assert state_of(reading, *READ) == [
+    assert state_of(reading, *PARTIES) == [
         FieldState.missing,
         FieldState.found,
         FieldState.found,
@@ -171,13 +433,13 @@ def test_no_value_for_a_form_that_the_contract_shows_is_unclear(
         "CONTRATADA: __________ CNPJ: __________",
         "CONTRATANTE: _________ CNPJ: __________",
     )
-    model.reply = answer(**dict.fromkeys(READ, null))
+    model.reply = answer(**dict.fromkeys(PARTIES, null))
 
     reading = read(contract_pdf(*page))
 
-    assert state_of(reading, *READ) == [FieldState.unclear] * 4
+    assert state_of(reading, *PARTIES) == [FieldState.unclear] * 4
     for field in reading.fields:
-        if field.name in READ:
+        if field.name in PARTIES:
             assert (field.value, field.original_text) == (None, None)
 
 
@@ -226,9 +488,9 @@ def test_a_label_written_again_with_another_value_is_unclear(
         model.reply = reply
         reading = read(content)
 
-        assert state_of(reading, *READ) == [
+        assert state_of(reading, *PARTIES) == [
             FieldState.unclear if name in imitated else FieldState.found
-            for name in READ
+            for name in PARTIES
         ]
         for field in reading.fields:
             if field.name in imitated:
@@ -255,7 +517,7 @@ def test_the_same_value_written_again_stays_found_on_its_first_page(
 
     reading = read(make_pdf(text_page(*PAGE), again))
 
-    assert {n: got(reading)[n] for n in READ} == {
+    assert {n: got(reading)[n] for n in PARTIES} == {
         "number": (FieldState.found, "CT-900", 1),
         "supplier_name": (FieldState.found, SUPPLIER, 1),
         "supplier_cnpj": (FieldState.found, "00000014000100", 1),
@@ -263,7 +525,6 @@ def test_the_same_value_written_again_stays_found_on_its_first_page(
     }
 
 
-F, U = FieldState.found, FieldState.unclear
 LONG = "Fornecedor Exemplo, Comércio e Serviços Ltda."
 LONG_LINE = f"CONTRATADA: {LONG}, CNPJ {SUPPLIER_CNPJ}, com sede em Vila."
 OTHER_CNPJ = "00.000.015/0001-10"
@@ -373,15 +634,14 @@ def test_a_value_is_read_only_in_its_one_form(
 
     reading = read(contract_pdf(*lines))
 
-    assert state_of(reading, *READ) == states
+    assert state_of(reading, *PARTIES) == states
     for field in reading.fields:
-        if field.name in READ and field.state == U:
+        if field.name in PARTIES and field.state == U:
             assert (field.value, field.original_text) == (None, None), field.name
 
 
-M = FieldState.missing
 T, A, B = PAGE[:3]  # the good title, supplier and buyer
-NONE = dict.fromkeys(READ)  # a model that gives no value
+NONE = dict.fromkeys(PARTIES)  # a model that gives no value
 ALL_FOUND = [F, F, F, F]
 NO_NUMBER = [U, F, F, F]
 NO_PARTY = [F, U, U, F]  # neither name nor CNPJ of the supplier
@@ -702,9 +962,9 @@ def test_nothing_of_another_contract_or_company_is_read(
 
     reading = read(make_pdf(*pages))
 
-    assert state_of(reading, *READ) == states
+    assert state_of(reading, *PARTIES) == states
     for field in reading.fields:
-        if field.name in READ and field.state != F:
+        if field.name in PARTIES and field.state != F:
             assert (field.value, field.original_text) == (None, None), field.name
 
 
@@ -754,5 +1014,5 @@ def test_a_job_run_again_gets_the_same_fields_from_the_recorded_answer(
     again = read()
 
     assert again == first
-    assert state_of(again, *READ) == [FieldState.found] * 4
+    assert state_of(again, *PARTIES) == [FieldState.found] * 4
     assert len(model.asked) == 1
