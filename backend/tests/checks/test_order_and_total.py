@@ -153,6 +153,7 @@ def test_k2_two_numbers_fail_whatever_else_is_missing(parts: dict[str, Any]) -> 
 
     assert output.result == FAIL
     assert reasons(output) == [Reason.more_than_one_order]
+    assert sections(output) == [("POL-02", "2.1")]
     finding = output.findings[0]
     assert finding.found["order_number"] == "PO-4471"
     assert finding.found["order_number_2"] == "PO-4502"

@@ -33,12 +33,13 @@ from app.decisions.rules import total_as_read
 from app.explanation import explain
 from app.explanation.model import by_model
 from app.flow import erp
-from app.flow.facts import gather
+from app.flow.facts import gather, left_out_of_sum
 from app.flow.store import record_checks, run_checks, save_reading, stored_reading
 from app.flow.view import case_checks, for_every_reader
 from app.models import Document, ModelCall, Run, WorkCase, get_datetime_utc
 from app.reading import Reading, ReadingCall
-from app.statuses import CaseStatus, DocumentType, RunStatus, change_status
+from app.schemas.cases import CaseCheck
+from app.statuses import CaseStatus, DocumentType, Reason, RunStatus, change_status
 
 logger = logging.getLogger(__name__)
 READER = threading.Lock()  # PDFium cannot read two documents at once
@@ -117,6 +118,18 @@ def _unexplained(
     return run if run.explanation is None else None
 
 
+def _to_tell(
+    session: Session, case_id: uuid.UUID, run_id: uuid.UUID
+) -> tuple[list[CaseCheck], bool]:
+    """What a text is made of: the checks, and whether the sum of K6 is partial."""
+    checks = for_every_reader(session, case_checks(session, run_id))
+    reasons = (f.reason for check in checks for f in check.findings)
+    partial = Reason.total_above_tolerance in reasons and left_out_of_sum(
+        session, session.get_one(WorkCase, case_id)
+    )
+    return checks, partial
+
+
 def explain_step(state: State) -> None:
     """Stores why the case waits, when that can be said. The route is committed.
 
@@ -131,18 +144,19 @@ def explain_step(state: State) -> None:
             if not run:
                 return
             run_id = run.id
-            checks = for_every_reader(session, case_checks(session, run_id))
-        explanation = explain(checks)
+            checks, partial = _to_tell(session, case_id, run_id)
+        explanation = explain(checks, partial)
         call: ReadingCall | None = None
-        if explanation and settings.EXPLANATION_BY_MODEL:
+        # The model is not told that a sum is partial, so it is not asked then
+        if explanation and settings.EXPLANATION_BY_MODEL and not partial:
             explanation, call = by_model(checks, explanation)
         with Session(engine) as session:
             run = _unexplained(session, case_id, lock=True)
             if not run:
                 return
             # New results came while the text was made: it is made again
-            if run.id != run_id or checks != for_every_reader(
-                session, case_checks(session, run_id)
+            if run.id != run_id or (checks, partial) != _to_tell(
+                session, case_id, run_id
             ):
                 continue
             # {} says that nothing can be said; NULL, that these results were not asked

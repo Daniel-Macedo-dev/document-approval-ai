@@ -24,9 +24,9 @@ A blank text gives `empty_text` alone. A text with more than 2000 characters, co
 
 ## What is written now
 
-Code writes the text, and the local model may write it in its place (see below). Every `fail` reason of K1, K2, K3, K6 and K7 has a sentence. The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text of code.
+Code writes the text, and the local model may write it in its place (see below). Every reason of a `fail` or a `cannot_check` has a sentence. The explanation of a case is `null` when every check passes, or when the guard refuses the text of code.
 
-The text is in Portuguese, with 2 to 4 sentences. The one of code takes its amounts from the findings, and it repeats no text of the document, such as a name, an item, a CNPJ or an order number. The policy codes and sections are those of the cited passages.
+The text is in Portuguese, with 2 to 4 sentences. The one of code takes its amounts, quantities, dates and line numbers from the findings, and it repeats no text of the document, such as a name, an item, a CNPJ, an order number or a contract number. The policy codes and sections are those of the cited passages.
 
 The rest of this section, up to "The model", is about the text of code.
 
@@ -41,9 +41,13 @@ With K6, which compares the charged sum with the maximum:
 - When K6 is the only reason: the charged sum, a sentence with the difference from the order total (not for an order of zero) and the rule.
 - With other reasons, three sentences: all the other facts by policy ("Pela POL-01, seções 2.1 e 3.1, …; …; pela POL-02, seção 2.2, …."), the charged sum alone, and the rule of K6.
 
-The facts of a policy are joined with "; ", and the same fact is written once. Several lines that differ, or several negative values, are said with no figure and no count. No sentence but the one of the charged sum compares.
+The facts of a policy are joined with "; ", and the same fact is written once. No sentence but the one of the charged sum compares: every other one says that two values differ. When more than one finding has one of these reasons, it is said with no figure and no count: a line that differs, a negative value, a quantity above the limit, a quantity of zero or less, a price above the contract, a contract not valid on the date (which then has no date).
 
-In a full run of the checks, not every sentence can show yet, because other checks then have a reason with no sentence. When K2 is not `pass`, K4 and K6 are `cannot_check`, so no case with a `fail` of K2 has a text. With no supplier of the case, as for a supplier that is not registered, K7 cannot be checked.
+**A sum of K4.** The sum of the quantities is left out, and only the limit is said, when a quantity may not be in it: a line of the document or of a case of the order is not read, a line of the document has a quantity of zero or less, not every page was read, or the document has more items than the limit.
+
+**A partial sum of K6.** K6 adds only the totals that can be read, of this invoice and of the earlier ones, and a `fail` does not say when one was left out. The step `explain` finds that out, from the order and the supplier of the case. The sentence is then "A soma cobrada no pedido é de no mínimo R$ X, acima do máximo de R$ Y." ("…, acima do total do pedido" for an order of zero), the sentence with the difference is left out, and the model is not asked.
+
+**What could not be checked.** With no answer of the ERP, no supplier or no valid order, the fact says what the check could not check: the supplier (K1), the order (K2), the quantity (K4), the price (K5), the total on the order (K6), the duplicate (K7), the due date (K8), or the contract (K8, when it cites POL-03). A case that was handed to a person without its checks says "a conferência não foi feita".
 
 Both reasons of K7, the same file and the same number, have one clause: "outro documento parece ser o mesmo". It names no other case, number, status or date. The stored text and its passages are the same for every reader, so they are made from what a sender who may not see the earlier case is shown:
 
@@ -64,11 +68,13 @@ The model's text is shown, with `source` `model` and the passages of the text of
 - the call takes more than 120 seconds;
 - with `MODEL_MODE=recorded`, there is no recorded answer.
 
+With a partial sum of K6 the model is not asked.
+
 Each text that is stored has the call that made it in `model_call`, with the step `explanation`. A call whose text is not stored, because the case was decided, the results changed or another worker stored first, leaves no row. The command that records the answers is in [DATA.md](DATA.md).
 
 ### Storing
 
-The step `explain` stores the text in `run.explanation`, after the checks and the route are committed. It makes the text with no lock on the case and no open transaction, so a slow model holds up no decision. It then locks the case and stores the text only if the case still waits, has no text yet and has the same findings; with other findings, the text is made again. The text is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped (SQL `NULL`: not asked for these results). The step then runs again, as it does when the job of a case was lost after the checks: the recovery job, which runs every 10 seconds, queues it. When nothing can be said, the step stores `{}`, the case shows `null`, and it is not asked again. A step that fails on every attempt also ends with `{}`.
+The step `explain` stores the text in `run.explanation`, after the checks and the route are committed. It makes the text with no lock on the case and no open transaction, so a slow model holds up no decision. It then locks the case and stores the text only if the case still waits, has no text yet, has the same findings and the sum of K6 is still partial or still whole; otherwise the text is made again. The screen reads the findings and the text in one statement, so it never shows the text of older findings. The text is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped (SQL `NULL`: not asked for these results). The step then runs again, as it does when the job of a case was lost after the checks: the recovery job, which runs every 10 seconds, queues it. When nothing can be said, the step stores `{}`, the case shows `null`, and it is not asked again. A step that fails on every attempt also ends with `{}`.
 
 The guard refuses "R$ 0,00" and a percent of 0,00%, so a zero amount and a percent that rounds to zero are left out. A total of zero is said as "o total da nota é nulo".
 
@@ -180,6 +186,22 @@ Some words that could say what happened to a case pass only about their subject:
 - "valor negativo" or "valores negativos";
 - "outro documento parece ser o mesmo". "parece" and "mesmo" are not words of the set on their own.
 
+The other facts of the text of code that need a word outside the set pass as whole phrases too:
+
+- "soma das quantidades", "quantidade é nula ou negativa";
+- "está fora da vigência do contrato", "as datas de início e fim da vigência estão invertidas";
+- "há um preço unitário nulo ou negativo", "prazo de pagamento é negativo";
+- "há um dado incerto", "falta um dado para a conferência", "falta o total de outra nota do pedido";
+- "a leitura do documento falhou", "há contratos com dados que diferem", "o documento cita vários vencimentos", "o documento tem itens demais para a leitura completa", "falta o contrato que o aditivo cita";
+- "soma cobrada no pedido é de no mínimo", only before `R$`.
+
+Some facts of the text of code hold "não" or "sem", which would have every phrase of the sentence read word by word. These are taken out first, and only as a whole clause: at the start of the sentence or after ";" or ",", and ending at ";" or at the end.
+
+- "sem resposta do ERP, não foi possível conferir o fornecedor", and the same with "sem fornecedor identificado" or "sem um pedido válido", and with "o pedido", "a quantidade", "o preço", "o total no pedido", "a duplicidade", "o vencimento" or "o contrato";
+- "a conferência não foi feita", "o pedido não tem um item do documento";
+- "não há registro de entrega de um item", "não há preço de contrato para um item";
+- "há páginas que não foram lidas", "o fornecedor do documento está sem cadastro no ERP".
+
 Some other words pass only in a fixed place, such as "passa do total", "Vale a POL-03", "no dia", "antes do permitido" and "em primeiro lugar". A whole clause of a passage (split at `.`, `:` and `;`) may be said too; if the sentence names a policy, only a clause of that policy. A phrase or a clause is read word by word when "não", "nem", "nenhum", "nenhuma" or "?" stands anywhere outside it in the same sentence; for "um aprovador vai decidir", anywhere in the text.
 
 Some sentences are refused even when their words are listed: "não", "nem", "nenhum", "nenhuma" or "sem" before "diferença", "acima", "maior", "cobra", "soma", or a form of "mudar" followed by "preço", "preços", "total" or "valor"; "não muda" (also with "nem" or "sem") right after "preço", "preços", "total" or "valor", with or without "do" or "da" and one word between ("o total do pedido não muda"), also "nenhum preço muda"; "diferença" with `0` in the same sentence; "diferença" followed by "nenhum" or "nenhuma"; "está" or "estão" followed by "com", "no", "na" or "em"; an amount written as `R$ 0` or `R$ 0,00`; and a sentence that ends in "não" or "não há". Quotes and allowed phrases or clauses are not read for this.
@@ -197,7 +219,7 @@ Judged only when no other rule is broken, sentence by sentence, outside the quot
 | `line_total_differs` | the total of the item is above or below, as the found and expected values say |
 | `total_differs` | the total is above or below the sum, as the found and expected values say |
 
-No other reason has a comparison, and "depois", "até", "the same as" and changes are never accepted. The whole sentence must match one closed shape (`SHAPES` in `vocabulary.py`): an optional "se" or "por isso,", the subject, the direction, what it is compared with and an optional end about the person who decides. A value or code of the subject must be a found value of that finding, the amount after the verb and before the direction a difference value, and one after the direction an expected value (not a page, a line or what was already counted). A number of days is only such an amount. A shape that does not match is refused, so "a diferença" as the subject, superlatives and two comparisons in one sentence are.
+No other reason has a comparison, and "depois", "até", "the same as" and changes are never accepted. The whole sentence must match one closed shape (`SHAPES` in `vocabulary.py`): an optional "se" or "por isso,", the subject, the direction, what it is compared with and an optional end about the person who decides. A value or code of the subject must be a found value of that finding, the amount after the verb and before the direction a difference value, and one after the direction an expected value (not a page, a line or what was already counted). A number of days is only such an amount. The charged sum of K6, and no other subject, may be said "é de no mínimo". A shape that does not match is refused, so "a diferença" as the subject, superlatives and two comparisons in one sentence are.
 
 ## Statements, links and language
 

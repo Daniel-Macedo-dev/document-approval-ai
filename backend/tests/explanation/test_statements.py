@@ -635,6 +635,80 @@ def test_the_wording_of_the_text_of_code_passes(text: str) -> None:
 @pytest.mark.parametrize(
     "text",
     [
+        # Each phrase for the reasons of K4, K5, K8 and of what cannot be checked
+        "A soma das quantidades de um item difere do limite.",
+        "A quantidade é nula ou negativa.",
+        "A data da nota está fora da vigência do contrato.",
+        "As datas de início e fim da vigência estão invertidas.",
+        "Há um preço unitário nulo ou negativo.",
+        "O prazo de pagamento é negativo.",
+        "Há um dado incerto em outro documento do pedido.",
+        "Falta um dado para a conferência.",
+        "Falta o total de outra nota do pedido.",
+        "A leitura do documento falhou.",
+        "Há contratos com dados que diferem.",
+        "O documento cita vários vencimentos.",
+        "O documento tem itens demais para a leitura completa.",
+        "Falta o contrato que o aditivo cita.",
+        # Each whole clause with "não" or "sem"
+        "Sem resposta do ERP, não foi possível conferir o fornecedor.",
+        "Sem resposta do ERP, não foi possível conferir o pedido.",
+        "Sem fornecedor identificado, não foi possível conferir a duplicidade.",
+        "Sem fornecedor identificado, não foi possível conferir o contrato.",
+        "Sem um pedido válido, não foi possível conferir a quantidade.",
+        "Sem um pedido válido, não foi possível conferir o total no pedido.",
+        "Sem resposta do ERP, não foi possível conferir o preço.",
+        "Sem resposta do ERP, não foi possível conferir o vencimento.",
+        "A conferência não foi feita.",
+        "O pedido não tem um item do documento.",
+        "Não há registro de entrega de um item.",
+        "Não há preço de contrato para um item.",
+        "Há páginas que não foram lidas.",
+        # Such a clause takes nothing from what stands beside it
+        "O total da nota é nulo; a conferência não foi feita.",
+        "Há um dado incerto; há páginas que não foram lidas.",
+        "O fornecedor do documento está sem cadastro no ERP; a soma das quantidades "
+        "de um item difere do limite.",
+    ],
+)
+def test_the_wording_of_every_waiting_case_passes(text: str) -> None:
+    assert judge(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A word of a new phrase, said of something else
+        "O documento tem quantidades.",
+        "O documento tem vencimentos.",
+        "O documento tem dados.",
+        "O documento é incerto.",
+        "O documento falta.",
+        "O fornecedor está fora.",
+        "O preço é negativo.",
+        "O total é nulo.",
+        "A leitura é completa.",
+        "O documento tem itens demais.",
+        "O total é de no mínimo R$ 6.195,00.",
+        "A soma cobrada no pedido é de no mínimo.",
+        "O total da nota é de no mínimo R$ 6.195,00, acima do máximo de R$ 6.018,00.",
+        # Only the whole clause passes, and only about what a check can check
+        "Não foi possível conferir o fornecedor.",
+        "Sem resposta do ERP, não foi possível conferir o documento.",
+        "Não há a soma das quantidades de um item.",
+        "O pedido não tem um item do documento acima.",
+        # A "não" outside such a clause still reads each phrase word by word
+        "Não é o total, a conferência não foi feita; outro documento parece ser o "
+        "mesmo.",
+    ],
+)
+def test_a_new_phrase_opens_nothing_else(text: str) -> None:
+    assert judge(text) == APPROVAL
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         # The words of a phrase, said of something else
         "O documento foi cancelado.",
         "O pedido está cancelado.",
