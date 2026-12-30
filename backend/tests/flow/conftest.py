@@ -4,6 +4,7 @@ import faulthandler
 import os
 import uuid
 from collections.abc import Generator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -75,6 +76,13 @@ def erp_url(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> 
     # where nothing listens: for it the ERP is unavailable
     url = URL if "erp" in request.fixturenames else "http://127.0.0.1:1/mcp"
     monkeypatch.setattr(settings, "ERP_URL", url)
+
+
+@pytest.fixture
+def files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """An empty folder for the stored files."""
+    monkeypatch.setattr(settings, "FILES_DIR", tmp_path)
+    return tmp_path
 
 
 @pytest.fixture

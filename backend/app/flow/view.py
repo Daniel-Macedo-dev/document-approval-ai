@@ -12,6 +12,7 @@ from sqlmodel import Session, col, select
 
 from app.decisions.rules import allowed_actions, only_sent_by, visible
 from app.flow import erp
+from app.flow.layout import shown_columns
 from app.flow.store import stored_reading
 from app.models import (
     CheckResult,
@@ -37,7 +38,7 @@ from app.schemas.cases import (
     Passage,
     Person,
 )
-from app.statuses import CaseStatus, Finding, Reason, Rule
+from app.statuses import CaseStatus, DocumentType, Finding, Reason, Rule
 
 logger = logging.getLogger(__name__)
 # Not part of what was seen: they depend on the person or on the ERP answering
@@ -165,12 +166,18 @@ def _hide_cases_of_others(session: Session, view: Case, user: User) -> None:
 
 
 def case_view(session: Session, case: WorkCase, user: User) -> Case:
-    """The case from the database alone, with the fingerprint of what it shows."""
+    """The case from the database and, for a delivery sheet, its stored file, with
+    the fingerprint of what it shows. The ERP is not asked.
+    """
     document = session.get_one(Document, case.document_id)
     sender = session.get_one(User, document.uploaded_by)
     reading = stored_reading(session, case, document)
     run = session.get(Run, case.current_run_id) if case.current_run_id else None
     checks, told = _checks_and_text(session, case.current_run_id)
+    sheet_columns = None
+    if document.type == DocumentType.delivery_sheet:
+        supplier = case.supplier_cnpj or ""
+        sheet_columns = shown_columns(session, document.fingerprint, supplier)
     view = Case(
         id=case.id,
         status=case.status,
@@ -187,7 +194,7 @@ def case_view(session: Session, case: WorkCase, user: User) -> Case:
         explanation=Explanation.model_validate(told) if told else None,
         run=CaseRun.model_validate(run, from_attributes=True) if run else None,
         payable=None,
-        sheet_columns=None,
+        sheet_columns=sheet_columns,
         seen_fingerprint="",
         allowed_actions=[],
     )

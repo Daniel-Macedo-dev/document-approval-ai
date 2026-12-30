@@ -268,6 +268,30 @@ def test_a_second_row_that_is_not_read_leaves_no_fingerprint(
     assert header.header_fingerprint == ""
 
 
+@pytest.mark.parametrize(("first", "second"), [("Pedida", 2026), (1, 2)])
+def test_a_second_row_with_numbers_never_makes_two_orders_look_alike(
+    first: Any, second: Any
+) -> None:
+    def fingerprint(*titles: Any) -> str:
+        rows = [
+            ["Código", "Descrição", "Quantidade", None],
+            [None, None, *titles],
+            ["P-1", "Tubo", 100, 60],
+        ]
+        return merged_header(rows, "C1:D1").header_fingerprint
+
+    assert (fingerprint(first, second), fingerprint(second, first)) == ("", "")
+
+
+def test_a_line_of_the_table_under_a_merged_title_keeps_the_fingerprint() -> None:
+    header = merged_header(
+        [["Código", "Descrição", "Quantidade", None], [7001, "Tubo", 100, 60]],
+        "C1:D1",
+    )
+
+    assert header.header_fingerprint != ""
+
+
 def test_every_labelled_sheet_has_a_fingerprint_to_reuse() -> None:
     found = [read_header(documents.path(name).read_bytes()) for name in NAMES]
 
@@ -469,11 +493,37 @@ def test_the_fingerprint_is_made_of_the_column_titles_only() -> None:
     ids=["changed", "added", "swapped", "moved"],
 )
 def test_another_column_title_gives_another_fingerprint(titles: list[Any]) -> None:
-    first = header_of(TITLES, ["P-1", "Tubo", 5])
+    line: list[Any] = ["P-1", "Tubo", 5]
+    first = header_of(TITLES, line)
 
-    other = header_of(titles, ["P-1", "Tubo", 5])
+    # Moved titles take their line with them
+    other = header_of(titles, [None, *line] if titles[0] is None else line)
 
     assert other.header_fingerprint not in ("", first.header_fingerprint)
+
+
+@pytest.mark.parametrize("above", [["Pedido", "Entrega"], ["Entrega", "Pedido"]])
+def test_two_equal_titles_leave_no_fingerprint(above: list[str]) -> None:
+    header = header_of(
+        [None, None, *above],
+        ["Código", "Descrição", "Qtde", "Qtde"],
+        ["P-1", "Tubo", 100, 60],
+    )
+
+    assert header.header_fingerprint == ""
+
+
+@pytest.mark.parametrize("below", [["Pedida", "Entregue"], ["Entregue", "Pedida"]])
+def test_a_column_with_no_title_beside_a_quantity_leaves_no_fingerprint(
+    below: list[str],
+) -> None:
+    header = header_of(
+        ["Código", "Descrição", "Quantidade"],
+        [None, None, *below],
+        ["P-1", "Tubo", 100, 60],
+    )
+
+    assert header.header_fingerprint == ""
 
 
 def test_sheets_of_one_header_share_a_fingerprint_and_a_changed_one_does_not() -> None:

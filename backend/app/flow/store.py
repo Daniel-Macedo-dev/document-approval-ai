@@ -49,6 +49,12 @@ GIVEN_UP: dict[Rule, tuple[str, str]] = {
 }
 
 
+def _add_fields(session: Session, run_id: uuid.UUID, fields: list[ReadField]) -> None:
+    for field in fields:
+        rest = field.model_dump(exclude={"name"})
+        session.add(ExtractedField(run_id=run_id, field=field.name, **rest))
+
+
 def save_reading(
     session: Session,
     case: WorkCase,
@@ -68,9 +74,7 @@ def save_reading(
     )
     session.add(run)
     session.flush()
-    for field in reading.fields:
-        rest = field.model_dump(exclude={"name"})
-        session.add(ExtractedField(run_id=run.id, field=field.name, **rest))
+    _add_fields(session, run.id, reading.fields)
     for made in reading.model_calls:
         session.add(ModelCall(run_id=run.id, cost=Decimal(0), **made.model_dump()))
     case.current_run_id = run.id
@@ -150,6 +154,31 @@ def save_checks(
         session.exec(update(Run).where(col(Run.id) == run_id).values(explanation=None))
 
 
+def _store_checked_lines(
+    session: Session, case: WorkCase, run_id: uuid.UUID, reading: Reading
+) -> None:
+    """Puts the lines that were checked in place of those read with other columns,
+    so that the screen shows what was checked.
+    """
+    document = session.get_one(Document, case.document_id)
+    run = session.get_one(Run, run_id)
+    run.status, document.pages_read = reading.status, reading.pages_read
+    session.add_all([run, document])
+    query = select(ExtractedField).where(
+        ExtractedField.run_id == run_id,
+        col(ExtractedField.field).startswith("lines."),
+    )
+    rows = session.exec(query).all()
+    checked = [f for f in reading.fields if f.name.startswith("lines.")]
+    stored = as_reading(document, run, rows).fields
+    if {f.name: f for f in stored} == {f.name: f for f in checked}:
+        return
+    for row in rows:
+        session.delete(row)
+    session.flush()
+    _add_fields(session, run_id, checked)
+
+
 def record_checks(
     session: Session,
     case: WorkCase,
@@ -159,6 +188,9 @@ def record_checks(
     """Saves the results, copies the values to the case and gives it its route."""
     assert case.current_run_id
     save_checks(session, case.current_run_id, outputs)
+    # After save_checks, which locks the case
+    if facts.type == DocumentType.delivery_sheet and facts.columns_confirmed:
+        _store_checked_lines(session, case, case.current_run_id, facts.reading)
     case.supplier_cnpj = facts.supplier.cnpj if facts.supplier else None
     case.order_number = read(facts.reading, "order_number", as_number)[0]
     case.total = read(facts.reading, "total", as_decimal)[0]
