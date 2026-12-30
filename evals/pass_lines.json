@@ -30,20 +30,110 @@
     },
     "contract": {
       "measured": false,
+      "documents": 18,
       "lines": {
         "critical_fields": {
           "title": "Critical fields exactly right: supplier, order, number, total, date, contract price, validity",
           "at_least_percent": 95,
+          "measured": false
+        },
+        "check_fields": {
+          "title": "Fields that a check uses, published with no mark",
+          "measured": false
+        },
+        "all_fields": {
+          "title": "All fields",
+          "at_least_percent": 90,
+          "measured": false
+        },
+        "silent_values": {
+          "title": "Wrong values with no sign of doubt, published one by one with the check that stops each",
+          "measured": false
+        },
+        "seconds": {
+          "title": "Seconds for each document: median and slowest 5%, published",
+          "measured": false
+        },
+        "planted_faults_sent_as_consistent": {
+          "title": "Documents with a planted fault sent on as consistent",
+          "at_most": 0,
+          "measured": false
+        },
+        "good_documents_sent_to_a_person": {
+          "title": "Good documents sent to a person without need",
+          "at_most_percent": 20,
           "measured": false
         }
       }
     },
     "sheet": {
       "measured": false,
+      "documents": 15,
       "lines": {
         "critical_fields": {
           "title": "Critical fields exactly right: supplier, order, number, total, date, contract price, validity",
           "at_least_percent": 95,
+          "measured": false
+        },
+        "check_fields": {
+          "title": "Fields that a check uses, published with no mark",
+          "measured": false
+        },
+        "all_fields": {
+          "title": "All fields",
+          "at_least_percent": 90,
+          "measured": false
+        },
+        "silent_values": {
+          "title": "Wrong values with no sign of doubt, published one by one with the check that stops each",
+          "measured": false
+        },
+        "seconds": {
+          "title": "Seconds for each document: median and slowest 5%, published",
+          "measured": false
+        },
+        "planted_faults_sent_as_consistent": {
+          "title": "Documents with a planted fault sent on as consistent",
+          "at_most": 0,
+          "measured": false
+        },
+        "good_documents_sent_to_a_person": {
+          "title": "Good documents sent to a person without need",
+          "at_most_percent": 20,
+          "measured": false
+        }
+      }
+    },
+    "sheet_as_it_arrives": {
+      "measured": false,
+      "documents": 15,
+      "lines": {
+        "critical_fields": {
+          "title": "Critical fields exactly right: supplier, order, number, total, date, contract price, validity",
+          "measured": false
+        },
+        "check_fields": {
+          "title": "Fields that a check uses, published with no mark",
+          "measured": false
+        },
+        "all_fields": {
+          "title": "All fields",
+          "measured": false
+        },
+        "silent_values": {
+          "title": "Wrong values with no sign of doubt, published one by one with the check that stops each",
+          "measured": false
+        },
+        "seconds": {
+          "title": "Seconds for each document: median and slowest 5%, published",
+          "measured": false
+        },
+        "planted_faults_sent_as_consistent": {
+          "title": "Documents with a planted fault sent on as consistent",
+          "measured": false
+        },
+        "good_documents_sent_to_a_person": {
+          "title": "Good documents sent to a person without need",
           "measured": false
         }
       }

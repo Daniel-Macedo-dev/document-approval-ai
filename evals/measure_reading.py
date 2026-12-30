@@ -29,7 +29,7 @@ CRITICAL = (
     "issue_date",
     "total",
 )
-# The fields of a contract that are read so far: only these are compared
+# The header fields of a contract, the only ones that this command compares
 CONTRACT_FIELDS = (
     "number",
     "supplier_name",

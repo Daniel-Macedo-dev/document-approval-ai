@@ -16,10 +16,12 @@ It scores the saved model answers of the documents against their truth files, an
 
 - `met` or `missed`: a measured line with a mark;
 - `published`: a measured line with no mark;
-- `not measured`: nothing was measured, so it never counts as passed;
+- `not measured`: a line that is not measured, so it never counts as passed. A line of a [kind that is not measured](#contracts-and-delivery-sheets) still shows its numbers;
 - `none measured`: only for the wrong values with no sign of doubt, when there is no such value. The line has no number and it does not say that the reading has no error.
 
-A mark is `at_least_percent`, `at_least` (with `of`, the number that must have been counted), `at_most` or `at_most_percent`. They are compared as whole numbers, so nothing is rounded up to a mark.
+A mark is `at_least_percent`, `at_least` (with `of`, the number that must have been counted), `at_most` or `at_most_percent`. They are compared as whole numbers, so nothing is rounded up to a mark. The result holds the marks of each line under `marks`, measured or not, so a loosened mark differs from the [accepted result](#the-accepted-result).
+
+A key that stands twice in one object of `pass_lines.json` is refused: the command names it, exits with 1 and leaves no result.
 
 A line is never met about less than it should measure:
 
@@ -39,15 +41,33 @@ No misses is not proof of no errors. With zero misses, at 95% confidence, 0 of 2
 - **All fields:** also the supplier name and the descriptions.
 - **Wrong values with no sign of doubt:** listed one by one, each with the checks that stop it before an approval. See [The check that stops a wrong value](#the-check-that-stops-a-wrong-value).
 - **Seconds:** the median and the slowest 5% (95th percentile, nearest rank) of the model time saved with each answer. It is not the time of this run.
-- **Documents with a planted fault sent on as consistent:** of the documents whose truth file has a planted fault, those that the checks send on to approval. Each one is named with its faults.
+- **Documents with a planted fault sent on as consistent:** of the documents whose truth file has a planted fault, those that the checks send on to approval. Each one is named with its faults. A document whose only planted fault is `hidden_text` and whose expected route is `waiting_approval` counts as one with no planted fault, as hidden text changes no check.
 - **Good documents sent to a person without need:** of the documents with no planted fault, those not sent on. Each one is named with the checks that did not pass, with the status of its reading when it did not finish, or with its problems.
+
+## Contracts and delivery sheets
+
+They are scored from the saved answers like the invoices, but their lines of `pass_lines.json` are marked as not measured. Their numbers are computed, printed and written to the result with the status `not measured`, and they never change the exit code by themselves. The same holds for their problems, a wrong number of documents included: they are listed in the result under their kind, not with the problems that fail the run. The lines that are not of one kind count the measured kinds only. A mistake in `pass_lines.json`, such as an unknown key, still fails. The misses of these kinds are in the result file and are not printed. A change of their numbers still differs from the accepted result.
+
+| Kind | What is scored |
+|---|---|
+| `contract` | the contracts and amendments of `data/contracts` |
+| `sheet` | the delivery sheets after a person confirms the columns: what the pass lines will count |
+| `sheet_as_it_arrives` | the same sheets as the reading gives them before that, published beside with no mark |
+
+**Contracts.** The reader is the one of the product, and every field of the truth file is scored. It does not read the clause of a price line yet, so each clause counts as not right. The critical fields are the number, supplier name and CNPJ, recipient CNPJ, validity dates, payment term and the unit price of each line. No code reads an amendment yet: it is a problem of the document, and all its fields count as not right.
+
+**Delivery sheets.** `sheet` takes the fields above the table from the reading of the file as it arrives, which may ask the model for the supplier name, and the lines from the columns of the truth file. The checks are told that the columns were confirmed. `sheet_as_it_arrives` takes the reading as it is, which can be `model_error`, and the checks are told that the columns were not confirmed. The K4 check does not read this yet, so it shows what the checks do today. The critical fields are the supplier name and CNPJ, order number, sheet number and delivery date.
+
+No sheet has a saved answer for the supplier name yet. Each one is named with this problem. When it is the only problem of a sheet, the fields that code reads are still scored, and the name is not right. As for every document with a problem, it is never right in the lines about where documents go.
+
+The seconds count only the calls whose answer was saved. A document with none gives no time.
 
 ## Where a document goes
 
 The reading of a document is the one the product makes from the saved answer. Its own truth file gives its type, says whether it has a planted fault and what a correct reading gives. Only the type is used to run the checks that send it. The second run that names [the check that stops a wrong value](#the-check-that-stops-a-wrong-value) also uses the truth of that one field.
 
 - The documents before it are those of `data/reference/arrival.json`, with their truth files and the statuses listed there.
-- The supplier, the order, the receipts and the payables are asked for with the values of the reading, as the product asks the ERP, and answered from `data/reference`. The payables are those of the earlier invoices that are `posted`.
+- The supplier, the order, the receipts and the payables are asked for with the values of the reading, as the product asks the ERP, and answered from `data/reference`. A delivery sheet with no CNPJ asks for its supplier by name. Payables are asked for an invoice only, and are those of the earlier invoices that are `posted`.
 - The contract terms are those of the supplier found.
 - The checks of the product run on all of this. As in the product, a document is consistent only when its reading finished and every check of its type passes.
 
@@ -64,7 +84,7 @@ The result and the printed summary give the names of these checks, or `none`. `n
 - **Right:** `found`, with the value and page of the truth file, or `missing` where the truth file has none.
 - **Unclear:** the reading shows the value as doubtful, for a person to look at. It is not right.
 - **Silent:** a value that is wrong, or left out, with no sign of doubt.
-- **Problem:** something that is not a reading of a saved answer, such as a missing or damaged answer, truth file or PDF, an unknown status or field state, checks that could not run, or a truth file whose `planted_faults` and `expected_route` disagree (there are faults exactly when the route is `waiting_review`). It is named with its document, all fields of that document count as unclear, and the command fails. Such a document is never consistent and never right, and a good one is also a miss. If its truth file cannot be read, or disagrees with itself in this way, it is not known whether it has a fault, so it is in neither count of documents.
+- **Problem:** something that is not a reading of a saved answer, such as a missing or damaged answer, truth file, PDF or workbook, an unknown status or field state, checks that could not run, or a truth file whose `planted_faults` and `expected_route` disagree (there are faults exactly when the route is `waiting_review`, a lone `hidden_text` aside). It is named with its document, all fields of that document count as unclear, and the command fails (see [Contracts and delivery sheets](#contracts-and-delivery-sheets) for the kinds that are not measured). Such a document is never consistent and never right, and a good one is also a miss. If its truth file cannot be read, or disagrees with itself in this way, it is not known whether it has a fault, so it is in neither count of documents.
 
 A saved answer that was cut or does not match the schema is a normal reading with nothing right, not a problem.
 
@@ -86,7 +106,7 @@ The fingerprints are SHA-256 digests of what a result comes from:
 
 | Fingerprint | Of what | Compared |
 |---|---|---|
-| `prompts` | the rules, the question, the prompt version and the schema of the answer | yes |
+| `prompts` | the rules, the question, the prompt version and the schema of the answer, for invoices and contracts | yes |
 | `model` | the model name and its options | yes |
 | `reading_code` | `backend/app/reading` and `backend/app/truth.py` | no |
 | `check_code` | `backend/app/checks`, `flow/facts.py`, `flow/store.py`, `statuses.py` and `initial_data.py` | no |
@@ -110,9 +130,9 @@ The command never writes `evals/accepted.json`.
 
 1. Add one entry to `KINDS` in `evals/evaluate.py`: how to list its documents, how to measure one and its folder in `arrival.json`.
 2. Add its lines and its number of `documents` to `evals/pass_lines.json` and mark them as measured.
-3. Teach `evals/route.py` to send it: today it gathers the facts of an invoice only.
+3. Make sure that `evals/route.py` gathers the facts that its checks need.
 
 ## Not measured yet
 
-- contracts and delivery sheets;
+- contracts and delivery sheets: their numbers are [published](#contracts-and-delivery-sheets) and hold no pass line;
 - the policy questions, the quoted text and the numbers of the explanation.
