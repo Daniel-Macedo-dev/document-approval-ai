@@ -507,6 +507,30 @@ export const approvedAs = (status: "approved" | "posted"): Case => ({
       : null,
 })
 
+// The person on screen is an approver
+export const toDecide: Case = {
+  ...toApprove,
+  allowed_actions: ["approve", "reject", "send_back"],
+}
+
+// The person on screen is the reviewer of the blocked invoice
+export const toReview: Case = {
+  ...blocked,
+  allowed_actions: ["reject", "send_back", "pass_to_approver"],
+  seen_fingerprint: "seen-1",
+}
+
+/** A case as the server answers it after a decision. */
+export const decidedAs = (
+  from: Case,
+  status: "rejected" | "sent_back" | "waiting_approval",
+): Case => ({
+  ...from,
+  status,
+  allowed_actions: [],
+  seen_fingerprint: "seen-decided",
+})
+
 /**
  * Like serve, for a case that changes: it answers what `now` holds at the time of
  * the request. The decisions are answered by `decide`, and kept in `sent`.

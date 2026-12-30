@@ -22,3 +22,10 @@ export const fullNameField = () =>
 
 export const confirmField = () =>
   z.string().min(1, { error: () => t("validation.confirmRequired") })
+
+// Why a document is sent back, rejected or passed on: spaces are no reason
+export const reasonField = () =>
+  z
+    .string()
+    .trim()
+    .min(1, { error: () => t("validation.reasonRequired") })

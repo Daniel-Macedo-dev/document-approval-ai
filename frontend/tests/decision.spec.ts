@@ -3,17 +3,31 @@ import { expect, type Page, test } from "@playwright/test"
 
 import type { Case } from "../src/client"
 import {
-  answers,
   approvedAs,
   changed,
+  decidedAs,
   serveDecisions,
   toApprove,
+  toDecide,
+  toReview,
 } from "./answers/cases"
 import { queueUrl, row } from "./answers/queue"
 
-const approve = (page: Page) =>
-  page.getByRole("button", { name: "Aprovar", exact: true })
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true })
+const approve = (page: Page) => button(page, "Aprovar")
 const bar = (page: Page) => page.getByRole("region", { name: "Decisão" })
+const dialog = (page: Page) => page.getByRole("dialog")
+const reason = (page: Page) => dialog(page).getByLabel("Motivo")
+// The button of the dialog that sends the action
+const confirm = (page: Page, action: string) =>
+  dialog(page).getByRole("button", { name: action, exact: true })
+
+const sendWith = async (page: Page, action: string, why: string) => {
+  await button(page, action).click()
+  await reason(page).fill(why)
+  await confirm(page, action).click()
+}
 
 const open = async (page: Page, answer: Case) => {
   await page.goto(`/cases/${answer.id}`)
@@ -48,12 +62,146 @@ test("The button is there only when the answer allows the approval", async ({
       .map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`),
   ).toEqual([])
 
-  // An action this screen does not have, on a case that waits for approval
+  // The other actions, without the approval
   now.answer = { ...toApprove, allowed_actions: ["reject", "send_back"] }
   await page.reload()
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(button(page, "Rejeitar")).toBeVisible()
+  await expect(button(page, "Devolver")).toBeVisible()
+  await expect(approve(page)).toHaveCount(0)
+
+  now.answer = { ...toApprove, allowed_actions: [] }
+  await page.reload()
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("000819")
   await expect(approve(page)).toHaveCount(0)
   await expect(bar(page)).toHaveCount(0)
+})
+
+test("A reason is needed, and one confirmation sends one request", async ({
+  page,
+}) => {
+  const { wait, release } = held()
+  const now = { answer: toDecide }
+  const sent = await serveDecisions(page, now, async (route) => {
+    await wait
+    now.answer = decidedAs(toDecide, "rejected")
+    await route.fulfill({ json: now.answer })
+  })
+  await open(page, toDecide)
+
+  await button(page, "Rejeitar").click()
+  await expect(dialog(page)).toHaveAccessibleName(
+    "Rejeitar: Nota fiscal 000819",
+  )
+  await confirm(page, "Rejeitar").click()
+  await expect(dialog(page)).toContainText("O motivo é obrigatório")
+  await reason(page).fill("   ")
+  await confirm(page, "Rejeitar").click()
+  await expect(dialog(page)).toContainText("O motivo é obrigatório")
+  await page.keyboard.press("Escape")
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(button(page, "Rejeitar")).toBeFocused()
+  expect(sent).toEqual([])
+
+  await button(page, "Rejeitar").press("Enter")
+  await reason(page).fill("  Valor acima do pedido  ")
+  await confirm(page, "Rejeitar").dblclick()
+  const busy = button(page, "Enviando…")
+  await expect(busy).toBeFocused()
+  await expect(approve(page)).toHaveAttribute("aria-disabled", "true")
+  await busy.press("Enter")
+  await expect(dialog(page)).toHaveCount(0)
+
+  release()
+  await expect(bar(page)).toContainText("Rejeição registrada.")
+  await expect(bar(page).getByRole("button")).toHaveCount(0)
+  await expect(bar(page).getByRole("status")).toBeFocused()
+  await expect(bar(page)).not.toContainText("Os dados mudaram")
+  expect(sent).toEqual([
+    {
+      action: "reject",
+      reason: "Valor acima do pedido",
+      seen_fingerprint: "seen-1",
+    },
+  ])
+})
+
+test("Changed data keeps the reason, and the next request is of what is shown", async ({
+  page,
+}) => {
+  const now = { answer: toDecide }
+  const sent = await serveDecisions(page, now, (route, sent) => {
+    if (sent.length > 1) {
+      now.answer = decidedAs(toDecide, "sent_back")
+      return route.fulfill({ json: now.answer })
+    }
+    now.answer = { ...changed, allowed_actions: toDecide.allowed_actions }
+    return route.fulfill({
+      status: 403,
+      json: { code: "data_changed", detail: "Invented" },
+    })
+  })
+  await open(page, toDecide)
+
+  await sendWith(page, "Devolver", "Falta o pedido")
+  await expect(bar(page)).toContainText(
+    "Os dados mudaram. Confira os novos valores",
+  )
+  await expect(bar(page)).toContainText(/6\.000,00/)
+  await button(page, "Devolver").click()
+  await expect(reason(page)).toHaveValue("Falta o pedido")
+  await confirm(page, "Devolver").click()
+  await expect(bar(page)).toContainText("Devolução registrada.")
+  expect(sent.map((body) => [body.reason, body.seen_fingerprint])).toEqual([
+    ["Falta o pedido", "seen-1"],
+    ["Falta o pedido", "seen-2"],
+  ])
+})
+
+test("A case that another person decided first offers nothing more", async ({
+  page,
+}) => {
+  const now = { answer: toDecide }
+  await serveDecisions(page, now, (route) => {
+    now.answer = decidedAs(toDecide, "rejected")
+    return route.fulfill({
+      status: 403,
+      json: { code: "wrong_status", detail: "Invented" },
+    })
+  })
+  await open(page, toDecide)
+
+  await sendWith(page, "Devolver", "Falta o pedido")
+  await expect(bar(page)).toContainText("O documento não está mais nesta etapa")
+  await expect(page.locator("main header")).toContainText("Rejeitado")
+  await expect(bar(page).getByRole("button")).toHaveCount(0)
+  await expect(bar(page)).not.toContainText("Os dados mudaram")
+})
+
+test("A reviewer passes the case on with a reason", async ({ page }) => {
+  const now = { answer: toReview }
+  const sent = await serveDecisions(page, now, (route) => {
+    now.answer = decidedAs(toReview, "waiting_approval")
+    return route.fulfill({ json: now.answer })
+  })
+  await open(page, toReview)
+  await expect(approve(page)).toHaveCount(0)
+
+  await sendWith(page, "Encaminhar ao aprovador", "Conferido com o fornecedor")
+  await expect(bar(page)).toContainText(
+    "Encaminhamento ao aprovador registrado.",
+  )
+  await expect(page.locator("main header")).toContainText(
+    "Aguardando aprovação",
+  )
+  await expect(bar(page).getByRole("button")).toHaveCount(0)
+  await expect(bar(page)).not.toContainText("Os dados mudaram")
+  expect(sent).toEqual([
+    {
+      action: "pass_to_approver",
+      reason: "Conferido com o fornecedor",
+      seen_fingerprint: "seen-1",
+    },
+  ])
 })
 
 test("One approval sends one request, at once and only once", async ({
@@ -417,20 +565,22 @@ test("On a phone the decision bar hides nothing that has the focus or is selecte
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 700 })
-  const now = {
-    answer: {
-      ...answers.blocked,
-      allowed_actions: ["approve" as const],
-    },
-  }
+  // Three buttons, the longest names: they take two rows
+  const now = { answer: toReview }
   await serveDecisions(page, now, (route) => route.abort())
   await open(page, now.answer)
-  await expect(approve(page)).toBeVisible()
+  const pass = button(page, "Encaminhar ao aprovador")
+  await expect(pass).toBeVisible()
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0)
 
   // The bar is in view already: the focus on its button moves nothing
-  await approve(page).focus()
+  await pass.focus()
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
-  await approve(page).blur()
+  await pass.blur()
 
   // How far the element reaches under the bar, in px
   const under = () =>

@@ -124,6 +124,7 @@
     "mismatch": "The passwords don't match",
     "passwordMax": "Password must be at most 128 characters",
     "passwordMin": "Password must be at least 8 characters",
-    "passwordRequired": "Password is required"
+    "passwordRequired": "Password is required",
+    "reasonRequired": "The reason is required"
   }
 }
