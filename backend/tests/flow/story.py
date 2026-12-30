@@ -61,8 +61,12 @@ def a_pdf() -> bytes:
 
 
 def sql(query: str, **values: object) -> list[tuple[Any, ...]]:
+    """A statement of the test itself, made as the owner of the database."""
     with Session(engine) as session:
         session.connection().execute(text("SET LOCAL lock_timeout = '10s'"))
+        # Where the flow tests run as the application, only the owner may
+        # TRUNCATE, or see what the other sessions wait for
+        session.connection().execute(text("SET LOCAL ROLE NONE"))
         result = session.connection().execute(text(query), values)
         rows = [tuple(row) for row in result] if result.returns_rows else []
         session.commit()

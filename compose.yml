@@ -7,12 +7,12 @@ x-app-environment: &app-environment
   SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is not set, see .env.example}
   FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER is not set, see .env.example}
   FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is not set, see .env.example}
-  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
+  # A user that owns nothing and cannot rewrite the record of changes
+  DATABASE_URL: postgresql://approval_app:${APP_DB_PASSWORD:?APP_DB_PASSWORD is not set, see .env.example}@db:5432/app
   FRONTEND_HOST: ${FRONTEND_HOST:-http://localhost:5173}
   # Empty means the default of app/core/config.py
   ERP_URL: ${ERP_URL:-}
   ERP_READ_KEY: ${ERP_READ_KEY:-}
-  ERP_WRITE_KEY: ${ERP_WRITE_KEY:-}
   BUYER_CNPJ: ${BUYER_CNPJ:-}
   OLLAMA_URL: ${OLLAMA_URL:-}
   MODEL_NAME: ${MODEL_NAME:-}
@@ -68,6 +68,8 @@ services:
         condition: service_healthy
     environment:
       ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?ERP_DB_PASSWORD is not set, see .env.example}
+      ERP_READ_KEY: ${ERP_READ_KEY:?ERP_READ_KEY is not set, see .env.example}
+      ERP_WRITE_KEY: ${ERP_WRITE_KEY:?ERP_WRITE_KEY is not set, see .env.example}
 
   prestart:
     build: *app-build
@@ -75,7 +77,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment: *app-environment
+    environment:
+      <<: *app-environment
+      # The owner of the database: it makes the tables and the user approval_app
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is not set, see .env.example}
 
   backend:
     build: *app-build
@@ -106,7 +112,10 @@ services:
         restart: true
       prestart:
         condition: service_completed_successfully
-    environment: *app-environment
+    # Only the worker writes to the ERP: it posts what a person approved
+    environment:
+      <<: *app-environment
+      ERP_WRITE_KEY: ${ERP_WRITE_KEY:-}
     volumes:
       - app-files:${FILES_DIR:-/app/files}
 

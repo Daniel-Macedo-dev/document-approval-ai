@@ -30,6 +30,7 @@ from tests.flow.story import (
 )
 from tests.flow.test_setup import state
 from tests.utils.erp import erp_database
+from tests.utils.scratch import APPLICATION, application_url
 
 BACKEND = Path(__file__).parents[2]
 # A killed worker is noticed after 30 s, and the periodic job runs every 10 s
@@ -49,10 +50,12 @@ class Workers:
         self.running: list[subprocess.Popen[bytes]] = []
 
     def start(self, **env: str) -> subprocess.Popen[bytes]:
+        # The worker logs in as in Compose; the test's own statements as the owner
+        url = application_url(str(settings.DATABASE_URL))
         worker = subprocess.Popen(
             [sys.executable, "-m", "tests.kill.worker"],
             cwd=BACKEND,
-            env={**os.environ, "MARKS": str(self.marks), **env},
+            env={**os.environ, "DATABASE_URL": url, "MARKS": str(self.marks), **env},
         )
         self.running.append(worker)
         return worker
@@ -135,6 +138,12 @@ def killed_at(
     has_status(case_id, "waiting_approval")
     approve(carla, case_id)
     wait_until(lambda: workers.reached(point) == 1, point)
+    logins = sql(
+        "SELECT count(*) > 0 FROM pg_stat_activity"
+        " WHERE datname = current_database() AND usename = :user",
+        user=APPLICATION,
+    )
+    assert logins == [(True,)], "the worker is not logged in as the application"
     workers.kill(worker)
     assert status(case_id) == "posting"
     return case_id
