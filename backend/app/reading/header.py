@@ -427,7 +427,16 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     )
     if grouped and not two and not any(c.isdigit() for x in below.values() for c in x):
         normal += [(c, [" ".join(_words(x))]) for c, x in sorted(below.items())]
+    # for the fingerprint alone: a number under a merged title may also be a title, as
+    # a year or 1 and 2, so only a row that is clearly a line of the table is not one
+    line = any(
+        _is_plain(cells[top + 1, column].value) for column in below.keys() - grouped
+    ) and not any(_names(below.get(column, "")) for column in grouped)
+    untold = not (two or line) and any(
+        below.keys() & set(group if counts(texts[column]) else group[1:])
+        for column, group in groups.items()
+    )
     # an unread second row of titles: nothing that a person confirmed may be reused
     digest = hashlib.sha256(json.dumps(normal).encode()).hexdigest()
-    fingerprint = "" if unread else digest
+    fingerprint = "" if untold else digest
     return Layout(header_rows, columns, fingerprint)

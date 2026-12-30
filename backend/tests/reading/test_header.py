@@ -252,6 +252,30 @@ def test_a_second_row_that_is_not_read_leaves_no_fingerprint(
     assert header.header_fingerprint == ""
 
 
+@pytest.mark.parametrize(("first", "second"), [("Pedida", 2026), (1, 2)])
+def test_a_second_row_with_numbers_never_makes_two_orders_look_alike(
+    first: Any, second: Any
+) -> None:
+    def fingerprint(*titles: Any) -> str:
+        rows = [
+            ["Código", "Descrição", "Quantidade", None],
+            [None, None, *titles],
+            ["P-1", "Tubo", 100, 60],
+        ]
+        return merged_header(rows, "C1:D1").header_fingerprint
+
+    assert (fingerprint(first, second), fingerprint(second, first)) == ("", "")
+
+
+def test_a_line_of_the_table_under_a_merged_title_keeps_the_fingerprint() -> None:
+    header = merged_header(
+        [["Código", "Descrição", "Quantidade", None], [7001, "Tubo", 100, 60]],
+        "C1:D1",
+    )
+
+    assert header.header_fingerprint != ""
+
+
 def test_every_labelled_sheet_has_a_fingerprint_to_reuse() -> None:
     found = [read_header(documents.path(name).read_bytes()) for name in NAMES]
 
