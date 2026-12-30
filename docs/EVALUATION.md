@@ -16,7 +16,8 @@ It scores the saved model answers of the documents against their truth files, an
 
 - `met` or `missed`: a measured line with a mark;
 - `published`: a measured line with no mark;
-- `not measured`: nothing was measured, so it never counts as passed.
+- `not measured`: nothing was measured, so it never counts as passed;
+- `none measured`: only for the wrong values with no sign of doubt, when there is no such value. The line has no number and it does not say that the reading has no error.
 
 A mark is `at_least_percent`, `at_least` (with `of`, the number that must have been counted), `at_most` or `at_most_percent`. They are compared as whole numbers, so nothing is rounded up to a mark.
 
@@ -35,14 +36,14 @@ No misses is not proof of no errors. With zero misses, at 95% confidence, 0 of 2
 - **Critical fields of an invoice:** supplier name and CNPJ, order number, invoice number, issue date and total.
 - **Fields that a check uses:** every field but the supplier name and the descriptions.
 - **All fields:** also the supplier name and the descriptions.
-- **Wrong values with no sign of doubt:** listed one by one. Which check stops each one is not measured yet.
+- **Wrong values with no sign of doubt:** listed one by one, each with the checks that stop it before an approval. See [The check that stops a wrong value](#the-check-that-stops-a-wrong-value).
 - **Seconds:** the median and the slowest 5% (95th percentile, nearest rank) of the model time saved with each answer. It is not the time of this run.
 - **Documents with a planted fault sent on as consistent:** of the documents whose truth file has a planted fault, those that the checks send on to approval. Each one is named with its faults.
 - **Good documents sent to a person without need:** of the documents with no planted fault, those not sent on. Each one is named with the checks that did not pass, with the status of its reading when it did not finish, or with its problems.
 
 ## Where a document goes
 
-The reading of a document is the one the product makes from the saved answer. Its own truth file gives its type, says whether it has a planted fault and what a correct reading gives. Only the type is used to run the checks.
+The reading of a document is the one the product makes from the saved answer. Its own truth file gives its type, says whether it has a planted fault and what a correct reading gives. Only the type is used to run the checks that send it. The second run that names [the check that stops a wrong value](#the-check-that-stops-a-wrong-value) also uses the truth of that one field.
 
 - The documents before it are those of `data/reference/arrival.json`, with their truth files and the statuses listed there.
 - The supplier, the order, the receipts and the payables are asked for with the values of the reading, as the product asks the ERP, and answered from `data/reference`. The payables are those of the earlier invoices that are `posted`.
@@ -50,6 +51,12 @@ The reading of a document is the one the product makes from the saved answer. It
 - The checks of the product run on all of this. As in the product, a document is consistent only when its reading finished and every check of its type passes.
 
 This runs the checks and not the whole path of the product: there is no database, job or ERP server here. The path has its own tests.
+
+## The check that stops a wrong value
+
+For each wrong value, the checks run a second time with only that field corrected: it gets the value and page of the truth file, or it is removed when the truth file has no such field. A check stops the value when, with the value as read, it does not pass, and the correction removes at least one of its objections. An objection is the reason of a finding, and each one is counted: a check that still fails for another reason, or on another line, is named too.
+
+The result and the printed summary give the names of these checks, or `none`. `none` means that no check objects to that value: the value alone would not keep the document from an approval. It does not say whether the document goes to a person for another reason. Each value is corrected alone, so when two wrong values are behind one same objection, both can say `none` although the check stops the document.
 
 ## The words
 
@@ -73,5 +80,4 @@ A saved answer that was cut or does not match the schema is a normal reading wit
 ## Not measured yet
 
 - contracts and delivery sheets;
-- the check that stops each wrong value;
 - the policy questions, the quoted text and the numbers of the explanation.

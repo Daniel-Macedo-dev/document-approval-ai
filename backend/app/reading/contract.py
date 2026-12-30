@@ -73,14 +73,40 @@ _NEXT = _LABEL.format("contratada|contratante")
 # The one form of a party, "LABEL: <name>, CNPJ <number>", in one sentence and before
 # any address. A line break may stand for the comma, and for any space
 _PARTY = re.compile(
-    r"\s*(?P<name>(?=[A-ZÀ-Þ0-9])"
+    r"\s*(?P<name>(?=[A-ZÀ-Þ])"
     rf"(?:(?!{_STOP}|(?i:com\s+sede)|{_CNPJ_WORD}|:)[\s\S]){{1,200}}?)"
-    rf"\s*[,\n\f]\s*CNPJ\s+(?P<cnpj>{_WRITTEN.pattern})(?![^\W_]|[.,/-]\d| \d)"
+    rf"\s*[,\n]\s*CNPJ\s+(?P<cnpj>{_WRITTEN.pattern})"
+    # nothing that goes on with it, and no second one, as in two columns
+    rf"(?![^\W_]|[.,/-]\d| \d|\s*(?:{_NAMED.pattern}))"
 )
-# The one form of the title, alone on its line
+_ENDING = r"(?<!\w)(?:(?i:ltda|eireli)|S[./]? ?A|ME|EPP)(?!\w)"  # of a company
+# What one company name does not hold: a digit, a word in small letters that joins
+# nothing, a street, or more than other endings after an ending
+_NOT_A_NAME = re.compile(
+    r"\d|\b(?!(?:de|da|do|das|dos|e)\b)[a-zß-öø-ÿ]"
+    r"|(?i:\b(?:rua|avenida|av|rodovia|estrada|travessa|praça|alameda)\b)"
+    rf"|{_ENDING}(?!(?:[\W_]*{_ENDING})*[\W_]*\Z)"
+)
+# The first place that speaks of a contract is the only one that may be its title
+_MENTION = re.compile(r"(?i:\bcontratos?\b)")
+# A contract named with a code, which may be wrapped to the next line. A date, an
+# amount of money or a CNPJ is none
+_CODED = re.compile(
+    rf"{_MENTION.pattern}(?:"
+    # a number right after it
+    r"(?:\s+(?i:de\s+fornecimento))?[\s:\u2013\u2014-]*\d+(?![\d/]|[.,]\d)"
+    r"|[\s\S]{0,40}?(?:"
+    r"\b(?!CNPJ)(?:[A-Z]{1,6}[-./]?|[A-Z]{2,6} )\d(?!\d?/\d)"  # CT-900, CT 900
+    r"|(?<![\d./-])\d+[/-]\d{4}(?![\d/-])"  # 45/2026
+    r"|[º°][.:]*\s*\d))"  # nº: 45
+)
+# What joins a number to more of it
+_JOINS = r"[-./\u00ad\u2010-\u2015\u2212]"
+# The one form of the title, alone on its line, and not going on in the next one
 _TITLE = re.compile(
     r"(?<![^\n\f\t])(?i:contrato[ \t]+de[ \t]+fornecimento[ \t]+n[º°])\.?[ \t]*"
-    r"(?P<number>(?=[^\s_]*\d)[^\s_]+)(?=[\n\f]|$)"
+    rf"(?P<number>(?=[^\s_]*\d)[^\s_]+)(?<!{_JOINS})(?=[\n\f]|$)"
+    rf"(?!\s*(?:{_JOINS}|\d+(?![^\n\f])))"
 )
 # Its label in any spelling, before a number or a line to fill in
 _TITLE_LABEL = re.compile(
@@ -97,7 +123,10 @@ def _title(text: str) -> _Shown:
     starts = {title.start() for title in titles}
     labels = list(_TITLE_LABEL.finditer(text))
     others = [m[0] for m in labels if m["number"] and m.start() not in starts]
-    return [(t["number"], t.start("number")) for t in titles], others, bool(labels)
+    if not (first := _MENTION.search(text)) or first.start() not in starts:
+        titles = []  # what stands further down is not the title of this contract
+    values = [(t["number"], t.start("number")) for t in titles]
+    return values, others, bool(labels or _CODED.search(text))
 
 
 def _party(role: str, text: str) -> tuple[_Shown, _Shown]:
@@ -111,7 +140,13 @@ def _party(role: str, text: str) -> tuple[_Shown, _Shown]:
         exact, sentence = label[0] == f"{role}:", label["sentence"]
         labelled |= exact
         named |= exact and bool(_NAMED.search(sentence))
-        if exact and (party := _PARTY.match(text, label.end())):
+        if (
+            exact
+            and (party := _PARTY.match(text, label.end()))
+            # one company name, on one page with its CNPJ
+            and "\f" not in party[0]
+            and not _NOT_A_NAME.search(party["name"])
+        ):
             names.append((party["name"], party.start("name")))
             cnpjs.append((party["cnpj"], party.start("cnpj")))
         # A line to sign and the heading of a list are no value
@@ -128,6 +163,14 @@ def _key(name: str, value: str) -> str:
     if name.endswith("_cnpj"):
         return re.sub(r"\D", "", value)
     return " ".join(normalize(value).split())
+
+
+def _unowned(shown: _Shown, other: _Shown, text: str) -> _Shown:
+    """Also named where the page writes a CNPJ that the other party's form does not."""
+    values, others, named = shown
+    theirs = {_key("_cnpj", value) for value, _ in other[0]}
+    rest = _CNPJ.sub(lambda m: "_" if _key("_cnpj", m[0]) in theirs else m[0], text)
+    return values, others, named or bool(_NUMBERED.search(rest))
 
 
 def _read(name: str, printed: str | None, shown: _Shown, text: Text) -> ReadField:
@@ -164,11 +207,12 @@ def _no_value(name: str) -> ReadField:
 
 def _locate(answer: ContractAnswer, text: Text) -> list[ReadField]:
     supplier_name, supplier_cnpj = _party("CONTRATADA", text.text)
+    recipient_cnpj = _party("CONTRATANTE", text.text)[1]
     shown = {
         "number": _title(text.text),
-        "supplier_name": supplier_name,
-        "supplier_cnpj": supplier_cnpj,
-        "recipient_cnpj": _party("CONTRATANTE", text.text)[1],
+        "supplier_name": _unowned(supplier_name, recipient_cnpj, text.text),
+        "supplier_cnpj": _unowned(supplier_cnpj, recipient_cnpj, text.text),
+        "recipient_cnpj": _unowned(recipient_cnpj, supplier_cnpj, text.text),
     }
     fields = []
     for name in FIELD_NAMES[DocumentType.contract].header:

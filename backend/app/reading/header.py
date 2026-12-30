@@ -83,7 +83,7 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", plain)
 
 
-def _key(text: str) -> str:
+def label_key(text: str) -> str:
     return " ".join(word for word in _words(text) if word not in _SKIPPED)
 
 
@@ -290,7 +290,7 @@ def search(cells: Mapping[At, Cell], merged: Any) -> Layout:
     orders = [
         column
         for column, lines in titles.items()
-        if _key(lines[-1]) in _ORDER_KEYS
+        if label_key(lines[-1]) in _ORDER_KEYS
         and any(_ORDER.fullmatch(str(value)) for value in under.get(column, []))
     ]
     # merged titles with no title below: rivals, but their columns are never proposed
