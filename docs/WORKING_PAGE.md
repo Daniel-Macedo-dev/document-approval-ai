@@ -60,7 +60,7 @@ The models define these tables, except `activity` and `transaction`, which come 
 | `user` | `email`, `full_name`, `hashed_password`, `is_active`, `created_at`, `role` (who is an administrator, and nothing else says it) and `approval_level` (1 or 2 for an approver, empty for the others) |
 | `document` | `fingerprint`, `type`, `file_name`, `uploaded_by`, `received_at`, `number`, `pages_received`, `pages_read` |
 | `work_case` | `document_id`, `status`, `current_run_id`, and `supplier_cnpj`, `order_number` (normalised) and `total`, copied from the current run when its checks end |
-| `run` | `case_id`, `model`, `prompt_version`, `started_at`, `finished_at`, `status` (`running`, `done`, `model_error`, `reading_error`), `hidden_text` (page and words), `explanation` (`text`, `source`: `model` or `code`, `passages`: the cited ones) |
+| `run` | `case_id`, `model`, `prompt_version`, `started_at`, `finished_at`, `status` (`running`, `done`, `model_error`, `reading_error`), `hidden_text` (page and words), `explanation` (`text`, `source`: `model` or `code`, `passages`: the cited ones; `{}` when nothing can be said) |
 | `extracted_field` | `run_id`, `field`, `original_text`, `value`, `page`, `state` (`found`, `missing`, `unclear`), `boxes` (PDF points) or `cell` (sheet) |
 | `contract_term` | `case_id`, `supplier_cnpj`, `contract_number`, `amendment_number` (0 = original), `item`, `max_price`, `valid_from`, `valid_until`, `payment_term_days`, `clause`, `page` |
 | `policy` | `code`, `version`, `title` |
