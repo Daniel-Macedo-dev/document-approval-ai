@@ -1,7 +1,8 @@
 """A delivery sheet, read by code from columns already named or proposed by code.
 
-A value always comes from its cell: no formula is run and no model is called. A
-hidden tab, row or column is hidden text and never a source.
+A value always comes from its cell: no formula is run. Only the supplier name may be
+asked of a model (`sheet_name.py`). A hidden tab, row or column is hidden text and
+never a source.
 """
 
 import asyncio
@@ -53,7 +54,7 @@ class ColumnNotFound(ValueError):
 class SheetHeader(BaseModel):
     """What code finds above the lines, and the columns it proposes."""
 
-    supplier_name: ReadField  # not read yet: always missing
+    supplier_name: ReadField  # code reads none: `read_sheet` asks the model
     number: ReadField
     order_number: ReadField
     delivered_on: ReadField
@@ -373,13 +374,20 @@ def _not_read(name: str) -> ReadField:
     )
 
 
-def _header(tabs: list[Tab]) -> SheetHeader:
-    """Of the first visible tab with a proposed quantity, or else with a header."""
+def _header(
+    tabs: list[Tab], picked: list[tuple[Tab, int]] | None = None
+) -> SheetHeader:
+    """Of the first visible tab with a proposed quantity, or else with a header.
+
+    `picked` receives that tab and its last header row.
+    """
     found = [(tab, search(tab.shown, tab.merged)) for tab in tabs if tab.visible]
     headed = [(tab, own) for tab, own in found if own.header_rows]
     counted = [(t, own) for t, own in headed if own.columns and own.columns.quantity]
     nothing = (Tab(1, False, {}, {}, set(), []), Layout([], None, ""))
     tab, best = next(iter(counted or headed), nothing)
+    if picked is not None:
+        picked.append((tab, max(best.header_rows, default=0)))
     number, order_number = (
         read_number(name, tab.shown, tab.merged, best, tab.page)
         for name in ("number", "order_number")
@@ -403,7 +411,11 @@ def read_header(content: bytes) -> SheetHeader:
     return _header(tabs)
 
 
-def _read(content: bytes, columns: SheetColumns | None) -> Reading:
+def _read(
+    content: bytes,
+    columns: SheetColumns | None,
+    picked: list[tuple[Tab, int]] | None = None,
+) -> Reading:
     try:
         tabs = _tabs(content)
     except Exception:  # openpyxl raises many kinds of error for a bad file
@@ -411,7 +423,7 @@ def _read(content: bytes, columns: SheetColumns | None) -> Reading:
     fields: list[ReadField] = []
     pages_read = 0
     if columns is None:
-        header = _header(tabs)
+        header = _header(tabs, picked)
         columns = header.columns
         fields = header.fields if columns else []
     if columns is not None:
@@ -451,8 +463,19 @@ async def read_sheet(content: bytes, columns: SheetColumns | None = None) -> Rea
     """Raises ColumnNotFound for columns or header rows that the sheet does not have.
 
     Without `columns`, those that `read_header` proposes are read, after the
-    fields above the table; a proposal never raises.
+    fields above the table; a proposal never raises. A supplier name that code then
+    leaves missing is asked of the model.
 
     Bytes that are no workbook raise nothing: the status of the reading says it.
     """
-    return await asyncio.to_thread(_read, content, columns)
+    picked: list[tuple[Tab, int]] = []  # filled only when code proposes
+    reading = await asyncio.to_thread(_read, content, columns, picked)
+    if not any(
+        field.name == "supplier_name" and field.state == FieldState.missing
+        for field in reading.fields
+    ):
+        return reading
+    # Imported here: `safety.py` loads this module in a process with no settings
+    from app.reading.sheet_name import read_supplier_name
+
+    return await read_supplier_name(reading, *picked[0])
