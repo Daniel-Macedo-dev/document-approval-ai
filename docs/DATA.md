@@ -127,6 +127,16 @@ A question with no recording is a `model_error` and reaches no model. The key of
 
 The production app image copies `data/recordings`. The answers of the 30 invoices are among them.
 
+### The answers of the explanation
+
+`evals/record_explanation.py` asks the model to explain a few fictitious cases and prints, for each one, the question, the model's text (also when the guard refuses it) and the status of the call, which names the codes of a refusal. It needs `MODEL_MODE=live` and a running Ollama with the model. `--record` keeps the answers. From the repository root:
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose --env-file .env.example -f compose.yml -f compose.override.yml -f scripts/compose.check.yml run --build --rm --no-deps -T -w /app -e MODEL_MODE=live -v ./data/recordings:/app/data/recordings check python evals/record_explanation.py --record
+```
+
+The tests of the step `explain` replay the first two cases: the first answer must pass the guard and the second must be refused by it. Record again after a change to the rules of the prompt, the facts that code writes or the model.
+
 ## How far the reading of the invoices can be trusted
 
 The pass lines and the command that checks them on the saved answers are in [EVALUATION.md](EVALUATION.md).

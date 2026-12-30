@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n\"text\": \"O CNPJ do destinatário difere do CNPJ da empresa.\\nO total informado na nota, de R$ 5.900,01, difere do total calculado, de R$ 5.900,00.\\nVale a POL-07, seção 3.2: uma pessoa precisa decidir.\"\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T01:59:20.5467725Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 1374603300,
+        "load_duration": 15007300,
+        "prompt_eval_count": 247,
+        "prompt_eval_duration": 183214000,
+        "eval_count": 83,
+        "eval_duration": 1134013000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n\"text\": \"O CNPJ do destinatário difere do CNPJ da empresa.\\nO total informado na nota, de R$ 5.900,01, difere do total calculado, de R$ 5.900,00.\\nVale a POL-07, seção 3.2: uma pessoa precisa decidir.\"\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T01:59:20.5467725Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 1374603300,
+            "load_duration": 15007300,
+            "prompt_eval_count": 247,
+            "prompt_eval_duration": 183214000,
+            "eval_count": 83,
+            "eval_duration": 1134013000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c4ac-596b-75e6-818a-fe95a460ceef-0",
+          "usage_metadata": {
+            "input_tokens": 247,
+            "output_tokens": 83,
+            "total_tokens": 330
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
