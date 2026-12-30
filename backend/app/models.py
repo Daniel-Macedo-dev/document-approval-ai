@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Any, Literal, Self
 
 from pgvector.sqlalchemy import Vector
-from pydantic import EmailStr, field_validator, model_validator
+from pydantic import EmailStr, ValidationInfo, field_validator, model_validator
 from sqlalchemy import (
     CheckConstraint,
     Enum,
@@ -74,18 +74,25 @@ class UserUpdate(SQLModel):
     role: Role | None = None
     approval_level: Literal[1, 2] | None = None
 
-    @field_validator("role")
+    @field_validator("role", "is_active", "email", "password")
     @classmethod
-    def role_is_not_emptied(cls, role: Role | None) -> Role:
-        # Runs only for a role that was sent: it may be left out, not be null
-        if role is None:
-            raise ValueError("role cannot be null")
-        return role
+    def is_not_emptied(cls, value: object, info: ValidationInfo) -> object:
+        # Runs only for a field that was sent: it may be left out, not be null
+        if value is None:
+            raise ValueError(f"{info.field_name} cannot be null")
+        return value
 
 
 class UserUpdateMe(SQLModel):
     full_name: str | None = Field(default=None, max_length=255)
     email: EmailStr | None = Field(default=None, max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def email_is_not_emptied(cls, email: str | None) -> str:
+        if email is None:
+            raise ValueError("email cannot be null")
+        return email
 
 
 class UpdatePassword(SQLModel):
