@@ -708,5 +708,5 @@ def test_the_15_sheets_give_their_numbers_and_orders() -> None:
     assert wrong == []
     assert right == {
         "number": "01 03 05 06 07 10 11 12 13 15".split(),
-        "order_number": "01 03 05 06 07 11 12 13 15".split(),
+        "order_number": "01 03 05 06 07 09 11 12 13 15".split(),
     }

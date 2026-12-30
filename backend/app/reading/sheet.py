@@ -30,6 +30,7 @@ from app.reading.header import (
     counts,
     search,
 )
+from app.reading.orders import read_orders
 from app.reading.values import convert
 from app.schemas.cases import HiddenText, ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
@@ -52,13 +53,17 @@ class SheetHeader(BaseModel):
     supplier_name: ReadField  # not read yet: always missing
     number: ReadField
     order_number: ReadField
+    second_order: ReadField | None  # order_number.2, of a column of orders
     delivered_on: ReadField
     columns: SheetColumns | None  # None: nothing to propose
     header_fingerprint: str  # empty when no header was found, or none to reuse
 
     @property
     def fields(self) -> list[ReadField]:
-        return [self.supplier_name, self.number, self.order_number, self.delivered_on]
+        orders = [self.order_number]
+        if self.second_order:
+            orders.append(self.second_order)
+        return [self.supplier_name, self.number, *orders, self.delivered_on]
 
     @property
     def empty(self) -> list[str]:
@@ -374,10 +379,14 @@ def _header(tabs: list[Tab]) -> SheetHeader:
         read_number(name, tab.shown, tab.merged, best, tab.page)
         for name in ("number", "order_number")
     )
+    order_number, second_order = read_orders(
+        order_number, tab.shown, best.header_rows, tab.page
+    )
     return SheetHeader(
         supplier_name=_not_read("supplier_name"),
         number=number,
         order_number=order_number,
+        second_order=second_order,
         delivered_on=read_delivered_on(tab.shown, tab.merged, best, tab.page),
         columns=best.columns,
         header_fingerprint=best.fingerprint,
