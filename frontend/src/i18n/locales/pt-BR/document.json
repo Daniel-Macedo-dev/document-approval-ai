@@ -122,6 +122,14 @@
     "K8": "Vencimento e páginas",
     "title": "{{rule}} {{name}}"
   },
+  "sheet": {
+    "cell": "Célula {{cell}}",
+    "download": "Baixar o arquivo",
+    "downloading": "Baixando…",
+    "failed": "Não foi possível baixar o arquivo.",
+    "noLines": "Nenhuma linha foi lida.",
+    "title": "Linhas da planilha"
+  },
   "side": {
     "difference": "Diferença",
     "expected": "Esperado",

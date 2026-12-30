@@ -14,17 +14,24 @@ export const fieldSelection = (field: ReadField): Selection => ({
   place: placeOf(field),
 })
 
+// On a fail, a part that could not be checked is not what failed
+const findingsOf = (check: CaseCheck) =>
+  check.result === "fail"
+    ? check.findings.filter(({ found }) => found.missing === undefined)
+    : check.findings
+
+// The names of the values a selection is about: a sheet has no places
+export const markedNames = (checks: CaseCheck[], key = "") => {
+  const check = checks.find(({ rule }) => rule === key)
+  return check ? findingsOf(check).flatMap(({ fields }) => fields) : [key]
+}
+
 export const checkSelection = (
   check: CaseCheck,
   fields: ReadField[],
 ): Selection => {
-  // On a fail, a part that could not be checked is not what failed
-  const findings =
-    check.result === "fail"
-      ? check.findings.filter(({ found }) => found.missing === undefined)
-      : check.findings
   // All the values of the first finding that is on the paper, on one page
-  const places = findings
+  const places = findingsOf(check)
     .map((finding) =>
       finding.fields.flatMap(
         (name) => placeOf(fields.find((field) => field.name === name)) ?? [],
