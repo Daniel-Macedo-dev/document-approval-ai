@@ -4,12 +4,13 @@ import re
 
 from app.reading import Reading
 from app.reading.answer import _Strict, ask
-from app.reading.fields import _CNPJ, _clean, _field
+from app.reading.contract_lines import locate_lines
+from app.reading.fields import _CNPJ, _END, _field, _no_value, _printed
 from app.reading.invoice import read_pdf
 from app.reading.pdf import normalize
 from app.reading.search import Text
 from app.schemas.cases import ReadField
-from app.statuses import DocumentType, FieldState
+from app.statuses import DocumentType
 from app.truth import FIELD_NAMES
 
 PROMPT_VERSION = "contract-1"
@@ -181,8 +182,6 @@ _HUNDREDS = (
     "cento duzentos trezentos quatrocentos quinhentos seiscentos setecentos "
     "oitocentos novecentos"
 ).split()
-# Where a sentence ends: a point before a new one or a clause number, or a form
-_END = re.compile(r"\0|\.(?=\s*\Z|\s+(?:[A-ZÀ-Þ]|\d+\.\d))")
 # What speaks of validity, also of its extension or end, and of payment, and what
 # gives each a value: a date in any writing, a period or a line to fill in
 _VALID = re.compile(
@@ -301,18 +300,6 @@ def _read(name: str, printed: str | None, shown: _Shown, text: Text) -> ReadFiel
     return _field(name, printed, place) if place else _no_value(name)
 
 
-def _no_value(name: str) -> ReadField:
-    return ReadField(
-        name=name,
-        value=None,
-        original_text=None,
-        state=FieldState.unclear,
-        page=None,
-        boxes=None,
-        cell=None,
-    )
-
-
 def _read_term(printed: str, shown: _Shown, text: Text) -> ReadField:
     """The value is the number of days; the text stays as the answer gives it."""
     term = re.fullmatch(_TERM + _ISSUED, printed)
@@ -339,14 +326,16 @@ def _locate(answer: ContractAnswer, text: Text) -> list[ReadField]:
     }
     fields = []
     for name in FIELD_NAMES[DocumentType.contract].header:
-        printed = _clean(getattr(answer, name))
-        if printed and printed.casefold() == "null":  # a JSON null written as text
-            printed = None
+        printed = _printed(getattr(answer, name))
         if name == "payment_term_days" and printed:
             fields.append(_read_term(printed, shown[name], text))
         else:
             fields.append(_read(name, printed, shown[name], text))
-    return fields
+    lines = [
+        {name: _printed(value) for name, value in line.model_dump().items()}
+        for line in answer.lines
+    ]
+    return fields + locate_lines(lines, text)
 
 
 async def read_contract(content: bytes) -> Reading:

@@ -1,7 +1,7 @@
 """What reading a document gives.
 
-Invoices are read, and of a contract its number, parties, validity dates and payment
-term, but no line yet. Amendments are not read yet.
+Invoices are read, and of a contract its number, parties, validity dates, payment
+term and price lines, but no clause of a line yet. Amendments are not read yet.
 """
 
 from typing import Literal
