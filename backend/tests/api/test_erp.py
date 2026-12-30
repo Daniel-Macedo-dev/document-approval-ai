@@ -24,8 +24,8 @@ from tests.utils.erp import (
     URL,
     ErpServer,
     bounded,
-    empty_erp,
     erp_database,
+    running_erp,
 )
 
 BACKEND_DIR = Path(__file__).parents[2]
@@ -110,11 +110,7 @@ def test_the_api_starts_when_the_erp_server_is_off() -> None:
 
 @pytest.fixture
 def erp_server() -> Generator[ErpServer]:
-    server = ErpServer()
-    server.start()
-    yield server
-    server.stop()
-    empty_erp()
+    yield from running_erp()
 
 
 def call_tools(*calls: tuple[str, dict[str, Any]]) -> list[Any]:

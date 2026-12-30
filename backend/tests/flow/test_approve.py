@@ -56,7 +56,7 @@ def libraries(db: Session) -> None:
 @pytest.fixture(autouse=True)
 def clean() -> Generator[None]:
     empty_cases()
-    empty_erp()  # before the ERP server starts, which loads the reference data
+    empty_erp()  # empty for a test without `erp`; `erp` runs later and loads it
     yield
     empty_cases()
 
