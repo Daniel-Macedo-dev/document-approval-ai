@@ -1,4 +1,4 @@
-"""The delivery date of a sheet, read by code from what stands for its label."""
+"""The values above the table of a sheet, read by code from what stands for a label."""
 
 import asyncio
 import io
@@ -20,7 +20,30 @@ TITLES = ["Código", "Descrição", "Qtde entregue"]
 LINE = ["P-1", "Tubo", 5]
 DAY = date(2026, 3, 4)
 OTHER_DAY = date(2026, 3, 5)
-NOT_READ = ["supplier_name", "number", "order_number"]
+# Missing with no label for them; the supplier name is not read at all yet
+NO_LABEL = ["supplier_name", "number", "order_number"]
+NUMBER_LABELS = [
+    "Romaneio",
+    "Romaneio de entrega",
+    "Documento",
+    "Comprovante",
+    "Guia",
+    "Guia de entrega",
+    "Guia de remessa",
+    "Remessa",
+    "Entrega",
+    "Aviso",
+]
+ORDER_LABELS = [
+    "OC",
+    "PO",
+    "Pedido",
+    "Ped",
+    "Ped compra",
+    "Pedido de compra",
+    "Ordem de compra",
+    "Pedido do cliente",
+]
 
 
 def not_read(name: str) -> ReadField:
@@ -362,9 +385,9 @@ def test_the_header_has_four_fields_and_says_which_are_empty() -> None:
     header = read_header(sheet(["Data:", DAY]))
     nothing = read_header(b"not a workbook")
 
-    assert header.fields == [*map(not_read, NOT_READ), read_as_day("B1")]
-    assert header.empty == NOT_READ
-    assert nothing.empty == [*NOT_READ, "delivered_on", "columns"]
+    assert header.fields == [*map(not_read, NO_LABEL), read_as_day("B1")]
+    assert header.empty == NO_LABEL
+    assert nothing.empty == [*NO_LABEL, "delivered_on", "columns"]
 
 
 def test_a_reading_with_no_columns_given_has_the_fields_before_the_lines() -> None:
@@ -396,7 +419,7 @@ def test_the_15_sheets_give_their_delivery_date() -> None:
     for name in NAMES:
         true = documents.truth(name).fields["delivered_on"]
         header = read_header(documents.path(name).read_bytes())
-        assert header.fields[:3] == [*map(not_read, NOT_READ)], name
+        assert header.supplier_name == not_read("supplier_name"), name
         found = header.delivered_on
         if found.value is None:
             continue
@@ -407,3 +430,283 @@ def test_the_15_sheets_give_their_delivery_date() -> None:
 
     assert wrong == []
     assert right == 15
+
+
+def number_of(*above: list[Any]) -> ReadField:
+    return read_header(sheet(*above)).number
+
+
+def order_of(*above: list[Any]) -> ReadField:
+    return read_header(sheet(*above)).order_number
+
+
+def place(field: ReadField) -> tuple[FieldState, str | None, str | None]:
+    return field.state, field.value, field.cell
+
+
+@pytest.mark.parametrize(
+    ("rows", "value", "cell"),
+    [
+        ([["Nº Pedido Compra", "PO-4471"]], "PO-4471", "B1"),
+        ([["Pedido:", "PO4471"]], "PO4471", "B1"),
+        ([["Pedido"], ["PO-4471"]], "PO-4471", "A2"),
+        ([["Pedido:"], ["PO-4471"]], "PO-4471", "A2"),
+        ([["Pedido: PO-4471"]], "PO-4471", "A1"),
+        ([["Pedido: PO-4471", "PO-9"]], "PO-4471", "A1"),
+        ([["Pedido:", "PO-4471"], ["PO-9"]], "PO-4471", "B1"),
+    ],
+    ids=[
+        "beside, no colon",
+        "beside",
+        "below, no colon",
+        "below",
+        "same cell",
+        "only the same cell",
+        "a colon does not look below a value",
+    ],
+)
+def test_an_order_is_read_from_each_place(
+    rows: list[list[Any]], value: str, cell: str
+) -> None:
+    found = order_of(*rows)
+
+    assert place(found) == (FieldState.found, value, cell)
+    assert (found.name, found.original_text, found.page) == ("order_number", value, 1)
+
+
+@pytest.mark.parametrize(
+    ("merged", "rows", "cell"),
+    [
+        ("A1:B1", [["Nº do pedido:", None, "PO-4471"]], "C1"),
+        ("A1:A2", [["Pedido:"], [], ["PO-4471"]], "A3"),
+    ],
+    ids=["beside", "below"],
+)
+def test_a_number_of_a_merged_label_is_read(
+    merged: str, rows: list[list[Any]], cell: str
+) -> None:
+    made = book(*rows, TITLES, LINE)
+    made.worksheets[0].merge_cells(merged)
+
+    found = read_header(saved(made)).order_number
+
+    assert place(found) == (FieldState.found, "PO-4471", cell)
+
+
+@pytest.mark.parametrize("mark", ["", " nº"], ids=["bare", "with a number mark"])
+@pytest.mark.parametrize("label", NUMBER_LABELS)
+def test_each_label_of_a_sheet_number_is_known(label: str, mark: str) -> None:
+    header = read_header(sheet([f"{label}{mark}:", "X-100"]))
+
+    assert place(header.number) == (FieldState.found, "X-100", "B1")
+    assert header.order_number == not_read("order_number")
+
+
+@pytest.mark.parametrize("mark", ["", " nº"], ids=["bare", "with a number mark"])
+@pytest.mark.parametrize("label", ORDER_LABELS)
+def test_each_label_of_an_order_is_known(label: str, mark: str) -> None:
+    header = read_header(sheet([f"{label}{mark}:", "PO-4471"]))
+
+    assert place(header.order_number) == (FieldState.found, "PO-4471", "B1")
+    assert header.number == not_read("number")
+
+
+@pytest.mark.parametrize(
+    ("content", "value"),
+    [
+        (8815, "8815"),
+        ("8815", "8815"),
+        ("ENT-0457", "ENT-0457"),
+        ("PO4471", "PO4471"),
+        ("E.5521", "E.5521"),
+        ("ABCDEF/12-3.a", "ABCDEF/12-3.a"),
+        (" RM-2210 ", "RM-2210"),
+    ],
+)
+def test_each_form_of_a_number_is_read_as_written(content: Any, value: str) -> None:
+    assert place(number_of(["Documento:", content])) == (FieldState.found, value, "B1")
+
+
+@pytest.mark.parametrize(
+    "form",
+    ["ABCDEFG1", "ENT 0457", "sem número", "X--1", "É-12", "#N/A", "=A9"],
+)
+def test_another_form_of_a_number_is_unclear_in_each_place(form: str) -> None:
+    beside = order_of(["Pedido:", form])
+    below = order_of(["Pedido"], [form])
+
+    assert place(beside) == (FieldState.unclear, None, "B1")
+    assert place(below) == (FieldState.unclear, None, "A2")
+    assert beside.original_text == below.original_text == form
+
+
+def test_a_hidden_number_is_unclear_and_never_shown() -> None:
+    made = book(["Pedido:", "PO-4471"], TITLES, LINE)
+    made.worksheets[0].column_dimensions["B"].hidden = True
+
+    found = read_header(saved(made)).order_number
+
+    assert place(found) == (FieldState.unclear, None, "B1")
+    assert found.original_text is None
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        DAY,
+        time(10, 30),
+        "04/03/2026",
+        "4/3",
+        "4-mar-2026",
+        "4 de março de 2026",
+        "12.345.678/0001-95",
+        "12345678000195",
+    ],
+)
+@pytest.mark.parametrize("label", ["Entrega", "Documento"])
+def test_a_date_or_a_cnpj_is_never_a_number(label: str, content: Any) -> None:
+    alone = number_of([f"{label}:", content])
+    other = number_of([f"{label}:", content], ["Romaneio:", "X-1"])
+
+    assert alone.value is None
+    assert place(other) == (FieldState.found, "X-1", "B2")
+
+
+def test_a_number_label_with_only_a_date_or_a_cnpj_is_not_lost() -> None:
+    cnpj = "12.345.678/0001-95"
+
+    assert number_of(["Documento:", DAY]).state == FieldState.unclear
+    assert number_of(["Documento:", cnpj]).state == FieldState.unclear
+    assert number_of(["Entrega:", cnpj]).state == FieldState.unclear
+    assert number_of(["Entrega:"]).state == FieldState.unclear
+    # with a date, `Entrega` is the label of a date and of nothing else
+    assert number_of(["Entrega:", DAY]) == not_read("number")
+    assert number_of(["Entrega: 04/03/2026"]) == not_read("number")
+    assert delivered_on(["Entrega:", DAY]) == read_as_day("B1")
+
+
+@pytest.mark.parametrize(
+    "label", ["Documento", "Nº OC", "PO", "Data", "Cliente:", "Remessa: 04/03/2026"]
+)
+def test_a_neighbour_that_is_a_label_is_never_a_value(label: str) -> None:
+    beside = order_of(["Pedido:", label])
+    below = order_of(["Pedido", label], ["PO-4471"])
+
+    assert order_of(["Pedido", label]) == not_read("order_number")
+    assert (beside.state, beside.value) == (FieldState.unclear, None)
+    assert place(below) == (FieldState.found, "PO-4471", "A2")
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [["Pedido:", "PO-1"], ["OC:", "PO-2"]],
+        [["Pedido:", "PO-1"], ["OC:", "PO1"]],
+        [["Pedido", "PO-1"], ["PO-2"]],
+        [["Pedido:", "PO-1"], ["OC:", "a confirmar"]],
+    ],
+    ids=["another value", "another writing", "beside and below", "not a number"],
+)
+def test_two_different_numbers_are_a_doubt(rows: list[list[Any]]) -> None:
+    found = order_of(*rows)
+
+    assert place(found) == (FieldState.unclear, None, "B1")
+    assert found.original_text == "PO-1"
+
+
+def test_the_same_number_twice_is_read_from_the_first_cell() -> None:
+    found = order_of(["Pedido:", "PO-1"], ["OC:", "PO-1"])
+
+    assert place(found) == (FieldState.found, "PO-1", "B1")
+
+
+def test_a_title_with_no_digit_under_it_is_set_aside_for_a_number() -> None:
+    title = [["ROMANEIO DE ENTREGA"], ["Metalúrgica Fictícia Ltda."]]
+
+    found = number_of(*title, ["Romaneio nº:", "ENT-0457"])
+
+    assert place(found) == (FieldState.found, "ENT-0457", "B3")
+    assert place(number_of(*title)) == (FieldState.unclear, None, "A2")
+
+
+@pytest.mark.parametrize(
+    ("label", "under"),
+    [
+        ("Romaneio:", "Metalúrgica Fictícia Ltda."),
+        ("Romaneio", "Galpão 7"),
+        ("Romaneio", "#N/A"),
+    ],
+    ids=["a label with a colon", "a digit", "not to be trusted"],
+)
+def test_what_else_is_unreadable_contests_a_number(label: str, under: str) -> None:
+    found = number_of([label], [under], ["Documento:", "X-1"])
+
+    assert place(found) == (FieldState.unclear, None, "A2")
+
+
+@pytest.mark.parametrize(
+    ("rows", "cell"),
+    [
+        ([["Entrega:", "EL-341"], ["Data:", DAY]], "B1"),
+        ([["Entrega: EL-341"], ["Data:", DAY]], "A1"),
+        ([["Entrega", "EL-341"], ["Data:", DAY]], "B1"),
+    ],
+    ids=["beside", "same cell", "no colon"],
+)
+def test_a_code_under_entrega_is_the_number_and_no_date(
+    rows: list[list[Any]], cell: str
+) -> None:
+    header = read_header(sheet(*rows))
+
+    assert place(header.number) == (FieldState.found, "EL-341", cell)
+    assert header.delivered_on == read_as_day("B2")
+
+
+def test_only_a_code_with_a_letter_under_entrega_is_no_date() -> None:
+    assert delivered_on(["Entrega:", "EL-341"]) == MISSING
+    assert delivered_on(["Entrega:", "4471"]) == unclear("B1", "4471")
+    assert delivered_on(["Entregue em:", "EL-341"]) == unclear("B1", "EL-341")
+
+
+def test_no_number_is_read_below_the_table_or_with_no_header() -> None:
+    below = (["Pedido:", "PO-2"], ["Romaneio:", "X-1"])
+
+    header = read_header(sheet(["Pedido:", "PO-1"], below=below))
+    nothing = read_header(saved(book(["Pedido:", "PO-1"])))
+
+    assert place(header.order_number) == (FieldState.found, "PO-1", "B1")
+    assert header.number == not_read("number")
+    assert nothing.order_number == not_read("order_number")
+
+
+def test_the_same_bytes_give_the_same_number_and_order_twice() -> None:
+    content = sheet(["Documento:", "X-1"], ["Pedido:", "PO-1"], ["OC:", "PO-2"])
+
+    first, second = read_header(content), read_header(content)
+
+    assert (first.number.value, first.order_number.state) == ("X-1", FieldState.unclear)
+    assert (first.number, first.order_number) == (second.number, second.order_number)
+
+
+def test_the_15_sheets_give_their_numbers_and_orders() -> None:
+    wrong: list[str] = []
+    right: dict[str, list[str]] = {"number": [], "order_number": []}
+
+    for name in NAMES:
+        truth = documents.truth(name).fields
+        header = read_header(documents.path(name).read_bytes())
+        for field in (header.number, header.order_number):
+            if field.value is None:
+                continue
+            true = truth.get(field.name)
+            read = (field.value, field.original_text, field.cell)
+            if true and read == (true.original_text, true.original_text, true.cell):
+                right[field.name].append(name.removeprefix("ent-"))
+            else:
+                wrong.append(f"{name} {field.name} {field.cell}: {field.value!r}")
+
+    assert wrong == []
+    assert right == {
+        "number": "01 03 05 06 07 10 11 12 13 15".split(),
+        "order_number": "01 03 05 06 07 11 12 13 15".split(),
+    }
