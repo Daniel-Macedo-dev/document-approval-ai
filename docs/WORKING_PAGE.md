@@ -191,13 +191,13 @@ The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`,
 
 ### Files that are refused
 
-The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. Delivery sheets cannot be sent yet, because their checks are not finished: the upload refuses every one as `wrong_type`, without opening it.
+The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. The worker does not read a sheet yet: its case goes to review with its checks not made.
 
-A refused file is answered 403 `unsafe_file`. It makes no case and it is not stored. `detail` is one of:
+A refused file is answered 403 `unsafe_file`. It makes no case and it is not stored. An upload that the database cannot record, such as one whose account was deleted meanwhile, is answered 403 `not_allowed`, also with no case and no new file. `detail` of `unsafe_file` is one of:
 
 | `detail` | The file |
 |---|---|
-| `too_large` | is over the size limit, or needs too much time or memory to open |
+| `too_large` | is over the size limit, or needs too much time or memory to open (for a sheet, to read) |
 | `too_many_pages` | has too many pages or tabs |
 | `password_protected` | is locked by a password |
 | `damaged` | cannot be opened |
@@ -206,9 +206,9 @@ A refused file is answered 403 `unsafe_file`. It makes no case and it is not sto
 | `macros` | holds macros |
 | `bad_name` | has a name that the database cannot hold: a NUL byte, or text that is not UTF-8 |
 
-An xlsx is `damaged` when what it says about itself (its list of parts, content types and relations) is not what it holds: a missing workbook, named tab or shared texts, a tab part that is no sheet of the main namespace, a false size or checksum, or two parts with one name. Other missing parts, such as a theme or a drawing, change nothing here. Its workbook is found by its relation and content type, not by its file name, and only the ordinary `.xlsx` main type is taken: one with macros or a binary one is `macros`, a template or any other type is `wrong_type`.
+An xlsx is `damaged` when what it says about itself (its list of parts, content types and relations) is not what it holds: a missing workbook, named tab or shared texts, a tab part that is no sheet of the main namespace or has its rows in another one, a false size or checksum, or two parts with one name. Other missing parts, such as a theme or a drawing, change nothing here. Its workbook is found by its relation and content type, not by its file name, and only the ordinary `.xlsx` main type is taken: one with macros or a binary one is `macros`, a template or any other type is `wrong_type`.
 
-Before a file is kept, a separate process opens all of it, as the reader will, with a limit of time and of memory. Each server process opens one file at a time. No formula and no macro is ever run.
+Before a file is kept, a separate process opens all of it, as the reader will, with a limit of time and of memory. For a sheet it runs what the reader runs, and also the look for quantities in every tab; a sheet that this cannot finish within the limits is `too_large`. Each server process opens one file at a time. No formula and no macro is ever run.
 
 The limits are settings (see `.env.example`). Each is far above a real document: the largest test PDF has about 21 KB, and the largest test xlsx about 6 KB, about 28 KB unpacked, in 10 parts.
 
