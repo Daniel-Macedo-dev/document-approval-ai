@@ -159,7 +159,7 @@ Model `qwen3.5:4b`, 2026-12-29, 30 invoices, prompt unchanged. One pass with the
 
 The first reading had 176 of 180 critical fields right (97.8%, the mark is 95%) and **6 silent values** (the aim is zero). The reader was then repaired and the same recorded answers were replayed: **178 of 180 (98.9%) and no silent value**. The repairs were written after seeing these 30, so the zero says nothing about an invoice that nobody has tried.
 
-"Silent before" is the first reading; the other columns are the replay, with the repaired reader. "Model s" is the time of the real call.
+"Silent before" is the first reading; the other columns are the replay, with the repaired reader, except in the two rows recorded again. "Model s" is the time of the real call. inv-25 and inv-26 were recorded again on 2026-12-30, one question for each page, which made inv-25's supplier CNPJ right, so the table now gives 179 of 180 (99.4%); their model time is the sum of the two calls and is higher than the one question took.
 
 | Invoice | Model s | Critical right | Check fields right | Unclear | Silent before | Silent now |
 |---|---|---|---|---|---|---|
@@ -187,13 +187,13 @@ The first reading had 176 of 180 critical fields right (97.8%, the mark is 95%) 
 | inv-22 | 3.5 | 6/6 | 15/15 | 0 | 0 | 0 |
 | inv-23 | 3.2 | 6/6 | 15/15 | 0 | 0 | 0 |
 | inv-24 | 3.3 | 6/6 | 15/15 | 0 | 0 | 0 |
-| inv-25 | 40.0 | 5/6 | 186/187 | 2 | 0 | 0 |
-| inv-26 | 29.8 | 6/6 | 167/167 | 0 | 0 | 0 |
+| inv-25 | 57.7 | 6/6 | 187/187 | 1 | 0 | 0 |
+| inv-26 | 34.3 | 6/6 | 167/167 | 0 | 0 | 0 |
 | inv-27 | 3.5 | 6/6 | 12/14 | 1 | 1 | 0 |
 | inv-28 | 4.0 | 6/6 | 19/19 | 0 | 0 | 0 |
 | inv-29 | 2.7 | 6/6 | 12/12 | 0 | 0 | 0 |
 | inv-30 | 3.6 | 6/6 | 15/15 | 0 | 0 | 0 |
-| **Total** | 166.0 | 178/180 | 761/777 | 18 | 6 | 0 |
+| **Total** | 188.2 | 179/180 | 762/777 | 17 | 6 | 0 |
 
 The first reading had 759 of 776 check fields right and 14 unclear. The repairs turned silent values into four more unclear ones and two right invoice numbers. A field that is left out on the page too counts among the check fields once it is shown as unclear (inv-27), hence 777.
 
@@ -215,7 +215,7 @@ No value was found and wrong other than the two short numbers. In particular, no
 - unit price and line total both one column off;
 - a number taken from inside a description that the model wrote otherwise than the page;
 - a line without item code taking the description of another row;
-- a wrong supplier CNPJ (inv-13 and inv-25 show it as `unclear`).
+- a wrong supplier CNPJ (inv-13 shows it as `unclear`).
 
 inv-07 has one product on two rows: if the numbers of one row were given to the other, the reading could not tell. All its values are right here. Printer layouts that are not in the set were not measured.
 
