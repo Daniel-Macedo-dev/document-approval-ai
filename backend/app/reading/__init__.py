@@ -1,7 +1,8 @@
 """What reading a document gives.
 
 Invoices are read, and of a contract its number, parties, validity dates and payment
-term, but no line yet. Amendments are not read yet.
+term, but no line yet. A delivery sheet is read by code alone, with the columns that
+code proposes. Amendments are not read yet.
 """
 
 from typing import Literal
@@ -39,12 +40,15 @@ async def read_document(content: bytes, type: DocumentType) -> Reading:
 
     Raises nothing for a bad document: the status of the reading says it.
     """
-    # Imported here, as both readers need the types above
+    # Imported here, as the readers need the types above
     from app.reading.contract import read_contract
     from app.reading.invoice import read_invoice
+    from app.reading.sheet import read_sheet
 
     if type == DocumentType.invoice:
         return await read_invoice(content)
     if type == DocumentType.contract:
         return await read_contract(content)
+    if type == DocumentType.delivery_sheet:
+        return await read_sheet(content)
     raise NotImplementedError
