@@ -75,6 +75,7 @@ export function SheetColumns({
       : t(`codes:refusal.${code}`)
 
   // The button that was pressed may be gone: the focus goes to what happened
+  const section = useRef<HTMLElement>(null)
   const note = useRef<HTMLParagraphElement>(null)
   const line = useRef<HTMLParagraphElement>(null)
   const focusDue = useRef(false)
@@ -84,7 +85,13 @@ export function SheetColumns({
     const unknown = !isError && !isSuccess
     if (sending || loading || unknown || (isSuccess && !confirmed)) return
     const target = note.current ?? line.current
-    if (focusDue.current && document.activeElement === document.body) {
+    // The case can be a render behind, with the pressed button still focused.
+    // Focus that the person has moved elsewhere stays where it is
+    const at = document.activeElement
+    if (
+      focusDue.current &&
+      (at === document.body || section.current?.contains(at))
+    ) {
       target?.focus()
     }
     focusDue.current = false
@@ -98,7 +105,11 @@ export function SheetColumns({
   }
 
   return (
-    <section aria-label={t("columns.title")} className="grid gap-2 text-sm">
+    <section
+      ref={section}
+      aria-label={t("columns.title")}
+      className="grid gap-2 text-sm"
+    >
       <h3 className="font-semibold">{t("columns.title")}</h3>
       {confirmed ? (
         <p ref={line} tabIndex={-1} className="rounded-sm">
