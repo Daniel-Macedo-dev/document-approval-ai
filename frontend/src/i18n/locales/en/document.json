@@ -121,6 +121,14 @@
     "K8": "Due date and pages",
     "title": "{{rule}} {{name}}"
   },
+  "sheet": {
+    "cell": "Cell {{cell}}",
+    "download": "Download the file",
+    "downloading": "Downloading…",
+    "failed": "The file could not be downloaded.",
+    "noLines": "No line was read.",
+    "title": "Lines of the sheet"
+  },
   "side": {
     "difference": "Difference",
     "expected": "Expected",
