@@ -1322,6 +1322,13 @@ def test_a_sheet_with_no_cnpj_is_asked_by_name(evaluate: ModuleType) -> None:
     assert confirmed.supplier and confirmed.supplier.cnpj == "22333444000100"
     assert (confirmed.columns_confirmed, arriving.columns_confirmed) == (True, False)
     assert confirmed.payables == []
+    # As in the product, no line of an unconfirmed sheet reaches a check
+    above = [f for f in reading.fields if not f.name.startswith("lines.")]
+    assert len(above) < len(reading.fields)
+    assert confirmed.reading.fields == reading.fields
+    assert arriving.reading.fields == above
+    k4 = evaluate.route.run_checks(arriving)[Rule.K4]
+    assert k4.result == CheckOutcome.cannot_check
 
 
 @pytest.mark.parametrize("kind", ["invoice", "contract"])  # measured and not

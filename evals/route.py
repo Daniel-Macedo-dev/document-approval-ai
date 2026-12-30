@@ -107,6 +107,10 @@ def facts(entry: str, reading: Reading, columns_confirmed: bool = True) -> Facts
     # Kept from these: the type, the file, the earlier cases, the limits and the
     # passages. All that the product takes from the reading is replaced below
     base: Facts = labelled.facts(entry)
+    if base.type == DocumentType.delivery_sheet and not columns_confirmed:
+        # No line of an unconfirmed sheet reaches a check
+        above = [f for f in reading.fields if not f.name.startswith("lines.")]
+        reading = reading.model_copy(update={"fields": above})
 
     async def answer(tool: str, /, **asked: Any) -> Any:
         return _erp(entry, tool, asked)
