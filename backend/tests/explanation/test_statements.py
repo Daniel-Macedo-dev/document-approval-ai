@@ -687,3 +687,138 @@ def test_each_part_of_a_sentence_by_policy_cites_its_own_section(text: str) -> N
 )
 def test_a_section_of_two_policies_is_refused_in_any_other_shape(text: str) -> None:
     assert judge(text) == CITATION
+
+
+@pytest.mark.parametrize(
+    ("false_text", "true_text"),
+    [
+        (
+            "O pedido não foi aprovado e precisa de revisão, mas a nota foi.",
+            "O pedido não foi aprovado e precisa de revisão.",
+        ),
+        (
+            "O pedido não foi aprovado e espera uma pessoa, a nota foi.",
+            "O caso não foi aprovado e espera uma pessoa.",
+        ),
+        (
+            "A nota exige revisão por uma pessoa, e esta foi.",
+            "A nota exige revisão por uma pessoa.",
+        ),
+        (
+            "Os pedidos esperam uma pessoa, as notas foram.",
+            "Os pedidos esperam uma pessoa.",
+        ),
+        (
+            "A nota foi e o pedido precisa de revisão.",
+            "A nota foi recebida e o pedido precisa de revisão.",
+        ),
+        (
+            "A nota precisa de revisão e o pedido também foi.",
+            "A nota precisa de revisão e o pedido também.",
+        ),
+    ],
+)
+def test_half_a_sentence_states_an_outcome(false_text: str, true_text: str) -> None:
+    assert judge(false_text) == APPROVAL
+    assert judge(true_text) == []
+
+
+@pytest.mark.parametrize(
+    ("false_text", "true_text"),
+    [
+        (
+            "A forma de pagamento foi 16/12/2026.",
+            "A forma de pagamento é de contrato.",
+        ),
+        (
+            "A condição de pagamento é 17/12/2026.",
+            "A condição de pagamento é de contrato. O vencimento é 16/12/2026.",
+        ),
+        (
+            "As condições de pagamento: 2026-12-16.",
+            "As condições de pagamento são de contrato.",
+        ),
+        (
+            "A forma de pagamento é 16 de dezembro de 2026.",
+            "O vencimento é 16 de dezembro de 2026.",
+        ),
+        (
+            "A forma de pagamento vence em 16.12.2026.",
+            "O vencimento é 16.12.2026.",
+        ),
+        ("O valor da nota foi ao fornecedor.", "A nota tem um valor negativo."),
+        ("O fornecedor tem o valor da nota.", "O fornecedor tem cadastro no ERP."),
+        ("O fornecedor tem o valor.", "O fornecedor tem o pedido citado."),
+        ("A empresa tem R$ 6.195,00.", "O total da nota é de R$ 6.195,00."),
+        ("Ao fornecedor foi o valor da nota.", "O pedido é de outro fornecedor."),
+        ("Foi para a empresa o total da nota.", "O total da nota é nulo."),
+        ("O valor da nota foi à empresa.", "O documento tem o total informado."),
+        (
+            "A empresa há o valor da nota.",
+            "O documento tem o CNPJ da própria empresa.",
+        ),
+        ("Com o fornecedor há o valor da nota.", "O total da nota é negativo."),
+    ],
+)
+def test_a_payment_told_by_its_term_is_refused(false_text: str, true_text: str) -> None:
+    assert judge(false_text) == PAYMENT
+    assert judge(true_text) == []
+
+
+@pytest.mark.parametrize(
+    ("false_text", "true_text"),
+    [
+        (
+            "A seção 2.1 do pedido fixa o preço.",
+            "A seção 2.1 da POL-03 fixa o preço.",
+        ),
+        (
+            "A cláusula 4.1 da nota fixa o preço.",
+            "A cláusula 4.1 do contrato CT-031 fixa o preço.",
+        ),
+        (
+            "A seção 3.2 da política de preços fixa o limite.",
+            "A seção 3.2 da política de tolerância POL-07 fixa o limite.",
+        ),
+        (
+            "O item 2.1 da POL-03 é do contrato CT-031.",
+            "O item 2.1 da política POL-03 fixa o preço.",
+        ),
+        (
+            "O item 2.1 da POL-03 foi do contrato CT-031.",
+            "A cláusula 4.1 do CT-031 fixa o preço.",
+        ),
+        (
+            "Pela POL-03, a seção 2.1 do contrato CT-031 fixa o preço.",
+            "Pela POL-03, a seção 2.1 fixa o preço.",
+        ),
+        ("Ver as seções 2.1 e 3.2 do pedido.", "Valem as seções 2.1 e 3.2."),
+        (
+            "A cláusula 4.1, na página 2 do pedido, fixa o preço.",
+            "A cláusula 4.1, na página 2 do contrato CT-031, fixa o preço.",
+        ),
+        (
+            "A cláusula 4.1 do contrato CT-031 do pedido fixa o preço.",
+            "A cláusula 4.1 do aditivo fixa o preço.",
+        ),
+    ],
+)
+def test_a_number_has_one_kind_of_owner(false_text: str, true_text: str) -> None:
+    assert judge(false_text) == CITATION
+    assert judge(true_text) == []
+
+
+@pytest.mark.parametrize(
+    ("false_text", "true_text"),
+    [
+        ("Ver a POL/03, seção 3.2.", "Ver a POL-07, seção 3.2."),
+        ("Ver a POL.03, seção 2.1.", "Ver a POL 03, seção 2.1."),
+        ("Ver a POL_03, seção 2.1.", "Ver a POL3, seção 2.1."),
+        ("Ver a POL – 03, seção 2.1.", "Ver a POL-03, seção 2.1."),
+        ("Ver a POL - 07, seção 3.2.", "Ver o item 3.2 da POL-07."),
+        ("Ver a POL:03, seção 2.1.", "Vale a POL-03: uma pessoa precisa decidir."),
+    ],
+)
+def test_a_policy_code_has_no_other_sign(false_text: str, true_text: str) -> None:
+    assert judge(false_text) == CITATION
+    assert judge(true_text) == []
