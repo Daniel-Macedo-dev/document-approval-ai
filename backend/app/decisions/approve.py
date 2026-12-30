@@ -53,7 +53,7 @@ def _same_as_seen(
     return seen == now
 
 
-def _run_what_can(
+def run_what_can(
     session: Session, facts: Facts
 ) -> tuple[dict[Rule, CheckOutput], set[Rule]]:
     """The checks of now, and those that raise, which stand as not run."""
@@ -88,7 +88,7 @@ def _data_of_now(
             facts = asyncio.run(gather(session, case))
             if not facts.erp_answered:
                 return RefusalCode.erp_unavailable
-            outputs, broken = _run_what_can(session, facts)
+            outputs, broken = run_what_can(session, facts)
             same = _same_as_seen(session, case, outputs, broken)
     except Exception:
         logger.exception("Case %s: it cannot be checked again", case.id)
