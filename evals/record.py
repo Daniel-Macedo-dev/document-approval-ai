@@ -61,8 +61,7 @@ def read_all() -> int:
             asked += len(calls)
             unsaved += sum(c.status not in evaluate.SAVED_ANSWER for c in calls)
     sys.stdout.write(
-        f"{documents} documents, {asked} calls asked,"
-        f" {unsaved} with no saved answer\n"
+        f"{documents} documents, {asked} calls asked, {unsaved} with no saved answer\n"
     )
     return unsaved
 
@@ -70,7 +69,9 @@ def read_all() -> int:
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    staging = parser.parse_args(arguments).out / "recordings"
+    parser.set_defaults(record=True)  # this command always saves the answers
+    options = parser.parse_args(arguments)
+    staging = options.out / "recordings"
     real, before = recordings.DIRECTORY, recordings.recording
     problem = refusal()
     if staging.resolve() == real.resolve():  # it is emptied below
@@ -81,7 +82,7 @@ def main(arguments: list[str] | None = None) -> int:
     if staging.exists():  # answers of a pass that was stopped
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
-    recordings.DIRECTORY, recordings.recording = staging, True
+    recordings.DIRECTORY, recordings.recording = staging, options.record
     try:
         unsaved = read_all()
     finally:
