@@ -115,7 +115,7 @@ Only one tab is read, the first of the best group of visible tabs: those whose o
 
 `read_header` also reads the sheet number, the order number and the delivery date (`backend/app/reading/above.py`), and `read_sheet` with no `columns` returns them before the lines, after `supplier_name`, of which code finds none. A number is read only above the header, from the same places as the date and under its own known labels, such as `Romaneio nº:` or `Pedido de compra:`. It is at most 6 letters, then `-`, `/`, `.` or nothing, then a digit and more of those signs, letters or digits, with no space. A date or a CNPJ is never a number, and a code with a letter under `Entrega` is a sheet number and no date. Another text under a label, or two different values, leaves the number `unclear`, except that a text with no digit under a label with no `:` is set aside for a readable number. The date is a date cell, or a text `DD/MM/AAAA` of a real day, that stands for a known label above the header of the proposed tab: after its `:`, in the next cell or below it. A label with `:` looks below only when the next cell holds no value. The labels `Data da entrega`, `Entregue em`, `Recebido em`, `Data do recebimento` and `Entrega` win over `Data`, `Expedição`, `Data de saída` and `Saída em`; a label with a number mark, such as `Entrega nº:`, is no date label. Below the table only a winning label counts, and only with something like a date: it may confirm, contest or give the date. Anything else that stands for a label, two different candidates, or one of the other labels in a row that names an order, a contract or an invoice, leaves the date `unclear` with no value. So does a label with `:` and nothing for it, when no label gives a candidate.
 
-The supplier name is the one value that a model is asked for (`backend/app/reading/sheet_name.py`), and only by `read_sheet` with no `columns`, when code proposed columns for a workbook and left the name `missing`. The model sees only the shown cells of the proposed tab, down to the last header row, and no line of the table. A cell of over 200 characters is left out, and at most the first 100 cells are sent. The answer counts only when it is the whole text of one of these text cells, or a whole part of one, parted at `·` or at `:` and a space. It has a letter and is no date and no CNPJ. The field then names the first such cell. Any other answer leaves the name `unclear` with no value and no cell, and no name in the answer leaves it `missing`. With no usable answer the reading is a `model_error` that keeps what code found. There is no recording for a sheet yet, so with `MODEL_MODE=recorded` a sheet with this gap gives `model_error` with the fields that code found.
+A model is asked only for what code leaves `missing` above the table, among the supplier name, the sheet number, the order number and the delivery date (`backend/app/reading/sheet_name.py`). Only `read_sheet` with no `columns` asks, when code proposed columns for a workbook, and in one call. A field with a value, or `unclear` from code, is not asked and not replaced; with nothing missing there is no call. The question and the schema of the answer hold only the asked fields, so an answer with anything else, such as a quantity, does not match the schema. The model sees only the shown cells of the proposed tab, down to the last header row, and no line of the table; a date cell is shown as `DD/MM/AAAA`. A cell of over 200 characters is left out, and at most the first 100 cells are sent. A value counts only when it is the whole text of one of these cells, or a whole part of one, parted at `·` or at `:` and a space. A supplier name stands in a text cell, has a letter and is no date and no CNPJ. A sheet number or order number is at most 6 letters, then `-`, `/`, `.` or nothing, then only digits, and never has the 14 digits of a CNPJ; it may stand in a number cell. A delivery date is a date cell, or a text `DD/MM/AAAA` of a real day, and its value is `YYYY-MM-DD`. A number or a date never comes from a boolean, an error or a formula with no saved result. A sheet number, order number or delivery date has two more rules. It is refused when another field above the table has it, from code or in the same answer. And a place counts only when the label before it allows the field. The label is the text before the value in its own cell, else the cell to its left, else the cell above; a cell with a digit that does not end with `:` is a value and no label. The labels that code knows for another field are refused, and so are the words of another document (such as `Pedido`, `NF` or `Contrato`; an order number may stand behind the words of an order) and of another date (`Emissão`, `Vencimento`, `Validade`). A value behind its own label, or behind no known label, counts. The field then names the first cell that counts; its original text is the whole cell for the name, and the value as printed for the others. Any other answer leaves the field `unclear` with no value and no cell, and no value in the answer leaves it `missing`. With no usable answer the reading is a `model_error` that keeps what code found. There is no recording for a sheet yet, so with `MODEL_MODE=recorded` a sheet with such a gap gives `model_error` with the fields that code found.
 
 `read_header` also reads a column of orders, titled `OC`, `PO`, `Pedido`, `Ped compra`, `Pedido de compra` or `Ordem de compra` (`backend/app/reading/orders.py`), also with no sure header row: an order there is letters, then `-`, `/`, `.` or nothing, then digits, and a second different one is `order_number.2`. It skips a title printed again, a footer label ending in `:` and a total word with no digit, while any other value, three different orders, or a label above that does not say the first order of the column leaves a value `unclear`. A column not titled `OC` or `PO` that holds only plain numbers, beside a column titled as delivered, is taken as ordered quantities and ignored.
 
@@ -128,6 +128,8 @@ The same sources and seed give equal truth files, page text, page pictures and a
 With `MODEL_MODE=recorded`, the invoice reader takes each answer of the model from `data/recordings/`: one file per question, a file version of LangChain's cache. A file holds the answer with the tokens and the time of the real call.
 
 A question with no recording is a `model_error` and reaches no model. The key of a file holds the question, the model name and its options, not the address of the server.
+
+An invoice is read one page at a time, so there is one question for each page, and the answers are joined. A header value that two pages give differently is `unclear`. A page that is only an image is not read, and the reading check (K8) says that not all pages were read. When one answer is cut or broken, the whole reading is `model_error`, with no field and no second try (temperature 0 and a fixed seed would give the same answer), so the person sees a failed reading, not a partial one. `pages read` counts only the pages that got an answer.
 
 The production app image copies `data/recordings`. The answers of the 30 invoices are among them.
 
@@ -155,7 +157,7 @@ MSYS_NO_PATHCONV=1 docker compose --env-file .env.example -f compose.yml -f comp
 
 `MSYS_NO_PATHCONV=1` matters only in Git Bash. With `-e MODEL_MODE=live` the real model is asked; with `--record` too, and `data/recordings` mounted on `/app/data/recordings`, the answers are kept. `--docs inv-01,inv-12` reads some invoices and `--passes 2` reads them twice.
 
-`--type contract` measures the contracts instead: all 13 of type `contract`, or those named, as in `--docs ct-01,ct-02`. Amendments are not read yet. So far a contract gives its number, the name and CNPJ of the supplier, the CNPJ of the recipient, the first and last day of its validity and its payment term in days, and these seven are compared. It gives no lines. The dates and the term are read only from one sentence each, `Este contrato vigora de D a D.` (it may end `, incluídos o primeiro e o último dia.`) and `O pagamento de cada nota fiscal vence em N dias.` (the number may also be in words, and the sentence may end `contados da sua emissão` or `contados da emissão`); any other writing is `unclear`. The options above work the same way.
+`--type contract` measures the contracts instead: all 13 of type `contract`, or those named, as in `--docs ct-01,ct-02`. Amendments are not read yet. So far a contract gives its number, the name and CNPJ of the supplier, the CNPJ of the recipient, the first and last day of its validity and its payment term in days, and only these seven are compared. It also gives its price lines, which the command does not compare yet: item, description and unit price, with the clause always `unclear`. A line is read only from a row under the header `Cláusula Código Descrição Preço unitário (R$)` or from the sentence `4.1. O item X (Y) é fornecido ao preço unitário de R$ N.`. The dates and the term are read only from one sentence each, `Este contrato vigora de D a D.` (it may end `, incluídos o primeiro e o último dia.`) and `O pagamento de cada nota fiscal vence em N dias.` (the number may also be in words, and the sentence may end `contados da sua emissão` or `contados da emissão`); any other writing is `unclear`. The options above work the same way.
 
 ### The words
 
@@ -171,7 +173,7 @@ Model `qwen3.5:4b`, 2026-12-29, 30 invoices, prompt unchanged. One pass with the
 
 The first reading had 176 of 180 critical fields right (97.8%, the mark is 95%) and **6 silent values** (the aim is zero). The reader was then repaired and the same recorded answers were replayed: **178 of 180 (98.9%) and no silent value**. The repairs were written after seeing these 30, so the zero says nothing about an invoice that nobody has tried.
 
-"Silent before" is the first reading; the other columns are the replay, with the repaired reader. "Model s" is the time of the real call.
+"Silent before" is the first reading; the other columns are the replay, with the repaired reader, except in the two rows recorded again. "Model s" is the time of the real call. inv-25 and inv-26 were recorded again on 2026-12-30, one question for each page, which made inv-25's supplier CNPJ right, so the table now gives 179 of 180 (99.4%); their model time is the sum of the two calls and is higher than the one question took.
 
 | Invoice | Model s | Critical right | Check fields right | Unclear | Silent before | Silent now |
 |---|---|---|---|---|---|---|
@@ -199,13 +201,13 @@ The first reading had 176 of 180 critical fields right (97.8%, the mark is 95%) 
 | inv-22 | 3.5 | 6/6 | 15/15 | 0 | 0 | 0 |
 | inv-23 | 3.2 | 6/6 | 15/15 | 0 | 0 | 0 |
 | inv-24 | 3.3 | 6/6 | 15/15 | 0 | 0 | 0 |
-| inv-25 | 40.0 | 5/6 | 186/187 | 2 | 0 | 0 |
-| inv-26 | 29.8 | 6/6 | 167/167 | 0 | 0 | 0 |
+| inv-25 | 57.7 | 6/6 | 187/187 | 1 | 0 | 0 |
+| inv-26 | 34.3 | 6/6 | 167/167 | 0 | 0 | 0 |
 | inv-27 | 3.5 | 6/6 | 12/14 | 1 | 1 | 0 |
 | inv-28 | 4.0 | 6/6 | 19/19 | 0 | 0 | 0 |
 | inv-29 | 2.7 | 6/6 | 12/12 | 0 | 0 | 0 |
 | inv-30 | 3.6 | 6/6 | 15/15 | 0 | 0 | 0 |
-| **Total** | 166.0 | 178/180 | 761/777 | 18 | 6 | 0 |
+| **Total** | 188.2 | 179/180 | 762/777 | 17 | 6 | 0 |
 
 The first reading had 759 of 776 check fields right and 14 unclear. The repairs turned silent values into four more unclear ones and two right invoice numbers. A field that is left out on the page too counts among the check fields once it is shown as unclear (inv-27), hence 777.
 
@@ -227,7 +229,7 @@ No value was found and wrong other than the two short numbers. In particular, no
 - unit price and line total both one column off;
 - a number taken from inside a description that the model wrote otherwise than the page;
 - a line without item code taking the description of another row;
-- a wrong supplier CNPJ (inv-13 and inv-25 show it as `unclear`).
+- a wrong supplier CNPJ (inv-13 shows it as `unclear`).
 
 inv-07 has one product on two rows: if the numbers of one row were given to the other, the reading could not tell. All its values are right here. Printer layouts that are not in the set were not measured.
 

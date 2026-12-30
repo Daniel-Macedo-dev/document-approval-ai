@@ -7,20 +7,45 @@ from typing import Any
 
 import pytest
 
-from app.checks import CheckOutput
+from app.checks import BUILT, CheckOutput, Facts
 from app.checks.k1 import check_k1
 from app.checks.k2 import check_k2
 from app.checks.k3 import check_k3
+from app.checks.k4 import check_k4
+from app.checks.k5 import check_k5
 from app.checks.k6 import check_k6
 from app.checks.k7 import check_k7
+from app.checks.k8 import check_k8
 from app.explanation import by_code, explain, refusals
 from app.explanation import code as written
 from app.explanation.sentences import sentences
+from app.flow.store import GIVEN_UP, NOT_RUN
 from app.initial_data import PASSAGE, POLICIES_DIR
 from app.schemas.cases import CaseCheck, CaseFinding, Passage
-from app.statuses import CaseStatus, CheckOutcome, Reason, Rule
-from tests.checks.labelled import BUYER, LIMIT_VALUES, passage_id
-from tests.checks.make import INACTIVE, OTHER, facts, order, other
+from app.statuses import (
+    CaseStatus,
+    CheckOutcome,
+    Finding,
+    Reason,
+    Rule,
+    RunStatus,
+)
+from tests.checks.labelled import BUYER, LIMIT_VALUES, PASSAGES, passage_id
+from tests.checks.make import (
+    FIELDS,
+    INACTIVE,
+    MISSING,
+    OTHER,
+    UNCLEAR,
+    facts,
+    no_erp,
+    order,
+    other,
+    reading_of,
+    receipt,
+    term,
+)
+from tests.checks.test_k8 import NEW_PRICE, amendment, contract, invoice
 from tests.explanation.test_guard import CHECKS, TOTAL
 
 RULE = "Vale a POL-07, seção 3.2: uma pessoa precisa decidir."
@@ -128,8 +153,10 @@ def test_the_guard_proves_every_sentence_that_code_writes() -> None:
         assert refusals(told.text, checks, told.passages) == [], (name, told.text)
         reasons |= {finding.reason for finding in checks[0].findings}
 
-    reasons |= {reason for reason, _, _ in FAILS}  # proved by the test of each one
-    assert reasons == set(written._SENTENCES)  # a new sentence needs a case here
+    # Proved by the test of each one
+    reasons |= {reason for reason, _, _ in [*FAILS, *OTHERS]}
+    # A new reason needs a sentence and a case here
+    assert reasons == set(written._SENTENCES) == set(Reason)
 
 
 def test_the_checks_that_pass_add_nothing_to_the_text() -> None:
@@ -146,22 +173,43 @@ def test_no_text_when_every_check_passes() -> None:
 
 
 @pytest.mark.parametrize(
-    "beside",
+    ("beside", "fact"),
     [
-        pytest.param(CHECKS[1], id="K5 price above the contract"),
-        pytest.param(CHECKS[3], id="K8 due too early"),
+        pytest.param(
+            CHECKS[1],
+            "Pela POL-03, seção 2.1, o preço unitário, de R$ 123,90, difere do preço "
+            "do contrato, de R$ 118,00.",
+            id="K5 price above the contract",
+        ),
+        pytest.param(
+            CHECKS[3],
+            "Pela POL-05, seção 2.2, o vencimento da nota, 16/12/2026, difere do "
+            "vencimento do contrato, 17/12/2026.",
+            id="K8 due too early",
+        ),
     ],
 )
-def test_no_part_of_a_text_when_a_reason_has_no_sentence(beside: CaseCheck) -> None:
-    assert explain([beside, k6()]) is None
+def test_the_reasons_of_k5_and_k8_are_told_beside_k6(
+    beside: CaseCheck, fact: str
+) -> None:
+    told = explain([beside, k6()])
+
+    assert told
+    assert told.text == (
+        f"{fact} A soma cobrada no pedido é de R$ 6.195,00, acima do máximo de "
+        f"R$ 6.018,00. {RULE}"
+    )
 
 
 @pytest.mark.parametrize("total", ["not a number", "5900,00"])
-def test_a_total_that_cannot_be_checked_has_no_sentence(total: str) -> None:
+def test_a_total_that_cannot_be_checked_is_said_to_be_uncertain(total: str) -> None:
     check = k6(total)
     assert check.result == CheckOutcome.cannot_check
 
-    assert explain([check]) is None
+    told = explain([check])
+
+    assert told
+    assert told.text == f"Há um dado incerto. {RULE}"
 
 
 REAL = {
@@ -283,7 +331,7 @@ FAILS: list[tuple[Reason, CaseCheck, str]] = [
     (
         Reason.more_than_one_order,
         TWO_ORDERS,
-        "O documento cita vários pedidos. " + vale("POL-02", "seção 2.2"),
+        "O documento cita vários pedidos. " + vale("POL-02", "seção 2.1"),
     ),
     (
         Reason.line_total_differs,
@@ -483,7 +531,7 @@ def test_several_findings_are_told_and_proved(
     assert explain(checks) == told
 
 
-# One check for each of the 16 reasons that have a sentence
+# One check for each fail reason of K1, K2, K3, K6 and K7
 ONE_EACH = [*(check for _, check, _ in FAILS), k6()]
 ORDER_OF_ZERO = k6("10.00", order=order(total="0"))
 
@@ -529,8 +577,464 @@ def test_a_text_that_the_guard_refuses_is_not_given(
     monkeypatch.setitem(
         written._SENTENCES,
         Reason.total_above_tolerance,
-        lambda _: "A nota pode ser aprovada.",
+        lambda *_: "A nota pode ser aprovada.",
     )
 
     assert explain([k6()]) is None
     assert "approval_statement" in caplog.text
+
+
+def k4(changes: dict[str, object] | None = None, **parts: Any) -> CaseCheck:
+    return checked(Rule.K4, check_k4(facts(changes, **parts)))
+
+
+def k5(changes: dict[str, object] | None = None, **parts: Any) -> CaseCheck:
+    values = {"issue_date": "2026-11-17", **(changes or {})}
+    return checked(Rule.K5, check_k5(facts(values, **parts)))
+
+
+def k8(given: Facts) -> CaseCheck:
+    return checked(Rule.K8, check_k8(given))
+
+
+# Every other reason: a check that gives it alone, and the fact that says it
+OTHERS: list[tuple[Reason, CaseCheck, str]] = [
+    (
+        Reason.quantity_above_allowed,
+        k4({"lines.1.quantity": "51"}),
+        "A soma das quantidades de um item, de 51 unidades, difere do limite, de 50 "
+        "unidades",
+    ),
+    (
+        Reason.item_not_on_order,
+        k4({"lines.1.item": "P-999"}),
+        "O pedido não tem um item do documento",
+    ),
+    (
+        Reason.quantity_not_above_zero,
+        k4({"lines.1.quantity": "0"}),
+        "Na linha 1, a quantidade é nula ou negativa",
+    ),
+    (
+        Reason.price_above_contract,
+        k5({"lines.1.unit_price": "123.90"}, contract_terms=[term()]),
+        "O preço unitário, de R$ 123,90, difere do preço do contrato, de R$ 118,00",
+    ),
+    (
+        Reason.contract_not_valid_on_date,
+        k5({"issue_date": "2027-01-05"}, contract_terms=[term()]),
+        "A data da nota, 05/01/2027, está fora da vigência do contrato",
+    ),
+    (
+        Reason.due_too_early,
+        k8(invoice("2026-12-16")),
+        "O vencimento da nota, 16/12/2026, difere do vencimento do contrato, "
+        "17/12/2026",
+    ),
+    (
+        Reason.end_before_start,
+        k8(contract({"valid_until": "2025-12-31"})),
+        "As datas de início e fim da vigência estão invertidas",
+    ),
+    (
+        Reason.price_not_above_zero,
+        k8(contract({"lines.1.unit_price": "0"})),
+        "Há um preço unitário nulo ou negativo",
+    ),
+    (
+        Reason.negative_term,
+        k8(contract({"payment_term_days": "-1"})),
+        "O prazo de pagamento é negativo",
+    ),
+    (
+        Reason.data_missing,
+        k3({"total": MISSING}),
+        "Falta um dado para a conferência",
+    ),
+    (Reason.data_unclear, k6("not a number"), "Há um dado incerto"),
+    (
+        Reason.erp_unavailable,
+        checked(Rule.K1, check_k1(no_erp())),
+        "Sem resposta do ERP, não foi possível conferir o fornecedor",
+    ),
+    (
+        Reason.model_error,
+        k1(status=RunStatus.model_error),
+        "A leitura do documento falhou",
+    ),
+    (
+        Reason.order_not_valid,
+        k6(supplier=None),
+        "Sem um pedido válido, não foi possível conferir o total no pedido",
+    ),
+    (
+        Reason.no_supplier,
+        k7(supplier=None),
+        "Sem fornecedor identificado, não foi possível conferir a duplicidade",
+    ),
+    (
+        Reason.no_delivery_record,
+        k4(receipts=[]),
+        "Não há registro de entrega de um item",
+    ),
+    (Reason.no_contract_price, k5(), "Não há preço de contrato para um item"),
+    (
+        Reason.contracts_disagree,
+        k5(contract_terms=[term(), term("CT-032", price="120.00")]),
+        "Há contratos com dados que diferem",
+    ),
+    (
+        Reason.more_than_one_due_date,
+        k8(invoice(changes={"due_date.2": "2026-12-20"})),
+        "O documento cita vários vencimentos",
+    ),
+    (
+        Reason.pages_not_read,
+        k8(invoice(pages=(2, 1))),
+        "Há páginas que não foram lidas",
+    ),
+    (
+        Reason.too_many_items,
+        k8(invoice(limits={**LIMIT_VALUES, "MAX_ITEMS_PER_DOCUMENT": Decimal(0)})),
+        "O documento tem itens demais para a leitura completa",
+    ),
+    (
+        Reason.no_approved_contract,
+        k8(amendment(NEW_PRICE, terms=[])),
+        "Falta o contrato que o aditivo cita",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("reason", "check", "fact"),
+    [pytest.param(*case, id=case[0].value) for case in OTHERS],
+)
+def test_every_other_reason_is_told_and_proved(
+    reason: Reason, check: CaseCheck, fact: str
+) -> None:
+    assert check.result != CheckOutcome.pass_
+    assert [finding.reason for finding in check.findings] == [reason]
+    passage = check.findings[0].passage
+
+    told = by_code([check])
+
+    rule = vale(passage.policy_code, f"seção {passage.section}")
+    assert told.text == f"{fact}. {rule}"
+    assert refusals(told.text, [check], told.passages) == []
+    assert explain([check]) == told
+
+
+def test_any_two_reasons_give_a_text_that_the_guard_passes() -> None:
+    every = [*ONE_EACH, *(check for _, check, _ in OTHERS)]
+
+    for pair in combinations(every, 2):
+        assert explain(list(pair)), [check.findings[0].reason for check in pair]
+
+
+@pytest.mark.parametrize(
+    ("check", "what"),
+    [
+        pytest.param(checked(Rule.K2, check_k2(no_erp())), "o pedido", id="K2"),
+        pytest.param(checked(Rule.K4, check_k4(no_erp())), "a quantidade", id="K4"),
+        pytest.param(
+            checked(Rule.K5, check_k5(no_erp({"issue_date": "2026-11-17"}))),
+            "o preço",
+            id="K5",
+        ),
+        pytest.param(
+            checked(Rule.K6, check_k6(no_erp())), "o total no pedido", id="K6"
+        ),
+        pytest.param(checked(Rule.K7, check_k7(no_erp())), "a duplicidade", id="K7"),
+        pytest.param(
+            k8(invoice(erp_answered=False, supplier=None)),
+            "o vencimento",
+            id="K8 invoice",
+        ),
+        pytest.param(
+            k8(amendment(NEW_PRICE, terms=[], erp_answered=False, supplier=None)),
+            "o contrato",
+            id="K8 amendment",
+        ),
+    ],
+)
+def test_what_could_not_be_checked_is_said_by_the_rule(
+    check: CaseCheck, what: str
+) -> None:
+    told = explain([check])
+
+    assert told
+    assert f"em resposta do ERP, não foi possível conferir {what}." in told.text
+
+
+def given_up(rule: Rule) -> CaseCheck:
+    """A check of a case that was handed to a person without being run."""
+    finding = Finding(
+        reason=Reason.data_missing,
+        expected={},
+        found=NOT_RUN,
+        fields=[],
+        passage_id=PASSAGES[GIVEN_UP[rule]],
+    )
+    output = CheckOutput(result=CheckOutcome.cannot_check, findings=[finding])
+    return checked(rule, output)
+
+
+DATES: dict[str, object] = {"issue_date": "2026-11-17", "due_date": "2026-12-17"}
+NEEDS_ERP = (Rule.K1, Rule.K2, Rule.K4, Rule.K5, Rule.K6, Rule.K7, Rule.K8)
+TWO_LINES: dict[str, object] = {
+    "lines.1.quantity": "51",
+    "lines.2.item": "P-999",
+    "lines.2.quantity": "1",
+}
+
+
+@pytest.mark.parametrize(
+    "checks",
+    [
+        pytest.param([given_up(rule) for rule in Rule], id="given up"),
+        pytest.param(
+            [checked(rule, BUILT[rule](no_erp(DATES))) for rule in NEEDS_ERP],
+            id="no ERP",
+        ),
+        pytest.param(
+            [
+                NOT_REGISTERED,
+                NOT_FOUND,
+                NEGATIVE,
+                k4(TWO_LINES),
+                k7(other_cases=[COPY], supplier=None),
+            ],
+            id="phrases beside negated facts",
+        ),
+    ],
+)
+def test_checks_of_many_kinds_give_a_short_text(checks: list[CaseCheck]) -> None:
+    told = explain(checks)
+
+    assert told
+    assert 2 <= len(sentences(told.text)) <= 4
+    assert refusals(told.text, checks, told.passages) == []
+
+
+TWO_ITEMS = order(
+    lines=[
+        {"item": "P-204", "quantity": "50", "unit_price": "118.00"},
+        {"item": "P-205", "quantity": "1", "unit_price": "10.00"},
+    ]
+)
+SECOND_LINE: dict[str, object] = {"lines.2.item": "P-205", "lines.2.quantity": "2"}
+TWICE: dict[str, object] = {"lines.2.item": "P-204", "lines.2.quantity": "1"}
+
+
+@pytest.mark.parametrize(
+    ("check", "text"),
+    [
+        pytest.param(
+            k4(
+                {**SECOND_LINE, "lines.1.quantity": "51"},
+                order=TWO_ITEMS,
+                receipts=[receipt("50"), receipt("1", "P-205")],
+            ),
+            "Em vários itens, a soma das quantidades difere do limite. "
+            + vale("POL-04", "seção 2.1"),
+            id="several items above",
+        ),
+        pytest.param(
+            k4({**TWICE, "lines.1.quantity": "0", "lines.2.quantity": "-1"}),
+            "Em várias linhas, a quantidade é nula ou negativa. "
+            + vale("POL-04", "seção 2.4"),
+            id="several quantities of zero or less",
+        ),
+        pytest.param(
+            k5(
+                {
+                    "lines.1.unit_price": "123.90",
+                    "lines.2.item": "P-205",
+                    "lines.2.unit_price": "11.00",
+                },
+                contract_terms=[term(), term(item="P-205", price="10.00")],
+            ),
+            "Em várias linhas, o preço unitário difere do preço do contrato. "
+            + vale("POL-03", "seção 2.1"),
+            id="several prices above",
+        ),
+        pytest.param(
+            k5(
+                {
+                    "issue_date": "2027-01-05",
+                    "lines.2.item": "P-204",
+                    "lines.2.unit_price": "118.00",
+                },
+                contract_terms=[term()],
+            ),
+            "A data da nota está fora da vigência do contrato. "
+            + vale("POL-03", "seção 3.2"),
+            id="several lines outside the validity",
+        ),
+        pytest.param(
+            k4(
+                {"lines.1.quantity": "51"},
+                other_cases=[other(lines=[{"item": "P-204", "quantity": None}])],
+            ),
+            "Há um dado incerto em outro documento do pedido; a soma das quantidades "
+            "de um item difere do limite, de 50 unidades. "
+            + vale("POL-04", "seção 2.1"),
+            id="a sum that another case may hide part of",
+        ),
+        pytest.param(
+            k4(
+                {"lines.1.quantity": "2"},
+                order=order(
+                    lines=[{"item": "P-204", "quantity": "1", "unit_price": "1.00"}]
+                ),
+                receipts=[receipt("1")],
+            ),
+            "A soma das quantidades de um item, de 2 unidades, difere do limite, de 1 "
+            "unidade. " + vale("POL-04", "seção 2.1"),
+            id="one unit",
+        ),
+        pytest.param(
+            k7(other_cases=[COPY], supplier=None),
+            "Outro documento parece ser o mesmo; sem fornecedor identificado, não foi "
+            "possível conferir a duplicidade. " + vale("POL-06", "seções 2.1 e 2.2"),
+            id="same file and no supplier",
+        ),
+    ],
+)
+def test_the_wording_of_several_findings(check: CaseCheck, text: str) -> None:
+    told = explain([check])
+
+    assert told
+    assert told.text == text
+
+
+@pytest.mark.parametrize(
+    ("changes", "pages"),
+    [
+        pytest.param(
+            {"lines.2.item": "P-204", "lines.2.quantity": UNCLEAR},
+            (1, 1),
+            id="a quantity not read",
+        ),
+        pytest.param({"lines.2.quantity": "1"}, (1, 1), id="an item not read"),
+        pytest.param(
+            {"lines.2.item": "P-204", "lines.2.quantity": "-1"},
+            (1, 1),
+            id="a quantity below zero",
+        ),
+        pytest.param({}, (3, 2), id="a page not read"),
+    ],
+)
+def test_a_sum_that_leaves_a_quantity_out_is_not_said(
+    changes: dict[str, object], pages: tuple[int, int]
+) -> None:
+    values: dict[str, object] = {**FIELDS, "lines.1.quantity": "51", **changes}
+    given = facts(reading=reading_of(values, pages=pages))
+    checks = [checked(rule, BUILT[rule](given)) for rule in (Rule.K4, Rule.K8)]
+
+    told = explain(checks)
+
+    assert told
+    fact = "a soma das quantidades de um item difere do limite, de 50 unidades"
+    assert fact in told.text
+    assert "51" not in told.text
+
+
+# Item, quantity, unit price and line total of each line
+MOST_LINES: dict[int, tuple[object, ...]] = {
+    1: ("P-204", "51", "999999.99", "1.00"),
+    2: ("P-205", "1", "10.00", "10.00"),
+    3: ("P-206", "0", "10.00", "0.00"),
+    4: ("P-999", "0", "10.00", "0.00"),
+    5: ("P-204", UNCLEAR, MISSING, "10.00"),
+    6: ("P-204", MISSING, UNCLEAR, "10.00"),
+}
+
+
+def test_an_invoice_with_as_many_reasons_as_can_meet_has_a_text() -> None:
+    """With the order passing, so that K4 and K6 judge. What is left out cannot
+    meet these: it takes the place of one of them, or stops other checks.
+    """
+    keys = ("item", "quantity", "unit_price", "line_total")
+    values: dict[str, object] = {
+        **FIELDS,
+        "number": MISSING,
+        "recipient_cnpj": "15151515000100",
+        "issue_date": "2026-11-17",
+        "due_date": UNCLEAR,
+        "due_date.2": "2026-12-20",
+        "freight": "-10.00",
+        "total": "-10.00",
+    }
+    for n, line in MOST_LINES.items():
+        values |= {f"lines.{n}.{k}": v for k, v in zip(keys, line, strict=True)}
+    given = facts(
+        reading=reading_of(values, pages=(3, 2)),
+        supplier=INACTIVE,
+        order=order(
+            lines=[
+                {"item": "P-204", "quantity": "50", "unit_price": "118.00"},
+                {"item": "P-205", "quantity": "1", "unit_price": "10.00"},
+            ]
+        ),
+        contract_terms=[
+            term(),
+            term("CT-032", item="P-205", price="10.00", days=45),
+            term("CT-033", item="P-205", price="12.00", days=None),
+            term("CT-034", item="P-206", end="2026-06-30"),
+        ],
+        other_cases=[
+            other(
+                fingerprint="f" * 64,
+                total="999999.99",
+                lines=[{"item": "P-204", "quantity": None}],
+            )
+        ],
+        limits={**LIMIT_VALUES, "MAX_ITEMS_PER_DOCUMENT": Decimal(1)},
+    )
+    checks = [checked(rule, BUILT[rule](given)) for rule in Rule]
+
+    told = explain(checks, True)  # the longer wording of K6
+
+    reasons = {f.reason for c in checks for f in c.findings if f.reason}
+    assert len(reasons) == 21
+    assert told  # so the guard passes it, its length included
+    assert len(told.text) <= 2000
+    assert 2 <= len(sentences(told.text)) <= 4
+
+
+@pytest.mark.parametrize(
+    ("check", "text"),
+    [
+        pytest.param(
+            k6(),
+            "A soma cobrada no pedido é de no mínimo R$ 6.195,00, acima do máximo de "
+            f"R$ 6.018,00. {RULE}",
+            id="above the maximum",
+        ),
+        pytest.param(
+            ORDER_OF_ZERO,
+            "A soma cobrada no pedido é de no mínimo R$ 10,00, acima do total do "
+            f"pedido. {RULE}",
+            id="order of zero",
+        ),
+    ],
+)
+def test_a_partial_sum_is_said_as_the_least(check: CaseCheck, text: str) -> None:
+    told = explain([check], True)
+
+    assert told
+    assert told.text == text
+    assert refusals(told.text, [check], told.passages) == []
+
+
+def test_a_partial_sum_beside_another_reason() -> None:
+    told = explain([CLOSED, k6()], True)
+
+    assert told
+    assert told.text == (
+        "Pela POL-02, seção 2.2, o pedido citado no documento está encerrado. "
+        "A soma cobrada no pedido é de no mínimo R$ 6.195,00, acima do máximo de "
+        f"R$ 6.018,00. {RULE}"
+    )

@@ -38,11 +38,15 @@ def truth_answer(name: str) -> dict[str, object]:
 
 
 def expected(name: str) -> dict[str, tuple[FieldState, str | None, int | None]]:
-    """State, value and page of each header field, as the truth file has them."""
+    """State, value and page of each field, as the truth file has them. The clause
+    of a line is not read yet."""
     fields = truth(name).fields
+    lines = [n for n in fields if n.startswith("lines.")]
     return {
-        n: (FieldState.found, fields[n].value, fields[n].page)
+        n: (FieldState.unclear, None, None)
+        if n.endswith(".clause")
+        else (FieldState.found, fields[n].value, fields[n].page)
         if n in fields
         else (FieldState.missing, None, None)
-        for n in HEADER
+        for n in (*HEADER, *lines)
     }

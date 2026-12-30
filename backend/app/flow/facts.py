@@ -10,10 +10,12 @@ from app.checks.common import (
     as_cnpj,
     as_decimal,
     as_number,
+    counted,
     line_numbers,
     printed,
     read,
 )
+from app.checks.k4 import WAITING, _on_order
 from app.checks.supplier import as_name, supplier_of_case
 from app.core.config import settings
 from app.flow import erp
@@ -135,6 +137,30 @@ def _other_cases(
         _other_case(other, document, as_reading(document, None, fields), known)
         for other, document, fields in others.values()
     ]
+
+
+def left_out_of_sum(session: Session, case: WorkCase) -> bool:
+    """Whether the sum of K6 leaves out an invoice of the order, this one or an
+    earlier one that counts, because its total cannot be read.
+    """
+    if not (case.order_number and case.supplier_cnpj):
+        return False
+    if case.total is None:  # the one of this invoice
+        return True
+    document = session.get_one(Document, case.document_id)
+    # Only what counted() and _on_order() look at
+    order = checks.Order.model_construct(
+        number=case.order_number, supplier=case.supplier_cnpj
+    )
+    facts = checks.Facts.model_construct(
+        case_id=case.id,
+        received_at=document.received_at,
+        other_cases=_other_cases(session, case, None),
+    )
+    return any(
+        other.total is None and _on_order(other, order, DocumentType.invoice)
+        for other in counted(facts, WAITING)
+    )
 
 
 def _contract_terms(session: Session, supplier: str) -> list[checks.ContractTerm]:

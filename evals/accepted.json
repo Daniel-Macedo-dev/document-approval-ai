@@ -109,7 +109,7 @@
     "model": "63a04779de27d9ada4eaad62830c8a6f786103d4258bb9e35908ca9a2e13c9ff",
     "policy_text": "5f0d7fd55d12fed8261573ce7ecd4d0cc23eb204c417edacb65d4ab56c502a7b",
     "prompts": "fe16d25a683710a0de39047fc85354516046060f7da20f83c9f3c66b08080169",
-    "reading_code": "402b00977c19ca598f95cdc8c14a4da067a03bec0c1e1959962fddada61279ca"
+    "reading_code": "b36087770a3de9bc431c763bb4070a42a6ac1ed2f8df59dd5b6f3400f42204d4"
   },
   "kinds": {
     "contract": {
@@ -151,8 +151,7 @@
               "lines.1.unit_price"
             ],
             "inv-25": [
-              "lines.1.description",
-              "supplier_cnpj"
+              "lines.1.description"
             ],
             "inv-27": [
               "lines.2.line_total",
@@ -160,8 +159,8 @@
             ]
           },
           "of": 937,
-          "percent": "97.9",
-          "right": 918,
+          "percent": "98.0",
+          "right": 919,
           "status": "met"
         },
         "check_fields": {
@@ -189,37 +188,31 @@
               "lines.1.quantity",
               "lines.1.unit_price"
             ],
-            "inv-25": [
-              "supplier_cnpj"
-            ],
             "inv-27": [
               "lines.2.line_total",
               "lines.2.unit_price"
             ]
           },
           "of": 777,
-          "percent": "97.9",
-          "right": 761,
+          "percent": "98.0",
+          "right": 762,
           "status": "published"
         },
         "critical_fields": {
           "misses": {
             "inv-13": [
               "supplier_cnpj"
-            ],
-            "inv-25": [
-              "supplier_cnpj"
             ]
           },
           "of": 180,
-          "percent": "98.8",
-          "right": 178,
+          "percent": "99.4",
+          "right": 179,
           "status": "met"
         },
         "seconds": {
           "documents": 30,
           "median": "3.420",
-          "slowest_5_percent": "29.807",
+          "slowest_5_percent": "34.283",
           "status": "published"
         },
         "silent_values": {
