@@ -20,7 +20,7 @@ TITLES = ["Código", "Descrição", "Qtde entregue"]
 LINE = ["P-1", "Tubo", 5]
 DAY = date(2026, 3, 4)
 OTHER_DAY = date(2026, 3, 5)
-# Missing with no label for them; the supplier name is not read at all yet
+# Missing with no label for them; code never reads the supplier name
 NO_LABEL = ["supplier_name", "number", "order_number"]
 NUMBER_LABELS = [
     "Romaneio",
