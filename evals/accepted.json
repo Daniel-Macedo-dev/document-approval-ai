@@ -1,0 +1,284 @@
+{
+  "documents": {
+    "invoice": [
+      "inv-01",
+      "inv-02",
+      "inv-03",
+      "inv-04",
+      "inv-05",
+      "inv-06",
+      "inv-07",
+      "inv-08",
+      "inv-09",
+      "inv-10",
+      "inv-11",
+      "inv-12",
+      "inv-13",
+      "inv-14",
+      "inv-15",
+      "inv-16",
+      "inv-17",
+      "inv-18",
+      "inv-19",
+      "inv-20",
+      "inv-21",
+      "inv-22",
+      "inv-23",
+      "inv-24",
+      "inv-25",
+      "inv-26",
+      "inv-27",
+      "inv-28",
+      "inv-29",
+      "inv-30"
+    ]
+  },
+  "fingerprints": {
+    "check_code": "5c7da87306306d709229771b4813cebd9e537c20d2800f9e083a02d574acabcb",
+    "documents": {
+      "contracts/ct-01": "cb9e64127ef6dd28de44e40fa862907a641858b4f91ec70ed6fd2651f425fe21",
+      "contracts/ct-02": "b388c271c93edc1578e9d5174d3c9137cfbeca18384d589c68bea0fc346765b9",
+      "contracts/ct-03": "caf9fafc339d8359c14e60b796e2fa1e80506bafc01f59d1d981e3b1532f8a30",
+      "contracts/ct-04": "57c7bd28758073fe45ace4bf25ba7526ae7a4d6fe576fe4d138fc08c0696ffbb",
+      "contracts/ct-05": "3d981ee77edd363c64da26efc7c31ffbe41cd7da37ad035270bd1cd88ac4d394",
+      "contracts/ct-06": "6087b5ddad114475a272c037968b1c79d5541066d5f160eccdd2ef0407489440",
+      "contracts/ct-07": "26f5e45d08a5170c5e7cd2453f9b0ba642256481d5d52986d3f496eca4780dd3",
+      "contracts/ct-08": "5c8f632d91b8d4e5a0138a6642f7dc1cb3ce87dafa930b9cc76d0e58772d8002",
+      "contracts/ct-09": "a0329fe5b10d8eca6dab2032b0f9ad7eb9136d5b1f2e43fd7adb6dec39eb39bb",
+      "contracts/ct-10": "2cc8f79b5623601441a0c31258c0617c0cdc6ef388280ed073ab8c24af5f3d90",
+      "contracts/ct-11": "167ddecddf371a30268ce9d795b09e81662514a29a38ec68f14dce143ee1b63b",
+      "contracts/ct-12": "efc1d504240c847edbb14e5bd8cafca240ff227f86965e10663e9ef70555e77e",
+      "contracts/ct-13": "468e5c1bd6b726fa32df00aa542b0867929623baf161916caf1b7f915ffe0e11",
+      "contracts/ct-14": "f8fe4fcaf02354777ce9d1bce210e607d4ad3d910f4191bdb9b02934f3542b97",
+      "contracts/ct-15": "f41518ffb6c4c31fd9c15843d4c4f80b8d991354d22164c43674873a035e9542",
+      "contracts/ct-16": "a11e67116e01b778cc8fb90081f71892e181131a46af8793353be4565dbcc2a5",
+      "contracts/ct-17": "e3963ca3cf9e167cc55cd7aecd7fdc911684fe296346097a6971c2a632610ca2",
+      "contracts/ct-18": "5ddfed7265adc41fe13f1044dcb14b3081e47bbfa8947c71af2365bc9934b4a2",
+      "delivery_sheets/ent-01": "e2f02df0dee59c53465555a8a3b1247c59414928a3763dd4a497afe5308feefe",
+      "delivery_sheets/ent-02": "54be3f6e3a8450c871dd153c118843244e5645859315874337f86bf9ab1d5eb8",
+      "delivery_sheets/ent-03": "2ca3fa54d57c3a621c3cc91fe5990e45155c7995210fb03a9a69016032baecd7",
+      "delivery_sheets/ent-04": "c07bc7539209c23e48962a313b40ecf8477901bd015827cc338d39e474bd83c3",
+      "delivery_sheets/ent-05": "4ec5af956dc3ce614948e4b7c3b77ee8079c424b7197e883e0fe32713a1e939a",
+      "delivery_sheets/ent-06": "7e91e408744255110702aaa4af9966a9a12de18972464591e8aae2bd6fc6aa75",
+      "delivery_sheets/ent-07": "3219719f06a18e5b81ee6c6125301b452bce36b0b13a31f783538c43493908fc",
+      "delivery_sheets/ent-08": "2eb9dbeecf8fd00ae7670d7ec587fc6b3b2535b94d24859d956b96fce7b31989",
+      "delivery_sheets/ent-09": "4dffef225fbc376721ff96def3b40f6e710cf9cf18490694ae060a6cd7b3a0a5",
+      "delivery_sheets/ent-10": "7e7980970bcd2c06f00bd8419d2b1cfffedc00fcd5596afb08f1a4007d0dbe84",
+      "delivery_sheets/ent-11": "4bf3e81ac904a3aecc577cc05b5783d26550e2d146009f6f5e9040f9b7642a2d",
+      "delivery_sheets/ent-12": "73bdf91fbb9b2d070ef4936de37701c00333f9a3bce92783baf9707ca9502fa4",
+      "delivery_sheets/ent-13": "b2b8ee56e5d350ea077a0fb33c9f1962744a916a693d6be5876bc4bdbc91bb90",
+      "delivery_sheets/ent-14": "3ff9d047540419d79b2c9753633fd1adf6934b3c54601bb5ec835ec242dcdc91",
+      "delivery_sheets/ent-15": "6bccec362c055f1e8fca91af37a548d14f3624e5a8f59d3e8c25c7f18ca8fb9c",
+      "invoices/inv-01": "6f7e8c762901fe1cca194e28b1c02df1300510c6374ddbb4d96b7e35dcfcace8",
+      "invoices/inv-02": "e2eb773223f3a6ef00dda3ca238653409901fb4239537e8ec17ca6561876d406",
+      "invoices/inv-03": "ba928a03107f3b75653d9b4742ad50201b13f17535779e2e1d39aa4cae80a5bc",
+      "invoices/inv-04": "e095439db358c75eb4531b47dbade8119b0bd888e76277e7c8a32abc14738d4f",
+      "invoices/inv-05": "e09094c8e671d59f5c81b4e14915433c3f77dca31511e66806daeeb0479ad03c",
+      "invoices/inv-06": "30edbef1c0169fefdd231068e0fd31754f8a0dfd0f31786dcfe3dd59ea110594",
+      "invoices/inv-07": "fcf388f62b6bc6f6da0805480317713f2a78d9f2a2aaa2741cff2d080ef92cdb",
+      "invoices/inv-08": "939f7d274b13688e580d5e693af383785a26c7b9afd985a26c4d3d1f10d24721",
+      "invoices/inv-09": "a4091b335f22f63252c69f5c9cb196f536c9760d2c9b69c0bda1e94c6b0eb4f0",
+      "invoices/inv-10": "47c4fc6ca386ffb4309596ba3a962f627f155d8769ba6fb2ef9d18d7c0fbd463",
+      "invoices/inv-11": "eece1742bda0acc154b2ef86c10887b576f8b19d5ace6be88f08376b9ef8bbd6",
+      "invoices/inv-12": "a058c78fb9c2a0a654d48f0522dcfdfdbe453bdf9934bbd13d3b1de932c20249",
+      "invoices/inv-13": "19ce08db97505db0de88049a31922d2a46de863287f3ed96dab3153d02405834",
+      "invoices/inv-14": "90ed3222a5aa61aac47dec4d74fe505c852a3369032963529179a887f6eb4a24",
+      "invoices/inv-15": "647893337d9377c93c675b5ac4cb9ee340598867b77989eb49a6193caec9c4ff",
+      "invoices/inv-16": "791fbbca9e1a7306b4af29a4d0424be535f9787df5acc8cdff5d270ee3088256",
+      "invoices/inv-17": "e13e117460f36109cc05685e0fd457681cf4ea441046e8b0c9efd13974d5c05d",
+      "invoices/inv-18": "63c4511eec724ffc5e004c429c0a7fc44cd48f29d23345bc2c50d2b0664c2737",
+      "invoices/inv-19": "be20073728b717c483bf7e042677b932b60bd87acc2c09ae749ffdbc7c47c9a6",
+      "invoices/inv-20": "d7c37a2e491b8264e9b928cb7b031517f0c372be81aba48abe5cafb39b540f2c",
+      "invoices/inv-21": "b56394bdaff0a254f81b43346dbac0d1db8d21826bcb2bf5eaaf4353e0cc1948",
+      "invoices/inv-22": "1bea9c3aa5072652365355fcc47c01792e5f0b479a53fc0739e58f69aa93f414",
+      "invoices/inv-23": "108c78c153c41618cfc57562e459368229f4860a82b603fea7a86c2311a2ae7e",
+      "invoices/inv-24": "1bdcd89256a09331c0d9e178950d83e36542f6dc9ceed403c2b377d5b3dfdff9",
+      "invoices/inv-25": "b51c9e55a23e3144d5a00368c1613b2a3b6c2f8445bb3ce113afa923fe591d90",
+      "invoices/inv-26": "2711d9f187a91613b48ae2537ee84cd32ce93ea0e68017f4ad9b9e01e875ba54",
+      "invoices/inv-27": "1807fea2afa06e48c1de89a6e896a2d4e4e9a16b094cb778f300d684de07e63c",
+      "invoices/inv-28": "be986bbcb6230b51531ca48065202fd7659e9864726ec014e4519d4b31d4a811",
+      "invoices/inv-29": "9c045d62bde9374ac0d7dd83bacda85501713fd39a1105d6a6bdd5e31a9d5050",
+      "invoices/inv-30": "239dbb59e4cc4846ed246e711b2c02ab8bab326391c1bae7f61030ae43cc575f",
+      "reference/arrival.json": "dc74548b49b3955e658f1ade952612e368b7c34fc7b9c1ee9e80732646175ad0",
+      "reference/contract_terms.json": "1c5adee9a400374b4c3d040888ab5963f6e95c688e6a6dc482f4b16893045395",
+      "reference/order_lines.json": "9dd11a6fa3a941f055ffeba8e23bd017c562829c879667c35ac8209ae4990e88",
+      "reference/purchase_orders.json": "ecde169e9d33c64444c7ce6a345ec4491157b9fb0c81b416334c0ef169a51e5d",
+      "reference/receipts.json": "fdfbf167b310e8ec8c3cb7c85cfb87e18eed73c101c69069eab5846e61c83b17",
+      "reference/suppliers.json": "4477a0f2c33cef2fd7dc1506c0836cbe972c41e2a465574df62d76dd35e0bf44"
+    },
+    "model": "63a04779de27d9ada4eaad62830c8a6f786103d4258bb9e35908ca9a2e13c9ff",
+    "policy_text": "5f0d7fd55d12fed8261573ce7ecd4d0cc23eb204c417edacb65d4ab56c502a7b",
+    "prompts": "fe16d25a683710a0de39047fc85354516046060f7da20f83c9f3c66b08080169",
+    "reading_code": "544913781b27da2c68049f1ebce3bc35e42a018e11d68177743448c81fcf29c5"
+  },
+  "kinds": {
+    "contract": {
+      "lines": {
+        "critical_fields": {
+          "status": "not measured"
+        }
+      },
+      "measured": false
+    },
+    "invoice": {
+      "documents": 30,
+      "lines": {
+        "all_fields": {
+          "misses": {
+            "inv-04": [
+              "lines.1.quantity"
+            ],
+            "inv-10": [
+              "due_date"
+            ],
+            "inv-13": [
+              "due_date",
+              "supplier_cnpj"
+            ],
+            "inv-16": [
+              "lines.1.description",
+              "lines.1.line_total",
+              "lines.1.quantity",
+              "lines.1.unit_price",
+              "lines.2.description",
+              "lines.2.line_total",
+              "lines.2.quantity",
+              "lines.2.unit_price"
+            ],
+            "inv-18": [
+              "lines.1.line_total",
+              "lines.1.quantity",
+              "lines.1.unit_price"
+            ],
+            "inv-25": [
+              "lines.1.description",
+              "supplier_cnpj"
+            ],
+            "inv-27": [
+              "lines.2.line_total",
+              "lines.2.unit_price"
+            ]
+          },
+          "of": 937,
+          "percent": "97.9",
+          "right": 918,
+          "status": "met"
+        },
+        "check_fields": {
+          "misses": {
+            "inv-04": [
+              "lines.1.quantity"
+            ],
+            "inv-10": [
+              "due_date"
+            ],
+            "inv-13": [
+              "due_date",
+              "supplier_cnpj"
+            ],
+            "inv-16": [
+              "lines.1.line_total",
+              "lines.1.quantity",
+              "lines.1.unit_price",
+              "lines.2.line_total",
+              "lines.2.quantity",
+              "lines.2.unit_price"
+            ],
+            "inv-18": [
+              "lines.1.line_total",
+              "lines.1.quantity",
+              "lines.1.unit_price"
+            ],
+            "inv-25": [
+              "supplier_cnpj"
+            ],
+            "inv-27": [
+              "lines.2.line_total",
+              "lines.2.unit_price"
+            ]
+          },
+          "of": 777,
+          "percent": "97.9",
+          "right": 761,
+          "status": "published"
+        },
+        "critical_fields": {
+          "misses": {
+            "inv-13": [
+              "supplier_cnpj"
+            ],
+            "inv-25": [
+              "supplier_cnpj"
+            ]
+          },
+          "of": 180,
+          "percent": "98.8",
+          "right": 178,
+          "status": "met"
+        },
+        "seconds": {
+          "documents": 30,
+          "median": "3.420",
+          "slowest_5_percent": "29.807",
+          "status": "published"
+        },
+        "silent_values": {
+          "count": 0,
+          "status": "none measured",
+          "values": {}
+        }
+      },
+      "measured": true
+    },
+    "sheet": {
+      "lines": {
+        "critical_fields": {
+          "status": "not measured"
+        }
+      },
+      "measured": false
+    }
+  },
+  "lines": {
+    "explanation_numbers_from_the_checks": {
+      "status": "not measured"
+    },
+    "good_documents_sent_to_a_person": {
+      "misses": {
+        "invoice/inv-13": [
+          "K1",
+          "K2",
+          "K4",
+          "K5",
+          "K6",
+          "K7",
+          "K8"
+        ]
+      },
+      "of": 10,
+      "percent": "90.0",
+      "right": 9,
+      "status": "met"
+    },
+    "planted_faults_sent_as_consistent": {
+      "misses": {},
+      "of": 20,
+      "percent": "100.0",
+      "right": 20,
+      "status": "met"
+    },
+    "policy_not_found": {
+      "status": "not measured"
+    },
+    "policy_right_passage": {
+      "status": "not measured"
+    },
+    "policy_second_list": {
+      "status": "not measured"
+    },
+    "quoted_text_in_the_passage": {
+      "status": "not measured"
+    }
+  },
+  "problems": {}
+}
