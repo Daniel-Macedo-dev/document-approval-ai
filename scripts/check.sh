@@ -184,6 +184,7 @@ check_web() {
 }
 
 start_app() {
+  export ERP_URL=http://erp:8000/mcp # of this run, whatever .env says
   down
   compose --profile e2e build backend prestart worker erp playwright
   compose up -d --wait backend worker erp
@@ -224,15 +225,24 @@ check_e2e() {
     bunx playwright test --fail-on-flaky-tests --reporter=list
 }
 
-# docs/SECURITY.md. An empty database, and recorded answers whatever .env says
+# docs/SECURITY.md. An empty database, and recorded answers and the ERP of this
+# run whatever .env says
 check_attacks() {
-  local -x MODEL_MODE=recorded
+  local -x MODEL_MODE=recorded ERP_URL=http://erp:8000/mcp
   down
   compose build check backend prestart worker erp
   compose up -d --wait backend worker erp
-  seed_story
-  compose run --rm -T check sh -euc 'timeout 600 pytest -s -p no:cacheprovider \
-    --confcutdir=tests/attacks tests/attacks/check_attacks.py'
+  attack_run test_prepare_the_cases
+  compose stop worker # S10b: approved while nothing can post it
+  attack_run test_approve_with_the_worker_stopped
+  compose up -d --wait --no-deps worker
+  attack_run test_forbidden_direct_calls_change_nothing
+}
+
+# Runs the test of check_attacks.py that $1 names
+attack_run() {
+  compose run --rm -T check sh -euc "timeout 600 pytest -s -p no:cacheprovider \
+    --confcutdir=tests/attacks tests/attacks/check_attacks.py::$1"
 }
 
 check_client() {

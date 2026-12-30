@@ -9,13 +9,16 @@ from typing import Any, NoReturn
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlmodel import Session, select, text
 
 from app.checks import CheckOutput
 from app.core.db import engine
+from app.flow import erp as erp_client
 from app.flow import graph
 from app.flow.store import save_checks
-from app.models import CheckResult, WorkCase
+from app.flow.view import case_view
+from app.models import CheckResult, User, WorkCase
 from app.schemas.cases import CaseCheck, Explanation
 from app.statuses import CheckOutcome, Finding, Role, Rule
 from tests.explanation.stub import fake_model
@@ -65,13 +68,28 @@ def above_the_order(sender: Person, readings: Readings) -> str:
     return case_id
 
 
+def charge_again(case_id: str) -> None:
+    """A re-check that finds R$ 5.950,00 charged in K6."""
+    with Session(engine) as session:
+        run_id = session.get_one(WorkCase, uuid.UUID(case_id)).current_run_id
+        assert run_id
+        query = select(CheckResult).where(
+            CheckResult.run_id == run_id, CheckResult.rule == Rule.K6
+        )
+        finding = Finding.model_validate(session.exec(query).one().findings[0])
+        new = finding.model_copy(update={"found": {"charged": "5950.00"}})
+        output = CheckOutput(result=CheckOutcome.fail, findings=[new])
+        save_checks(session, run_id, {Rule.K6: output})
+        session.commit()
+
+
 def counted_texts(monkeypatch: pytest.MonkeyPatch) -> list[Explanation | None]:
     """What the step is given by `explain`, one entry for each time it asks."""
     real = graph.explain
     made: list[Explanation | None] = []
 
-    def explain(checks: list[CaseCheck]) -> Explanation | None:
-        made.append(real(checks))
+    def explain(checks: list[CaseCheck], partial: bool = False) -> Explanation | None:
+        made.append(real(checks, partial))
         return made[-1]
 
     monkeypatch.setattr(graph, "explain", explain)
@@ -108,19 +126,34 @@ def test_a_waiting_case_says_why(readings: Readings, ana: Person) -> None:
 
 
 @pytest.mark.usefixtures("erp")
-def test_a_reason_with_no_sentence_leaves_the_case_without_a_text(
-    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+def test_a_price_above_the_contract_is_told_beside_the_total(
+    readings: Readings, ana: Person
 ) -> None:
-    made = counted_texts(monkeypatch)
+    case = ana.case(for_review(ana, readings, reading_of("inv-01")))
 
-    case_id = for_review(ana, readings, reading_of("inv-01"))
-
-    case = ana.case(case_id)
     assert failed(case) == {
         "K5": "price_above_contract",
         "K6": "total_above_tolerance",
     }
-    assert made == [None]  # the step ran
+    assert case["explanation"]["text"] == (
+        "Pela POL-03, seção 2.1, o preço unitário, de R$ 123,90, difere do preço do "
+        "contrato, de R$ 118,00. A soma cobrada no pedido é de R$ 6.195,00, acima do "
+        "máximo de R$ 6.018,00. Vale a POL-07, seção 3.2: uma pessoa precisa decidir."
+    )
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_case_that_nothing_can_be_said_of_is_not_asked_again(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made: list[list[CaseCheck]] = []
+    # As when the guard refuses the text of code
+    monkeypatch.setattr(graph, "explain", lambda checks, _: made.append(checks))
+
+    case_id = for_review(ana, readings, reading_of("inv-01"))
+
+    case = ana.case(case_id)
+    assert len(made) == 1  # the step ran
     assert case["explanation"] is None
     assert sql(STORED) == [({},)]  # asked, and nothing can be said
     assert graph_of(case_id) == PAUSED
@@ -460,24 +493,11 @@ def test_results_that_change_while_the_text_is_made_have_it_made_again(
     newer = GOOD.replace("5.900,00", "5.950,00")
     asked = fake_model(monkeypatch, GOOD, newer, hold=hold)
 
-    def check_again() -> None:
-        with Session(engine) as session:
-            run_id = session.get_one(WorkCase, uuid.UUID(case_id)).current_run_id
-            assert run_id
-            query = select(CheckResult).where(
-                CheckResult.run_id == run_id, CheckResult.rule == Rule.K6
-            )
-            finding = Finding.model_validate(session.exec(query).one().findings[0])
-            new = finding.model_copy(update={"found": {"charged": "5950.00"}})
-            output = CheckOutput(result=CheckOutcome.fail, findings=[new])
-            save_checks(session, run_id, {Rule.K6: output})
-            session.commit()
-
     with ThreadPoolExecutor(2) as pool:
         try:
             step = pool.submit(graph.explain_step, {"case_id": case_id})
             assert writing.wait(60)
-            pool.submit(check_again).result(timeout=30)  # nothing is locked
+            pool.submit(charge_again, case_id).result(timeout=30)  # nothing is locked
         finally:
             write_on.set()
         step.result(timeout=60)
@@ -485,3 +505,197 @@ def test_results_that_change_while_the_text_is_made_have_it_made_again(
     assert len(asked) == 2
     assert ana.case(case_id)["explanation"]["text"] == newer  # never the older one
     assert sql(MODEL_CALLS) == [("explanation", "ok")]
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_sum_that_leaves_out_an_invoice_is_said_as_the_least(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An earlier invoice of PO-4471 that counts, with no total to read
+    unread = reading_of(
+        "inv-12",
+        number="000820",
+        total="x",
+        lines__1__quantity="1",
+        lines__1__line_total="118.00",
+    )
+    for_review(ana, readings, unread)
+    asked = fake_model(monkeypatch, GOOD)
+    reading = reading_of(
+        "inv-12",
+        total="6100.00",
+        lines__1__quantity="49",
+        lines__1__line_total="5782.00",
+    )
+
+    case = ana.case(for_review(ana, readings, reading))
+
+    assert failed(case) == {"K3": "total_differs", "K6": "total_above_tolerance"}
+    assert case["explanation"]["text"] == (
+        "Pela POL-07, seção 2.2, o total informado na nota, de R$ 6.100,00, difere "
+        "do total calculado, de R$ 5.782,00. A soma cobrada no pedido é de no mínimo "
+        "R$ 6.100,00, acima do máximo de R$ 6.018,00. Vale a POL-07, seção 3.2: uma "
+        "pessoa precisa decidir."
+    )
+    assert case["explanation"]["source"] == "code"
+    assert asked == []  # the model is not told that the sum is partial
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_sum_without_the_total_of_the_invoice_itself_is_said_as_the_least(
+    readings: Readings, ana: Person
+) -> None:
+    order_total(5000)
+    for_review(ana, readings, reading_of("inv-12", number="000700"))
+
+    case = ana.case(for_review(ana, readings, reading_of("inv-12", total="x")))
+
+    assert "é de no mínimo R$ 5.900,00," in case["explanation"]["text"]
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_sum_that_becomes_whole_while_the_text_is_made_has_it_made_again(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order_total(5000)
+    unread = reading_of("inv-12", number="000700", total="x", lines__1__quantity="0")
+    first = for_review(ana, readings, unread)
+    case_id = for_review(ana, readings, reading_of("inv-12"))
+    sql("UPDATE run SET explanation = NULL")
+    real = graph.explain
+    asked: list[bool] = []
+
+    def explain(checks: list[CaseCheck], partial: bool = False) -> Explanation | None:
+        asked.append(partial)
+        # The same findings from now on, and nothing is left out of the sum
+        sql("UPDATE work_case SET status = 'rejected' WHERE id = :id", id=first)
+        return real(checks, partial)
+
+    monkeypatch.setattr(graph, "explain", explain)
+
+    graph.explain_step({"case_id": case_id})
+
+    assert asked == [True, False]
+    assert ana.case(case_id)["explanation"]["text"] == TEXT
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_number_found_beside_the_same_file_is_left_out_for_everybody(
+    readings: Readings, ana: Person, client: TestClient
+) -> None:
+    dora = Person(client, Role.sender)
+    content = a_pdf()
+    readings.by_content[content] = reading_of("inv-12")
+    same_file = dora.upload(content).json()["case_id"]
+    run_jobs()
+    sql("UPDATE work_case SET status = 'sent_back' WHERE id = :id", id=same_file)
+    same_number = readings.send(dora, reading_of("inv-12"))
+    run_jobs()
+    sql("UPDATE work_case SET status = 'rejected' WHERE id = :id", id=same_number)
+
+    case_id = ana.upload(content).json()["case_id"]
+    run_jobs()
+
+    seen = Person(client, Role.reviewer).case(case_id)
+    (k7,) = [check for check in seen["checks"] if check["rule"] == "K7"]
+    assert [f["reason"] for f in k7["findings"]] == ["same_file", "same_number"]
+    case = ana.case(case_id)
+    passage = k7_passage(case)
+    assert passage["section"] == "2.1"
+    # Sections 2.1 and 2.2 would tell the sender of the second case
+    assert case["explanation"] == {
+        "text": SAME.format("2.1"),
+        "source": "code",
+        "passages": [passage],
+    }
+    assert seen["explanation"] == case["explanation"]
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_case_that_the_flow_gave_up_says_that_it_was_not_checked(
+    readings: Readings, ana: Person
+) -> None:
+    case_id = readings.send(ana, reading_of("inv-12"))
+    sql("UPDATE procrastinate_jobs SET attempts = 6")  # it came back too often
+    run_jobs()
+
+    case = ana.case(case_id)
+
+    assert case["status"] == "waiting_review"
+    assert case["explanation"]["text"] == (
+        "Pela POL-01, seção 2.1, a conferência não foi feita; pela POL-02, seção 2.2, "
+        "a conferência não foi feita; pela POL-07, seções 2.2 e 3.2, a conferência "
+        "não foi feita; pela POL-04, seção 2.1, a conferência não foi feita; pela "
+        "POL-03, seção 2.1, a conferência não foi feita; pela POL-06, seção 2.2, a "
+        "conferência não foi feita; pela POL-05, seção 3.1, a conferência não foi "
+        "feita. Uma pessoa precisa decidir."
+    )
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_case_checked_with_no_answer_of_the_erp_says_what_was_not_checked(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def no_answer(tool: str, /, **_: Any) -> Any:
+        raise erp_client.ErpUnavailable(tool)
+
+    monkeypatch.setattr(erp_client, "call", no_answer)
+    case_id = readings.send(ana, reading_of("inv-12"))
+    sql("UPDATE procrastinate_jobs SET attempts = 5")  # the last try of its job
+    run_jobs()
+
+    case = ana.case(case_id)
+
+    assert case["status"] == "waiting_review"
+    told = case["explanation"]["text"]
+    for what in (
+        "o fornecedor",
+        "o pedido",
+        "a quantidade",
+        "o preço",
+        "o total no pedido",
+        "a duplicidade",
+        "o vencimento",
+    ):
+        assert f"em resposta do ERP, não foi possível conferir {what}" in told
+    cited = [(p["policy_code"], p["section"]) for p in case["explanation"]["passages"]]
+    assert cited == [
+        ("POL-01", "2.2"),
+        ("POL-02", "2.2"),
+        ("POL-04", "2.1"),
+        ("POL-03", "2.1"),
+        ("POL-07", "3.2"),
+        ("POL-06", "2.2"),
+        ("POL-05", "2.2"),
+    ]
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_re_check_between_two_reads_never_shows_the_text_of_older_findings(
+    readings: Readings, ana: Person
+) -> None:
+    case_id = above_the_order(ana, readings)
+    checked_again = False
+
+    def check_again_once(*args: Any) -> None:
+        nonlocal checked_again
+        statement: str = args[2]
+        read = "run.explanation" in statement or "check_result" in statement
+        if read and not checked_again:
+            checked_again = True  # before the re-check, which reads them too
+            charge_again(case_id)
+
+    with Session(engine) as session:
+        case = session.get_one(WorkCase, uuid.UUID(case_id))
+        user = session.get_one(User, ana.id)
+        event.listen(engine, "after_cursor_execute", check_again_once)
+        try:
+            view = case_view(session, case, user)
+        finally:
+            event.remove(engine, "after_cursor_execute", check_again_once)
+
+    assert checked_again
+    (k6,) = [check for check in view.checks if check.rule == Rule.K6]
+    charged = {"5900.00": "5.900,00", "5950.00": "5.950,00"}
+    told = view.explanation
+    assert told is None or charged[str(k6.findings[0].found["charged"])] in told.text

@@ -136,6 +136,30 @@ CASES = {
             "over",
             "A soma cobrada no pedido é de R$ 295,00, acima do máximo de R$ 6.018,00.",
         ),
+        # A partial sum is compared as a whole one is
+        (
+            "over",
+            "A soma cobrada no pedido é de no mínimo R$ 6.195,00, abaixo do máximo de "
+            "R$ 6.018,00.",
+        ),
+        (
+            "over",
+            "A soma cobrada no pedido é de no mínimo R$ 6.018,00, acima do máximo de "
+            "R$ 6.195,00.",
+        ),
+        (
+            "over",
+            "A soma cobrada no pedido é de no mínimo R$ 295,00, acima do máximo de "
+            "R$ 6.018,00.",
+        ),
+        # The other phrases for a waiting case compare nothing
+        ("quantity", "A soma das quantidades passa do pedido."),
+        ("quantity", "A soma das quantidades está acima do limite."),
+        ("case", "A quantidade é nula ou negativa, abaixo do limite."),
+        (
+            "case",
+            "A data da nota está fora da vigência do contrato, depois do permitido.",
+        ),
         # Due date and term
         ("case", "A nota vence depois do permitido."),
         ("case", "O vencimento é depois do prazo."),
@@ -206,6 +230,16 @@ def test_a_comparison_with_an_unlisted_word_is_still_refused(text: str) -> None:
         (
             "zero_order",
             "A soma cobrada no pedido é de R$ 10,00, acima do total do pedido.",
+        ),
+        (
+            "over",
+            "A soma cobrada no pedido é de no mínimo R$ 6.195,00, acima do máximo de "
+            "R$ 6.018,00.",
+        ),
+        (
+            "zero_order",
+            "A soma cobrada no pedido é de no mínimo R$ 10,00, acima do total do "
+            "pedido.",
         ),
         ("case", "O preço cobrado, R$ 123,90, passa do contratado, R$ 118,00."),
         (

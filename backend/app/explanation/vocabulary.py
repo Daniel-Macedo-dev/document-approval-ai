@@ -26,6 +26,17 @@ WORDS = JOINING | frozenset(
 NOT_APPROVED = re.compile(
     r"\bnao foi aprovad[oa](?= e (?:espera|aguarda|precisa|exige)\b)"
 )
+# Whole clauses of the text of code whose "não" or "sem" denies only that clause.
+# They are taken out first, so they refuse nothing beside them in a sentence
+NOT_KNOWN = re.compile(
+    r"(?:^|(?<=[;,] ))(?:"
+    r"sem (?:resposta do erp|fornecedor identificado|um pedido valido), nao foi possivel conferir "
+    r"(?:o fornecedor|o pedido|a quantidade|o preco|o total no pedido|a duplicidade|o vencimento|o contrato)|"
+    r"a conferencia nao foi feita|o pedido nao tem um item do documento|"
+    r"nao ha registro de entrega de um item|nao ha preco de contrato para um item|"
+    r"ha paginas que nao foram lidas|o fornecedor do documento esta sem cadastro no erp"
+    r")(?=\.?(?:;|$))"
+)
 # The outcome, and words that could approve elsewhere, only as a whole phrase
 PHRASES = re.compile(
     r"\b(?:(?:precisam? d[ea]|exigem?|aguardam?|esperam?) (?:uma |a )?revisao(?: por uma pessoa)?|"
@@ -36,6 +47,12 @@ PHRASES = re.compile(
     r"fornecedor do documento esta inativo|total da nota e (?:nulo|negativo)|valor negativo|valores negativos|"
     r"outro documento parece ser o mesmo|"
     r"pedido citado no documento (?:esta (?:encerrado|cancelado)|e inexistente no erp)|"
+    r"soma cobrada no pedido e de no minimo(?= r\$)|soma das quantidades|quantidade e nula ou negativa|"
+    r"esta fora da vigencia do contrato|as datas de inicio e fim da vigencia estao invertidas|"
+    r"ha um preco unitario nulo ou negativo|prazo de pagamento e negativo|ha um dado incerto|"
+    r"falta um dado para a conferencia|falta o total de outra nota do pedido|a leitura do documento falhou|"
+    r"ha contratos com dados que diferem|o documento cita varios vencimentos|"
+    r"o documento tem itens demais para a leitura completa|falta o contrato que o aditivo cita|"
     r"(?<!\w )valem? (?=[ao]s? ))\b"
 )
 # With WORDS, what may follow a number: words of PHRASES, and "dizem" before a quote
@@ -116,7 +133,8 @@ SHAPES = (
         Reason.total_above_tolerance,
         _subject(
             rf"(?:{_INVOICE_TOTAL}|(?:a nota|ela)(?: tambem)? cobra|"
-            r"a soma cobrada no pedido(?: e)?)"  # "é" before the value
+            # "é" before the value, or "é de no mínimo" when the sum is not whole
+            r"a soma cobrada no pedido(?: e(?: de no minimo(?= r\$))?)?)"
         ),
         _ABOVE,
         rf"(?: (?:total )?(?:do )?(?:pedido|maximo|limite))?{_SAID}",
