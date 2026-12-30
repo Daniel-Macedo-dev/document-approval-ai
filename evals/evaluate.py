@@ -55,6 +55,7 @@ class Outcome:
     problems: list[str]
     faults: list[str] | None  # planted in it; None when its truth file is unreadable
     held: list[str]  # why it goes to a person; with no problem, none is consistent
+    stops: dict[str, str]  # by silent field, the checks that stop its value
 
 
 def invoices() -> list[str]:
@@ -70,6 +71,7 @@ def measure_invoice(name: str) -> Outcome:
     problems: list[str] = []
     faults: list[str] | None = None
     held: list[str] = []
+    stops: dict[str, str] = {}
     reading: Reading | None = None
     try:
         kind, truth = measure_reading.truth_of(name)
@@ -99,7 +101,12 @@ def measure_invoice(name: str) -> Outcome:
             problems.append(f"could not be read ({type(error).__name__})")
     if reading is not None and not problems:
         try:
-            held = route.held(reading, route.run(name, reading))
+            outputs = route.run(name, reading)
+            held = route.held(reading, outputs)
+            for entry in score.silent:
+                field = entry.split(": ", 1)[0]
+                right = truth.get(field)
+                stops[field] = route.stopped_by(name, reading, outputs, field, right)
         except Exception as error:
             problems.append(f"the checks did not run ({type(error).__name__})")
     if problems:  # nothing of it counts as right, all of it counts as unclear
@@ -108,7 +115,7 @@ def measure_invoice(name: str) -> Outcome:
             got[key] = (FieldState.unclear, None, None)
         score, calls = measure_reading.score(got, truth, done=False), []
     latency = sum(c.latency_ms for c in calls) if calls else None
-    return Outcome(score, latency, problems, faults, held)
+    return Outcome(score, latency, problems, faults, held, stops)
 
 
 # One more kind of document, or of answer, is one entry here (its names, how one is
@@ -205,11 +212,12 @@ def judge(
         return {"status": "not measured"}
     if key == "silent_values":
         values = {
-            f"{name}/{field}": {"value": text, "check": "not measured"}
+            f"{name}/{field}": {"value": text, "check": o.stops[field]}
             for name, o in outcomes.items()
             for field, text in (entry.split(": ", 1) for entry in o.score.silent)
         }
-        return {"status": "published", "count": len(values), "values": values}
+        status = "published" if values else "none measured"
+        return {"status": status, "count": len(values), "values": values}
     if key == "seconds":
         times = [o.latency_ms for o in outcomes.values() if o.latency_ms is not None]
         return {
@@ -292,14 +300,15 @@ def summarize(result: dict[str, Any]) -> int:
             counts = f" {line['right']}/{line['of']}" if "of" in line else ""
             if "unknown_keys" in line:
                 counts = f", unknown keys: {', '.join(line['unknown_keys'])}"
-            if "count" in line:
-                counts = f" {line['count']}"
+            if "count" in line:  # with no value, no number: nothing was measured
+                counts = f" {line['count']}" if line["count"] else ""
             if "median" in line:
                 counts = f" median {line['median']}, slowest 5% "
                 counts += f"{line['slowest_5_percent']}"
             sys.stdout.write(f"{prefix}{key}: {line['status']}{counts}\n")
             for name, value in line.get("values", {}).items():
-                sys.stdout.write(f"silent {prefix}{name}: {value['value']}\n")
+                text = f"{value['value']}; check: {value['check']}"
+                sys.stdout.write(f"silent {prefix}{name}: {text}\n")
             for name, fields in line.get("misses", {}).items():
                 sys.stdout.write(f"miss {prefix}{name} {key}: {', '.join(fields)}\n")
     for name, found in sorted(result["problems"].items()):

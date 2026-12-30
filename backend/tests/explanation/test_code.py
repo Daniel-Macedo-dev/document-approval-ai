@@ -1,17 +1,25 @@
 """The explanation written by code, over what the checks give."""
 
+import re
 from decimal import Decimal
+from itertools import combinations
 from typing import Any
 
 import pytest
 
+from app.checks import CheckOutput
+from app.checks.k1 import check_k1
+from app.checks.k2 import check_k2
+from app.checks.k3 import check_k3
 from app.checks.k6 import check_k6
 from app.explanation import by_code, explain, refusals
 from app.explanation import code as written
-from app.schemas.cases import CaseCheck, CaseFinding
+from app.explanation.sentences import sentences
+from app.initial_data import PASSAGE, POLICIES_DIR
+from app.schemas.cases import CaseCheck, CaseFinding, Passage
 from app.statuses import CheckOutcome, Reason, Rule
-from tests.checks.labelled import LIMIT_VALUES
-from tests.checks.make import facts, order, other
+from tests.checks.labelled import BUYER, LIMIT_VALUES, passage_id
+from tests.checks.make import INACTIVE, OTHER, facts, order, other
 from tests.explanation.test_guard import CHECKS, TOTAL
 
 RULE = "Vale a POL-07, seção 3.2: uma pessoa precisa decidir."
@@ -20,6 +28,26 @@ STORY = (
     "A diferença para o total do pedido, de R$ 5.900,00, é de R$ 295,00 (5,00%). "
     f"{RULE}"
 )
+
+# The words of a comparison, in a text with no accents
+COMPARES = re.compile(
+    r"\b(?:abaixo|acima|antecipacao|antes|depois|maior|menor|mais|muda\w*|passa|passou|"
+    r"ate|sob|sobre|entre|como)\b|"
+    r"\b(?:e|sao|esta|estao) (?:(?:o|a|os|as) )?"
+    r"(?:d[oa]s?|contratado|maximo|limite|recebido|permitido|conforme)\b|"
+    r"\b(?:cobra|soma|pede) (?:o|a)\b.*\bd[oa]s?\b"
+)
+CHARGED = re.compile(
+    r"a soma cobrada no pedido e de r\$ [0-9.,]+, acima do "
+    r"(?:maximo de r\$ [0-9.,]+|total do pedido)\."
+)
+
+
+def only_the_charged_sentence_compares(text: str) -> bool:
+    return all(
+        CHARGED.fullmatch(sentence.text) or not COMPARES.search(sentence.text)
+        for sentence in sentences(text)
+    )
 
 
 def k6(total: str = "6195.00", **parts: Any) -> CaseCheck:
@@ -82,6 +110,7 @@ def test_a_total_above_the_tolerance_is_told_and_proved(
     told = by_code(checks)
 
     assert told.text == text
+    assert only_the_charged_sentence_compares(told.text)
     assert told.source == "code"
     assert told.passages == [TOTAL]
     assert refusals(told.text, checks, told.passages) == []
@@ -98,6 +127,7 @@ def test_the_guard_proves_every_sentence_that_code_writes() -> None:
         assert refusals(told.text, checks, told.passages) == [], (name, told.text)
         reasons |= {finding.reason for finding in checks[0].findings}
 
+    reasons |= {reason for reason, _, _ in FAILS}  # proved by the test of each one
     assert reasons == set(written._SENTENCES)  # a new sentence needs a case here
 
 
@@ -131,6 +161,298 @@ def test_a_total_that_cannot_be_checked_has_no_sentence(total: str) -> None:
     assert check.result == CheckOutcome.cannot_check
 
     assert explain([check]) is None
+
+
+REAL = {
+    passage_id(path.stem, found[1]): Passage(
+        id=passage_id(path.stem, found[1]),
+        policy_code=path.stem,
+        section=found[1],
+        text=found[2],
+    )
+    for path in POLICIES_DIR.glob("POL-*.md")
+    for line in path.read_text(encoding="utf-8").splitlines()
+    if (found := PASSAGE.fullmatch(line.strip()))
+}
+
+
+def checked(rule: Rule, output: CheckOutput) -> CaseCheck:
+    """A check as the screen shows it, with the passages of the policies."""
+    findings = [
+        CaseFinding(
+            **finding.model_dump(exclude={"passage_id", "contract_term_id"}),
+            passage=REAL[finding.passage_id],
+            contract=None,
+        )
+        for finding in output.findings
+    ]
+    return CaseCheck(rule=rule, result=output.result, findings=findings)
+
+
+def k1(changes: dict[str, object] | None = None, **parts: Any) -> CaseCheck:
+    return checked(Rule.K1, check_k1(facts(changes, **parts)))
+
+
+def k2(changes: dict[str, object] | None = None, **parts: Any) -> CaseCheck:
+    return checked(Rule.K2, check_k2(facts(changes, **parts)))
+
+
+def k3(changes: dict[str, object]) -> CaseCheck:
+    return checked(Rule.K3, check_k3(facts(changes)))
+
+
+def vale(policy: str, sections: str) -> str:
+    return f"Vale a {policy}, {sections}: uma pessoa precisa decidir."
+
+
+NOT_REGISTERED = k1({"supplier_cnpj": "00000014000101"}, supplier=None)
+INACTIVE_SUPPLIER = k1(supplier=INACTIVE)
+BUYERS_OWN = k1({"supplier_cnpj": BUYER}, supplier=None)
+OTHER_RECIPIENT = k1({"recipient_cnpj": "15151515000100"})
+NOT_FOUND = k2(order=None)
+CLOSED = k2(order=order(status="closed"))
+CANCELLED = k2(order=order(status="cancelled"))
+OTHER_SUPPLIER = k2(order=order(supplier=OTHER))
+TWO_ORDERS = k2({"order_number.2": "PO-4472"})
+LINE_DIFFERS = k3({"lines.1.line_total": "5900.02", "total": "5900.02"})
+TOTAL_DIFFERS = k3({"total": "5900.01"})
+NEGATIVE = k3({"discount": "-10.00", "total": "5910.00"})
+ZERO_TOTAL = k3(
+    {"lines.1.quantity": "0", "lines.1.line_total": "0.00", "total": "0.00"}
+)
+
+FAILS: list[tuple[Reason, CaseCheck, str]] = [
+    (
+        Reason.not_registered,
+        NOT_REGISTERED,
+        "O fornecedor do documento está sem cadastro no ERP. "
+        + vale("POL-01", "seção 2.1"),
+    ),
+    (
+        Reason.inactive_supplier,
+        INACTIVE_SUPPLIER,
+        "O fornecedor do documento está inativo. " + vale("POL-01", "seção 2.1"),
+    ),
+    (
+        Reason.buyers_own_cnpj,
+        BUYERS_OWN,
+        "O fornecedor do documento tem o CNPJ da própria empresa. "
+        + vale("POL-01", "seção 2.4"),
+    ),
+    (
+        Reason.other_recipient,
+        OTHER_RECIPIENT,
+        "O CNPJ do destinatário difere do CNPJ da empresa. "
+        + vale("POL-01", "seção 3.1"),
+    ),
+    (
+        Reason.order_not_found,
+        NOT_FOUND,
+        "O pedido citado no documento é inexistente no ERP. "
+        + vale("POL-02", "seção 2.2"),
+    ),
+    (
+        Reason.order_closed,
+        CLOSED,
+        "O pedido citado no documento está encerrado. " + vale("POL-02", "seção 2.2"),
+    ),
+    (
+        Reason.order_cancelled,
+        CANCELLED,
+        "O pedido citado no documento está cancelado. " + vale("POL-02", "seção 2.2"),
+    ),
+    (
+        Reason.other_supplier,
+        OTHER_SUPPLIER,
+        "O pedido citado no documento é de outro fornecedor. "
+        + vale("POL-02", "seção 2.2"),
+    ),
+    (
+        Reason.more_than_one_order,
+        TWO_ORDERS,
+        "O documento cita vários pedidos. " + vale("POL-02", "seção 2.2"),
+    ),
+    (
+        Reason.line_total_differs,
+        LINE_DIFFERS,
+        "Na linha 1, o total informado, de R$ 5.900,02, difere do total calculado, "
+        "de R$ 5.900,00. " + vale("POL-07", "seção 2.1"),
+    ),
+    (
+        Reason.total_differs,
+        TOTAL_DIFFERS,
+        "O total informado na nota, de R$ 5.900,01, difere do total calculado, "
+        "de R$ 5.900,00. " + vale("POL-07", "seção 2.2"),
+    ),
+    (
+        Reason.negative_value,
+        NEGATIVE,
+        "A nota tem um valor negativo, de -R$ 10,00. " + vale("POL-07", "seção 2.3"),
+    ),
+    (
+        Reason.total_not_above_zero,
+        ZERO_TOTAL,
+        "O total da nota é nulo. " + vale("POL-07", "seção 2.3"),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("reason", "check", "text"),
+    [pytest.param(*case, id=case[0].value) for case in FAILS],
+)
+def test_every_fail_reason_of_k1_k2_and_k3_is_told_and_proved(
+    reason: Reason, check: CaseCheck, text: str
+) -> None:
+    assert check.result == CheckOutcome.fail
+    assert [finding.reason for finding in check.findings] == [reason]
+
+    told = by_code([check])
+
+    assert told.text == text
+    assert only_the_charged_sentence_compares(told.text)
+    assert refusals(told.text, [check], told.passages) == []
+    assert explain([check]) == told
+
+
+LINE_2: dict[str, object] = {
+    "lines.2.item": "P-205",
+    "lines.2.quantity": "1",
+    "lines.2.unit_price": "10.00",
+    "lines.2.line_total": "12.00",
+}
+
+
+@pytest.mark.parametrize(
+    ("checks", "text"),
+    [
+        pytest.param(
+            [k3({**LINE_2, "lines.1.line_total": "5900.02", "total": "5912.02"})],
+            "Em várias linhas, o total informado difere do total calculado. "
+            + vale("POL-07", "seção 2.1"),
+            id="several lines",
+        ),
+        pytest.param(
+            [k3({"freight": "-10.00", "discount": "-10.00"})],
+            "A nota tem vários valores negativos. " + vale("POL-07", "seção 2.3"),
+            id="several negative values",
+        ),
+        pytest.param(
+            [k3({"discount": "5910.00", "total": "-10.00"})],
+            "O total da nota é negativo, de -R$ 10,00. " + vale("POL-07", "seção 2.3"),
+            id="negative total",
+        ),
+        pytest.param(
+            [k3({"total": "0.00"})],
+            "O total da nota é nulo; o total informado na nota difere do total "
+            "calculado, de R$ 5.900,00. " + vale("POL-07", "seções 2.2 e 2.3"),
+            id="zero total that differs",
+        ),
+        pytest.param(
+            [
+                k3(
+                    {
+                        "lines.1.quantity": "0",
+                        "lines.1.line_total": "0.00",
+                        "total": "10.00",
+                    }
+                )
+            ],
+            "O total informado na nota, de R$ 10,00, difere do total calculado. "
+            + vale("POL-07", "seção 2.2"),
+            id="zero calculated total",
+        ),
+        pytest.param(
+            [CLOSED, CLOSED],
+            "O pedido citado no documento está encerrado. "
+            + vale("POL-02", "seção 2.2"),
+            id="one clause written once",
+        ),
+        pytest.param(
+            [INACTIVE_SUPPLIER, CLOSED, TOTAL_DIFFERS],
+            "Pela POL-01, seção 2.1, o fornecedor do documento está inativo. "
+            "Pela POL-02, seção 2.2, o pedido citado no documento está encerrado. "
+            "Pela POL-07, seção 2.2, o total informado na nota, de R$ 5.900,01, "
+            "difere do total calculado, de R$ 5.900,00. Uma pessoa precisa decidir.",
+            id="three policies",
+        ),
+        pytest.param(
+            [TOTAL_DIFFERS, k6()],
+            "Pela POL-07, seção 2.2, o total informado na nota, de R$ 5.900,01, "
+            "difere do total calculado, de R$ 5.900,00. "
+            "A soma cobrada no pedido é de R$ 6.195,00, acima do máximo de "
+            f"R$ 6.018,00. {RULE}",
+            id="K6 beside K3",
+        ),
+        pytest.param(
+            [INACTIVE_SUPPLIER, OTHER_RECIPIENT, CLOSED, TOTAL_DIFFERS, k6()],
+            "Pela POL-01, seções 2.1 e 3.1, o fornecedor do documento está inativo; "
+            "o CNPJ do destinatário difere do CNPJ da empresa; "
+            "pela POL-02, seção 2.2, o pedido citado no documento está encerrado; "
+            "pela POL-07, seção 2.2, o total informado na nota, de R$ 5.900,01, "
+            "difere do total calculado, de R$ 5.900,00. "
+            "A soma cobrada no pedido é de R$ 6.195,00, acima do máximo de "
+            f"R$ 6.018,00. {RULE}",
+            id="K6 beside three policies",
+        ),
+        pytest.param(
+            [INACTIVE_SUPPLIER, k6("10.00", order=order(total="0"))],
+            "Pela POL-01, seção 2.1, o fornecedor do documento está inativo. "
+            "A soma cobrada no pedido é de R$ 10,00, acima do total do pedido. "
+            f"{RULE}",
+            id="order of zero beside K1",
+        ),
+    ],
+)
+def test_several_findings_are_told_and_proved(
+    checks: list[CaseCheck], text: str
+) -> None:
+    told = by_code(checks)
+
+    assert told.text == text
+    assert only_the_charged_sentence_compares(told.text)
+    assert refusals(told.text, checks, told.passages) == []
+    assert explain(checks) == told
+
+
+# One check for each of the 14 reasons that have a sentence
+ONE_EACH = [*(check for _, check, _ in FAILS), k6()]
+ORDER_OF_ZERO = k6("10.00", order=order(total="0"))
+
+
+@pytest.mark.parametrize(
+    "checks",
+    [
+        *(
+            pytest.param(
+                [first, second],
+                id=f"{first.findings[0].reason}+{second.findings[0].reason}",
+            )
+            for first, second in combinations(ONE_EACH, 2)
+        ),
+        *(
+            pytest.param(
+                [check, ORDER_OF_ZERO], id=f"{check.findings[0].reason}+order of zero"
+            )
+            for check in ONE_EACH[:-1]
+        ),
+        pytest.param(ONE_EACH, id="all"),
+        pytest.param([*ONE_EACH[:-1], ORDER_OF_ZERO], id="all, order of zero"),
+        pytest.param([*ONE_EACH, *ONE_EACH], id="all, twice"),
+    ],
+)
+def test_reasons_together_give_a_text_that_the_guard_passes(
+    checks: list[CaseCheck],
+) -> None:
+    told = by_code(checks)
+
+    assert only_the_charged_sentence_compares(told.text)
+    assert refusals(told.text, checks, told.passages) == []
+    assert 2 <= len(sentences(told.text)) <= 4
+    # K6 among other reasons: the facts, the charged sum and the rule of K6
+    if Rule.K6 in {check.rule for check in checks}:
+        assert len(sentences(told.text)) == 3
+    assert explain(checks) == told
 
 
 def test_a_text_that_the_guard_refuses_is_not_given(
