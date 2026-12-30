@@ -179,6 +179,23 @@ def _not_passed(checks: list[CaseCheck]) -> list[CaseFinding]:
     ]
 
 
+def facts(checks: list[CaseCheck]) -> list[str]:
+    """What the text of code says, one finished sentence a line, a fact of a policy
+    with that policy and its sections in brackets, for a case that has a text. It
+    is all that the model is told: no text of the document can be in it.
+    """
+    findings = _not_passed(checks)
+    told = [
+        f"{_capital(fact)}. [{policy}, {sections}]"
+        for policy, sections, what in _by_policy(findings)
+        for fact in what.split("; ")
+    ]
+    if all(f.reason == Reason.total_above_tolerance for f in findings):
+        if difference := _from_the_order(findings[0]).removeprefix(". "):
+            told.append(f"{difference}.")
+    return told
+
+
 def by_code(checks: list[CaseCheck]) -> Explanation:
     """Every finding of a check that is not a pass must have a sentence."""
     findings = _not_passed(checks)
