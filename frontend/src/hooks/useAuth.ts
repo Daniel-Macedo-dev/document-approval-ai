@@ -48,9 +48,12 @@ const useAuth = () => {
     onError: handleError.bind(showErrorToast),
   })
 
-  const logout = () => {
+  const logout = async () => {
     localStorage.removeItem("access_token")
-    navigate({ to: "/login" })
+    await navigate({ to: "/login" })
+    // Nothing of this person stays in memory. Only now, with their screens gone:
+    // one still there would ask again, with no login
+    queryClient.clear()
   }
 
   return {

@@ -5,6 +5,7 @@ import {
   createUser,
   readUsers,
   switchOffUser,
+  userToken,
 } from "./utils/adminApi"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser } from "./utils/user"
@@ -40,6 +41,27 @@ const narrowList = (page: Page, isMine: (email: string) => boolean) =>
       await route.fulfill({ response, json: { ...body, data } })
     },
   )
+
+// The page may still be asking for the list when a test ends, and the handler
+// of narrowList would then fail a test that had passed
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" })
+})
+
+const openEdit = async (page: Page, email: string) => {
+  const userRow = page.getByRole("row").filter({ hasText: email })
+  await userRow.getByRole("button").click()
+  await page.getByRole("menuitem", { name: "Editar usuário" }).click()
+}
+
+// Saves the open edit dialog and gives what was sent
+const saveEdit = async (page: Page) => {
+  const sent = page.waitForRequest((request) => request.method() === "PATCH")
+  await page.getByRole("button", { name: "Salvar" }).click()
+  const request = await sent
+  await expect(page.getByText("Usuário atualizado com sucesso")).toBeVisible()
+  return request.postDataJSON()
+}
 
 // Fills the first page with 10 users of this test, newest first, with the
 // administrator on the second, which keeps every row in its place
@@ -200,23 +222,167 @@ test.describe("Admin user management", () => {
     await changeUser(id, { role: "administrator" })
     await narrowList(page, (listed) => listed === email)
     await page.goto("/admin")
+    await openEdit(page, email)
 
-    const userRow = page.getByRole("row").filter({ hasText: email })
-    await userRow.getByRole("button").click()
-    await page.getByRole("menuitem", { name: "Editar usuário" }).click()
-
-    // Another administrator demotes and switches off meanwhile
-    await changeUser(id, { role: "sender", is_active: false })
+    // Another administrator changes, demotes and switches off meanwhile
+    const newEmail = randomEmail()
+    await changeUser(id, {
+      email: newEmail,
+      full_name: "Changed Elsewhere",
+      role: "sender",
+      is_active: false,
+    })
     await page.getByPlaceholder("Nome completo").fill("Renamed Only")
-    await page.getByRole("button", { name: "Salvar" }).click()
-    await expect(page.getByText("Usuário atualizado com sucesso")).toBeVisible()
+    expect(await saveEdit(page)).toEqual({ full_name: "Renamed Only" })
 
     const stored = (await readUsers()).find((user) => user.id === id)
     expect(stored).toMatchObject({
+      email: newEmail,
       full_name: "Renamed Only",
       role: "sender",
       is_active: false,
     })
+  })
+
+  test("A new role saved from an old dialog leaves the rest as it is now", async ({
+    page,
+  }) => {
+    const password = randomPassword()
+    const { id, email } = await createUser({ email: randomEmail(), password })
+    // With no name, so that typing one and erasing it is no change
+    await changeUser(id, { full_name: null })
+    await narrowList(page, (listed) => listed === email)
+    await page.goto("/admin")
+    await openEdit(page, email)
+
+    const newEmail = randomEmail()
+    await changeUser(id, {
+      email: newEmail,
+      full_name: "Changed Elsewhere",
+      is_active: false,
+    })
+    const fullName = page.getByPlaceholder("Nome completo")
+    await fullName.fill("Typed and erased")
+    await fullName.fill("")
+    await page.getByLabel("Papel").click()
+    await page.getByRole("option", { name: "Revisor" }).click()
+    expect(await saveEdit(page)).toEqual({
+      role: "reviewer",
+      approval_level: null,
+    })
+
+    const stored = (await readUsers()).find((user) => user.id === id)
+    expect(stored).toMatchObject({
+      email: newEmail,
+      full_name: "Changed Elsewhere",
+      role: "reviewer",
+      is_active: false,
+    })
+  })
+
+  test("A double click on save sends one request", async ({ page }) => {
+    const password = randomPassword()
+    const { email } = await createUser({ email: randomEmail(), password })
+    await narrowList(page, (listed) => listed === email)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let sent = 0
+    await page.route("**/api/v1/users/*", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback()
+      sent += 1
+      await held
+      await route.continue()
+    })
+    await page.goto("/admin")
+    await openEdit(page, email)
+
+    await page.getByPlaceholder("Nome completo").fill("Saved Once")
+    await page.getByRole("button", { name: "Salvar" }).dblclick()
+    release()
+
+    await expect(page.getByText("Usuário atualizado com sucesso")).toBeVisible()
+    await expect(page.getByRole("dialog")).not.toBeVisible()
+    expect(sent).toBe(1)
+  })
+
+  test("A double click sends one request when the answer comes between the clicks", async ({
+    page,
+  }) => {
+    const password = randomPassword()
+    const { email } = await createUser({ email: randomEmail(), password })
+    await narrowList(page, (listed) => listed === email)
+    let sent = 0
+    await page.route("**/api/v1/users/*", (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback()
+      sent += 1
+      return route.fulfill({ status: 500 })
+    })
+    await page.goto("/admin")
+    await openEdit(page, email)
+    await page.getByPlaceholder("Nome completo").fill("Refused")
+
+    // Slow enough for the button to be enabled again before the second click
+    const save = page.getByRole("button", { name: "Salvar" })
+    await save.dblclick({ delay: 200 })
+
+    // A later click is a new try, and only the second request
+    const answered = page.waitForResponse(
+      (response) => response.request().method() === "PATCH",
+    )
+    await save.click()
+    await answered
+    expect(sent).toBe(2)
+  })
+
+  test("With no connection the dialog stays and says there was no answer", async ({
+    page,
+  }) => {
+    const password = randomPassword()
+    const { email } = await createUser({ email: randomEmail(), password })
+    await narrowList(page, (listed) => listed === email)
+    await page.goto("/admin")
+    await openEdit(page, email)
+    const fullName = page.getByPlaceholder("Nome completo")
+    await fullName.fill("Typed Offline")
+
+    await page.context().setOffline(true)
+    try {
+      await page.getByRole("button", { name: "Salvar" }).click()
+      await expect(
+        page.getByText(
+          "O servidor não respondeu. Confira antes de tentar de novo.",
+        ),
+      ).toBeVisible()
+      await expect(
+        page.getByRole("dialog", { name: "Editar usuário" }),
+      ).toBeVisible()
+      await expect(fullName).toHaveValue("Typed Offline")
+    } finally {
+      await page.context().setOffline(false)
+    }
+  })
+
+  test("Cancelling a deletion gives the focus back to the row", async ({
+    page,
+  }) => {
+    const password = randomPassword()
+    const { email } = await createUser({ email: randomEmail(), password })
+    await narrowList(page, (listed) => listed === email)
+    await page.goto("/admin")
+
+    const rowButton = page
+      .getByRole("row")
+      .filter({ hasText: email })
+      .getByRole("button")
+    await rowButton.click()
+    await page.getByRole("menuitem", { name: "Excluir usuário" }).click()
+    const dialog = page.getByRole("dialog", { name: "Excluir usuário" })
+    await dialog.getByRole("button", { name: "Cancelar" }).click()
+
+    await expect(dialog).not.toBeVisible()
+    await expect(rowButton).toBeFocused()
   })
 
   test("Edit a user successfully", async ({ page }) => {
@@ -340,7 +506,7 @@ test.describe("Admin user management", () => {
 
     await expect(
       page.getByText(
-        "Este usuário tem histórico e não pode ser excluído. Desative a conta.",
+        "Este usuário tem histórico e não pode ser excluído. Ao editar o usuário, desmarque “Está ativo?”.",
       ),
     ).toBeVisible()
   })
@@ -394,6 +560,26 @@ test.describe("Admin user management", () => {
     await fullName.blur()
 
     await expect(page.getByText("Use no máximo 255 caracteres")).toBeVisible()
+  })
+
+  test("An e-mail longer than the server takes is explained", async ({
+    page,
+  }) => {
+    await page.goto("/admin")
+
+    await page.getByRole("button", { name: "Novo usuário" }).click()
+
+    const email = page.getByPlaceholder("E-mail")
+    const tooLong = page.getByText("Use no máximo 255 caracteres")
+    // 310 characters, in parts short enough for the address to be valid
+    await email.fill(`a@${`${"b".repeat(60)}.`.repeat(5)}com`)
+    await email.blur()
+    await expect(tooLong).toBeVisible()
+    await expect(page.getByText("Endereço de e-mail inválido")).toHaveCount(0)
+
+    await email.fill(randomEmail())
+    await email.blur()
+    await expect(tooLong).toHaveCount(0)
   })
 
   test("Passwords must match", async ({ page }) => {
@@ -468,6 +654,99 @@ test.describe("A dialog whose row leaves the page", () => {
     expect(await stored()).toEqual(
       before.filter((user) => user.id !== lastOnPage.id),
     )
+  })
+})
+
+test.describe("After logout", () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  const person = async (name: string, role: "administrator" | "sender") => {
+    const email = randomEmail()
+    const password = randomPassword()
+    const { id } = await createUser({ email, password })
+    await changeUser(id, { full_name: name, role })
+    return { name, email, password }
+  }
+
+  // Through the menu, which keeps the app loaded
+  const logOut = async (page: Page) => {
+    await page.getByTestId("user-menu").click()
+    await page.getByRole("menuitem", { name: "Sair" }).click()
+    await expect(page.getByTestId("email-input")).toBeVisible()
+  }
+
+  // The answer about who is logged in waits until the test lets it go
+  const holdMe = async (page: Page) => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route("**/api/v1/users/me", async (route) => {
+      await held
+      await route.continue()
+    })
+    return release
+  }
+
+  const expectNothingOf = async (
+    page: Page,
+    { name, email }: { name: string; email: string },
+  ) => {
+    await expect(page.locator("body")).not.toContainText(name)
+    await expect(page.locator("body")).not.toContainText(email)
+  }
+
+  test("A new login in the same tab shows nothing of the person before", async ({
+    page,
+  }) => {
+    const before = await person("Person Before", "administrator")
+    const after = await person("Person After", "sender")
+    await logInUser(page, before.email, before.password)
+    await page.goto("/admin")
+    await expect(page.getByRole("heading", { name: "Usuários" })).toBeVisible()
+    await expect(page.getByTestId("user-menu")).toContainText(before.name)
+    await logOut(page)
+
+    const release = await holdMe(page)
+    // Not logInUser: going to the address would load the app afresh
+    await page.getByTestId("email-input").fill(after.email)
+    await page.getByTestId("password-input").fill(after.password)
+    await page.getByRole("button", { name: "Entrar" }).click()
+    await expect(page.getByRole("heading", { name: "Fila" })).toBeVisible()
+    await expectNothingOf(page, before)
+    release()
+
+    await page.getByTestId("user-menu").click()
+    await expect(page.getByRole("menu")).toContainText(after.name)
+    await expect(page.getByRole("menu")).toContainText(after.email)
+    await expectNothingOf(page, before)
+    await page.getByRole("menuitem", { name: "Configurações" }).click()
+    await expect(page.getByRole("main")).toContainText(after.email)
+    await expectNothingOf(page, before)
+  })
+
+  test("Going back after another tab logged in shows nothing of the person before", async ({
+    page,
+  }) => {
+    const before = await person("Person Before", "sender")
+    const after = await person("Person After", "sender")
+    await logInUser(page, before.email, before.password)
+    await expect(page.getByTestId("user-menu")).toContainText(before.name)
+    await logOut(page)
+
+    // Another tab logs in, then this one goes back without loading the app
+    const token = await userToken(after.email, after.password)
+    await page.evaluate(
+      (value) => localStorage.setItem("access_token", value),
+      token,
+    )
+    const release = await holdMe(page)
+    await page.goBack()
+    await expect(page.getByRole("heading", { name: "Fila" })).toBeVisible()
+    await expectNothingOf(page, before)
+    release()
+
+    await expect(page.getByTestId("user-menu")).toContainText(after.name)
   })
 })
 

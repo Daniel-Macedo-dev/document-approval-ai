@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     MODEL_NAME: str = "qwen3.5:4b"
     # "recorded" never calls a model
     MODEL_MODE: Literal["live", "recorded"] = "recorded"
+    # The model may write why a case waits. Code writes it when this is off, and
+    # when the guard refuses the model's text
+    EXPLANATION_BY_MODEL: bool = False
     # Where the API and the worker keep the files, on a volume they share
     FILES_DIR: Path = Path("/app/files")
     # An upload is opened before it is kept, and a file made to exhaust the

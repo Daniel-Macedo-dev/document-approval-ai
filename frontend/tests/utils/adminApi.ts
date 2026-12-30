@@ -2,14 +2,17 @@ import { LoginService, UsersService, type UserUpdate } from "../../src/client"
 import { firstSuperuser, firstSuperuserPassword } from "../config.ts"
 import { baseURL } from "./baseUrl.ts"
 
-export const superuserToken = async () => {
+export const userToken = async (username: string, password: string) => {
   const { data } = await LoginService.loginAccessToken({
     baseURL,
-    body: { username: firstSuperuser, password: firstSuperuserPassword },
+    body: { username, password },
     throwOnError: true,
   })
   return data.access_token
 }
+
+export const superuserToken = () =>
+  userToken(firstSuperuser, firstSuperuserPassword)
 
 export const createUser = async ({
   email,
