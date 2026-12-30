@@ -207,9 +207,11 @@ def test_two_workers_on_one_sheet_leave_one_run_and_one_result(
     monkeypatch: pytest.MonkeyPatch,
     model: FakeModel,
 ) -> None:
-    model.reply = {"supplier_name": None}  # the file shows no name
+    # Code finds the other fields of this file, so the name is all that is asked
+    model.reply = {"supplier_name": None}
+    content = ENT_01.read_bytes()
     case = stored_case(
-        session, sender, None, SHEET, CaseStatus.reading, content=sheet_file()
+        session, sender, None, SHEET, CaseStatus.reading, content=content
     )
     state: graph.State = {"case_id": str(case.id)}
     both = threading.Barrier(2, timeout=WAIT_SECONDS)
