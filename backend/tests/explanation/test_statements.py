@@ -598,3 +598,92 @@ def test_the_end_of_a_sentence_inside_a_quote_does_not_split_it() -> None:
 )
 def test_each_broken_rule_gives_its_code(text: str, expected: list[Refusal]) -> None:
     assert judge(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Each word added for the text of code
+        "O fornecedor está sem cadastro.",
+        "O fornecedor tem cadastro no ERP.",
+        "O documento tem o CNPJ da própria empresa.",
+        "O documento tem o CNPJ do destinatário.",
+        "O CNPJ do documento difere do CNPJ da empresa.",
+        "O fornecedor tem o pedido citado.",
+        "O documento cita um pedido.",
+        "O pedido é de outro fornecedor.",
+        "O documento tem o total informado.",
+        "O documento tem o total calculado.",
+        "O documento tem uma linha.",
+        "O documento cita vários pedidos.",
+        "O documento tem várias linhas.",
+        # Each phrase
+        "A nota tem vários valores negativos.",
+        "O fornecedor do documento está inativo.",
+        "O pedido citado no documento está encerrado.",
+        "O pedido citado no documento está cancelado.",
+        "O pedido citado no documento é inexistente no ERP.",
+        "O total da nota é nulo.",
+        "O total da nota é negativo.",
+        "A nota tem um valor negativo.",
+    ],
+)
+def test_the_wording_of_the_text_of_code_passes(text: str) -> None:
+    assert judge(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # The words of a phrase, said of something else
+        "O documento foi cancelado.",
+        "O pedido está cancelado.",
+        "O documento está encerrado.",
+        "O caso está inativo.",
+        "O fornecedor está inativo.",
+        "A nota é inexistente.",
+        "O documento é inexistente no ERP.",
+        "A nota é nula.",
+        "O documento é nulo.",
+        "O documento foi negativo.",
+        "O pedido e o documento são negativos.",
+        "O documento tem valores.",
+    ],
+)
+def test_a_word_of_a_phrase_is_refused_elsewhere(text: str) -> None:
+    assert judge(text) == APPROVAL
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Pela POL-03, seção 2.1, o documento cita um pedido; pela POL-07, seção 3.2, "
+        "o fornecedor tem cadastro.",
+        "Pela POL-03, seção 2.1, o documento cita um pedido; o fornecedor tem "
+        "cadastro; pela POL-07, seção 3.2, o documento tem uma linha.",
+    ],
+)
+def test_each_part_of_a_sentence_by_policy_cites_its_own_section(text: str) -> None:
+    assert judge(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Sections of the other policy
+        "Pela POL-03, seção 3.2, o documento cita um pedido; pela POL-07, seção 2.1, "
+        "o fornecedor tem cadastro.",
+        "Pela POL-03, o documento cita um pedido; pela POL-07, seção 2.1, o "
+        "fornecedor tem cadastro.",
+        # A part that names two policies
+        "Pela POL-03, seção 2.1, o documento cita um pedido; pela POL-07 e a POL-03, "
+        "seção 3.2, o fornecedor tem cadastro.",
+        # Not the shape: no "Pela" first, or no ";" between the parts
+        "A POL-03, seção 2.1, o documento cita um pedido; pela POL-07, seção 3.2, o "
+        "fornecedor tem cadastro.",
+        "Pela POL-03, seção 2.1, o documento cita um pedido, pela POL-07, seção 3.2, "
+        "o fornecedor tem cadastro.",
+    ],
+)
+def test_a_section_of_two_policies_is_refused_in_any_other_shape(text: str) -> None:
+    assert judge(text) == CITATION

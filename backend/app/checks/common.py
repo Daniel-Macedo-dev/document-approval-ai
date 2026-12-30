@@ -82,6 +82,11 @@ def money(value: Decimal) -> str:
     return f"{cents if cents == value else value:f}"
 
 
+def fits_price_column(value: Decimal) -> bool:
+    """Whether contract_term.max_price, Numeric(14, 4), holds the value exactly."""
+    return value < 10**10 and value == value.quantize(Decimal("0.0001"))
+
+
 def percent(part: Decimal, whole: Decimal) -> str:
     """Rounded half up to 2 places."""
     value = (part * 100 / whole).quantize(CENT, ROUND_HALF_UP)

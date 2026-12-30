@@ -4,14 +4,14 @@ import shutil
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
 
 from app.core.config import settings
 from app.reading import Reading, recordings
-from app.statuses import DocumentType, FieldState, RunStatus
+from app.statuses import CheckOutcome, DocumentType, FieldState, Rule, RunStatus
 
 ROOT = Path(__file__).parents[3]
 FAULTY = "planted_faults_sent_as_consistent"
@@ -186,7 +186,9 @@ def test_the_committed_invoices_meet_the_measured_lines(
 
     assert code == 0
     printed = capsys.readouterr().out
-    assert "invoice silent_values: published 0\n" in printed
+    assert "invoice silent_values: none measured\n" in printed
+    silent = result["kinds"]["invoice"]["lines"]["silent_values"]
+    assert silent == {"status": "none measured", "count": 0, "values": {}}
     assert "invoice seconds: published median " in printed
     assert len(result["documents"]["invoice"]) == 30
     invoice = result["kinds"]["invoice"]["lines"]
@@ -343,6 +345,162 @@ def test_checks_that_raise_are_a_problem(
     assert result["kinds"]["invoice"]["lines"]["all_fields"]["right"] == 0
     misses = {"invoice/inv-02": ["the checks did not run (ValueError)"]}
     assert scored(result, GOOD) == ("missed", 0, 1, misses)
+
+
+def misread(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, values: dict[str, str]
+) -> None:
+    """Puts wrong values with no sign of doubt into the reading of each document."""
+    read_document = evaluate.measure_reading.read_document
+
+    async def wrong(content: bytes, type: DocumentType) -> Reading:
+        reading = await read_document(content, type)
+        fields = [
+            f.model_copy(update={"value": values[f.name]}) if f.name in values else f
+            for f in reading.fields
+        ]
+        return reading.model_copy(update={"fields": fields})
+
+    monkeypatch.setattr(evaluate.measure_reading, "read_document", wrong)
+
+
+# The values of inv-02 are a total of 3270.00, the total of its order, and a due
+# date 30 days after its issue on 2026-10-05, the term of its contract
+@pytest.mark.parametrize(
+    ("name", "value", "check"),
+    [
+        # K3: not the sum of the lines. K6 allows any total below the order's
+        ("total", "1.00", "K3"),
+        # K6: also more than 2% above the order
+        ("total", "4000.00", "K3, K6"),
+        # K8: before the date that the contract gives
+        ("due_date", "2026-10-14", "K8"),
+        # A later date than the contract's is allowed, so no check objects
+        ("due_date", "2026-12-31", "none"),
+    ],
+)
+def test_a_silent_value_names_the_checks_that_stop_it(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+    value: str,
+    check: str,
+) -> None:
+    take(evaluate, monkeypatch, tmp_path, "inv-02")
+    misread(evaluate, monkeypatch, {name: value})
+
+    _, result = run(evaluate, tmp_path / "out")
+
+    assert result["problems"] == {}
+    line = result["kinds"]["invoice"]["lines"]["silent_values"]
+    assert (line["status"], line["count"]) == ("published", 1)
+    silent = line["values"][f"inv-02/{name}"]
+    assert silent["check"] == check
+    printed = capsys.readouterr().out
+    assert "invoice silent_values: published 1\n" in printed
+    text = f"{silent['value']}; check: {check}"
+    assert f"silent invoice inv-02/{name}: {text}\n" in printed
+    assert silent["value"].startswith(f"got {value} ")
+
+
+def test_silent_values_do_not_change_the_exit_code(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    take(evaluate, monkeypatch, tmp_path, *FIVE)
+    misread(evaluate, monkeypatch, {"due_date": "2027-12-31"})
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert result["kinds"]["invoice"]["lines"]["silent_values"]["count"] > 0
+    assert code == 0
+
+
+def test_checks_that_raise_on_a_corrected_value_are_a_problem(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def broken(*_: object) -> None:
+        raise ValueError
+
+    take(evaluate, monkeypatch, tmp_path, "inv-02")
+    misread(evaluate, monkeypatch, {"total": "1.00"})
+    monkeypatch.setattr(evaluate.route, "stopped_by", broken)
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 1
+    assert result["problems"] == {
+        "invoice/inv-02": ["the checks did not run (ValueError)"]
+    }
+    assert result["kinds"]["invoice"]["lines"]["silent_values"]["count"] == 0
+
+
+def test_a_value_left_out_names_the_checks_that_stop_it(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    read_document = evaluate.measure_reading.read_document
+
+    async def left_out(content: bytes, type: DocumentType) -> Reading:
+        reading = await read_document(content, type)
+        fields = [f for f in reading.fields if f.name != "total"]
+        return reading.model_copy(update={"fields": fields})
+
+    take(evaluate, monkeypatch, tmp_path, "inv-02")
+    monkeypatch.setattr(evaluate.measure_reading, "read_document", left_out)
+
+    _, result = run(evaluate, tmp_path / "out")
+
+    values = result["kinds"]["invoice"]["lines"]["silent_values"]["values"]
+    assert values["inv-02/total"]["check"] == "K3, K6"
+
+
+def test_two_runs_with_silent_values_give_the_same_bytes(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    take(evaluate, monkeypatch, tmp_path, "inv-02")
+    misread(evaluate, monkeypatch, {"total": "4000.00", "due_date": "2026-10-14"})
+
+    _, result = run(evaluate, tmp_path / "first")
+    run(evaluate, tmp_path / "second")
+
+    assert result["kinds"]["invoice"]["lines"]["silent_values"]["count"] == 2
+    first = (tmp_path / "first" / "result.json").read_bytes()
+    assert first == (tmp_path / "second" / "result.json").read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "check"),
+    [
+        # Still a fail, for another line, but one objection is gone
+        (["total_differs", "negative_value"], ["negative_value"], "K3"),
+        # One of two objections with the same reason is gone
+        (["negative_value", "negative_value"], ["negative_value"], "K3"),
+        # Another objection appears and the old one is gone
+        (["data_missing"], ["total_differs"], "K3"),
+        # Nothing is gone
+        (["negative_value"], ["negative_value", "total_differs"], "none"),
+    ],
+)
+def test_a_check_stops_a_value_when_the_correction_removes_an_objection(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    before: list[str],
+    after: list[str],
+    check: str,
+) -> None:
+    def output(reasons: list[str]) -> SimpleNamespace:
+        findings = [SimpleNamespace(reason=reason) for reason in reasons]
+        return SimpleNamespace(result=CheckOutcome.fail, findings=findings)
+
+    reading, _, _ = evaluate.measure_reading.read("inv-02")
+    monkeypatch.setattr(evaluate.route, "run", lambda *_: {Rule.K3: output(after)})
+
+    found = evaluate.route.stopped_by(
+        "inv-02", reading, {Rule.K3: output(before)}, "total", ("3270.00", 1)
+    )
+
+    assert found == check
 
 
 def test_a_document_gone_from_both_folders_is_named(
