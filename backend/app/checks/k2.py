@@ -46,7 +46,7 @@ def _explain(
 
     # Two numbers are known also when the reading failed or the ERP is off
     if len({number for number, _ in reads.values() if number}) > 1:
-        fail(Reason.more_than_one_order, FIELDS)
+        report.add("2.1", Reason.more_than_one_order, FIELDS, expected, found)
         return
     unclear = [name for name, (_, why) in reads.items() if why == Reason.data_unclear]
     if unclear:

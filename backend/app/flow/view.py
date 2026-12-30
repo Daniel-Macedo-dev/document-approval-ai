@@ -78,17 +78,33 @@ def _finding(session: Session, stored: dict[str, object]) -> CaseFinding:
     )
 
 
-def case_checks(session: Session, run_id: uuid.UUID | None) -> list[CaseCheck]:
-    """The checks of a run as the screen shows them, K1 to K8."""
-    query = select(CheckResult).where(CheckResult.run_id == run_id)
-    return [
+def _checks_and_text(
+    session: Session, run_id: uuid.UUID | None
+) -> tuple[list[CaseCheck], dict[str, Any] | None]:
+    """The checks of a run and its stored text, read in one statement: with two, a
+    re-check between them would pair the new findings with the old text.
+    """
+    query = (
+        select(CheckResult, col(Run.explanation))
+        .join(Run, col(Run.id) == col(CheckResult.run_id))
+        .where(CheckResult.run_id == run_id)
+        .order_by(col(CheckResult.rule))
+    )
+    rows = session.exec(query).all()
+    checks = [
         CaseCheck(
             rule=row.rule,
             result=row.result,
             findings=[_finding(session, f) for f in row.findings],
         )
-        for row in session.exec(query.order_by(col(CheckResult.rule)))
+        for row, _ in rows
     ]
+    return checks, rows[0][1] if rows else None
+
+
+def case_checks(session: Session, run_id: uuid.UUID | None) -> list[CaseCheck]:
+    """The checks of a run as the screen shows them, K1 to K8."""
+    return _checks_and_text(session, run_id)[0]
 
 
 def _by_number(reason: str | None, found: Mapping[str, object]) -> bool:
@@ -154,6 +170,7 @@ def case_view(session: Session, case: WorkCase, user: User) -> Case:
     sender = session.get_one(User, document.uploaded_by)
     reading = stored_reading(session, case, document)
     run = session.get(Run, case.current_run_id) if case.current_run_id else None
+    checks, told = _checks_and_text(session, case.current_run_id)
     view = Case(
         id=case.id,
         status=case.status,
@@ -165,11 +182,9 @@ def case_view(session: Session, case: WorkCase, user: User) -> Case:
         total=case.total,
         document=CaseDocument.model_validate(document, from_attributes=True),
         fields=reading.fields,
-        checks=case_checks(session, case.current_run_id),
+        checks=checks,
         hidden_text=reading.hidden_text,
-        explanation=Explanation.model_validate(run.explanation)
-        if run and run.explanation
-        else None,
+        explanation=Explanation.model_validate(told) if told else None,
         run=CaseRun.model_validate(run, from_attributes=True) if run else None,
         payable=None,
         sheet_columns=None,
