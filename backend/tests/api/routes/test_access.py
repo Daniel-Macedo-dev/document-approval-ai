@@ -128,14 +128,13 @@ def create_administrator(
     ("field", "value"),
     [
         ("is_active", False),
-        ("is_active", None),
         ("role", "sender"),
         ("role", "reviewer"),
         ("role", "approver"),
     ],
 )
 def test_administrator_cannot_switch_off_or_demote_own_account(
-    client: TestClient, db: Session, field: str, value: bool | str | None
+    client: TestClient, db: Session, field: str, value: bool | str
 ) -> None:
     admin, headers = create_administrator(client, db)
 

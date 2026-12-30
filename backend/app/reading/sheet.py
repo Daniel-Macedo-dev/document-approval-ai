@@ -49,9 +49,22 @@ class ColumnNotFound(ValueError):
 class SheetHeader(BaseModel):
     """What code finds above the lines, and the columns it proposes."""
 
+    supplier_name: ReadField  # not read yet, as the next two: always missing
+    number: ReadField
+    order_number: ReadField
     delivered_on: ReadField
     columns: SheetColumns | None  # None: nothing to propose
     header_fingerprint: str  # empty when no header was found, or none to reuse
+
+    @property
+    def fields(self) -> list[ReadField]:
+        return [self.supplier_name, self.number, self.order_number, self.delivered_on]
+
+    @property
+    def empty(self) -> list[str]:
+        """The names of what has no value."""
+        names = [field.name for field in self.fields if field.value is None]
+        return names if self.columns else [*names, "columns"]
 
 
 class Tab(NamedTuple):
@@ -338,6 +351,18 @@ def _unread(tabs: list[Tab], fit: list[Tab], quantity: int) -> int:
     )
 
 
+def _not_read(name: str) -> ReadField:
+    return ReadField(
+        name=name,
+        value=None,
+        original_text=None,
+        state=FieldState.missing,
+        page=None,
+        boxes=None,
+        cell=None,
+    )
+
+
 def _header(tabs: list[Tab]) -> SheetHeader:
     """Of the first visible tab with a proposed quantity, or else with a header."""
     found = [(tab, search(tab.shown, tab.merged)) for tab in tabs if tab.visible]
@@ -346,6 +371,9 @@ def _header(tabs: list[Tab]) -> SheetHeader:
     nothing = (Tab(1, False, {}, {}, set(), []), Layout([], None, ""))
     tab, best = next(iter(counted or headed), nothing)
     return SheetHeader(
+        supplier_name=_not_read("supplier_name"),
+        number=_not_read("number"),
+        order_number=_not_read("order_number"),
         delivered_on=read_delivered_on(tab.shown, tab.merged, best, tab.page),
         columns=best.columns,
         header_fingerprint=best.fingerprint,
@@ -371,7 +399,7 @@ def _read(content: bytes, columns: SheetColumns | None) -> Reading:
     if columns is None:
         header = _header(tabs)
         columns = header.columns
-        fields = [header.delivered_on] if columns else []
+        fields = header.fields if columns else []
     if columns is not None:
         fit = _table(tabs, columns)
         fields += _fields(fit[0], columns)
@@ -396,7 +424,7 @@ async def read_sheet(content: bytes, columns: SheetColumns | None = None) -> Rea
     """Raises ColumnNotFound for columns or header rows that the sheet does not have.
 
     Without `columns`, those that `read_header` proposes are read, after the
-    delivery date; a proposal never raises.
+    fields above the table; a proposal never raises.
 
     Bytes that are no workbook raise nothing: the status of the reading says it.
     """

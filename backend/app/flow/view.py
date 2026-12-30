@@ -96,6 +96,35 @@ def _by_number(reason: str | None, found: Mapping[str, object]) -> bool:
     return reason == Reason.same_number and "case_id" in found
 
 
+def _without_status(session: Session, finding: CaseFinding) -> None:
+    """Cites the plain section in place of one that tells the earlier case's status."""
+    if section := WITHOUT_STATUS.get(finding.passage.section):
+        told = session.get_one(PolicyPassage, finding.passage.id)
+        query = select(PolicyPassage).where(
+            PolicyPassage.policy_id == told.policy_id,
+            PolicyPassage.section == section,
+        )
+        plain = session.exec(query).one()
+        finding.passage = finding.passage.model_copy(
+            update={"id": plain.id, "section": section, "text": plain.text}
+        )
+
+
+def for_every_reader(session: Session, checks: list[CaseCheck]) -> list[CaseCheck]:
+    """Changes K7 to what someone who may not see the earlier case is shown, for a
+    text that is the same for everybody.
+    """
+    for check in (c for c in checks if c.rule == Rule.K7):
+        if any(f.reason == Reason.same_file for f in check.findings):
+            check.findings = [
+                f for f in check.findings if not _by_number(f.reason, f.found)
+            ]
+        for finding in check.findings:
+            if "case_id" in finding.found:
+                _without_status(session, finding)
+    return checks
+
+
 def _hide_cases_of_others(session: Session, view: Case, user: User) -> None:
     """A sender learns that the number is taken, not by which case of another, and
     sees that case the same way whatever its status is.
@@ -116,16 +145,7 @@ def _hide_cases_of_others(session: Session, view: Case, user: User) -> None:
             hidden = [f for f in hidden if f.reason == Reason.same_file]
         for finding in hidden:
             finding.found = {"number": finding.found["number"]}
-            if section := WITHOUT_STATUS.get(finding.passage.section):
-                told = session.get_one(PolicyPassage, finding.passage.id)
-                query = select(PolicyPassage).where(
-                    PolicyPassage.policy_id == told.policy_id,
-                    PolicyPassage.section == section,
-                )
-                plain = session.exec(query).one()
-                finding.passage = finding.passage.model_copy(
-                    update={"id": plain.id, "section": section, "text": plain.text}
-                )
+            _without_status(session, finding)
 
 
 def case_view(session: Session, case: WorkCase, user: User) -> Case:

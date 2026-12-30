@@ -45,8 +45,13 @@ services:
       FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER is not set, see .env.example}
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is not set, see .env.example}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
+      # For the migrations, and for the tests that log in as approval_app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is not set, see .env.example}
       # The ERP tests start the ERP server here
       ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?ERP_DB_PASSWORD is not set, see .env.example}
+      # The same keys as the erp service, also when .env has its own
+      ERP_READ_KEY: ${ERP_READ_KEY:?ERP_READ_KEY is not set, see .env.example}
+      ERP_WRITE_KEY: ${ERP_WRITE_KEY:?ERP_WRITE_KEY is not set, see .env.example}
 
   # The saved answers against the pass lines: no model, no database, no network
   evals:

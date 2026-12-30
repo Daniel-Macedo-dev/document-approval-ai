@@ -17,6 +17,14 @@ from app.statuses import CaseStatus, DocumentType, RunStatus
 from tests.utils.utils import random_email
 
 BACKEND_DIR = Path(__file__).parents[2]
+APPLICATION = "approval_app"  # the database user of the API and the worker
+
+
+def application_url(url: str) -> str:
+    """The same database, logged in to as that user."""
+    password = os.environ["APP_DB_PASSWORD"]
+    made = make_url(url).set(username=APPLICATION, password=password)
+    return made.render_as_string(hide_password=False)
 
 
 @contextmanager

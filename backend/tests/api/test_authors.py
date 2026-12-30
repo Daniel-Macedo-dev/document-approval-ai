@@ -27,8 +27,16 @@ from app.flow import tasks
 from app.initial_data import load_policies
 from app.main import app
 from app.models import DeniedAttempt, User
-from tests.utils.scratch import add_case
+from app.statuses import Role
+from tests.utils.scratch import (
+    APPLICATION,
+    add_case,
+    alembic,
+    application_url,
+    scratch_database,
+)
 from tests.utils.user import create_person, create_random_user
+from tests.utils.utils import random_email, random_lower_string
 
 CROWD = 40
 ASKING = 60  # more than the 40 threads of the pool
@@ -143,9 +151,9 @@ def test_a_job_after_a_persons_request_is_shown_as_the_platform(
 
 
 @contextmanager
-def database_of_their_own(**pool: Any) -> Generator[Engine]:
+def database_of_their_own(url: str | None = None, **pool: Any) -> Generator[Engine]:
     """Requests reach the database through an engine of their own."""
-    own = create_engine(str(settings.DATABASE_URL), **pool)
+    own = create_engine(url or str(settings.DATABASE_URL), **pool)
 
     def own_db() -> Generator[Session]:
         with Session(own) as session:
@@ -253,3 +261,81 @@ def test_one_author_shared_by_all_requests_would_be_seen(
     monkeypatch.setattr(history, "actor", Shared())
 
     assert change_forty_names(client, db).count(True) == 1
+
+
+def logged_in_as(engine: Engine) -> str:
+    with engine.connect() as connection:
+        return str(connection.execute(text("SELECT current_user::text")).scalar_one())
+
+
+def test_the_api_works_as_the_application_user(client: TestClient, db: Session) -> None:
+    administrator, as_administrator = create_person(db, Role.administrator)
+    sender, as_sender = create_person(db)
+    users = f"{settings.API_V1_STR}/users/"
+    new = {"email": random_email(), "password": random_lower_string()}
+
+    with database_of_their_own(application_url(str(settings.DATABASE_URL))) as own:
+        assert logged_in_as(own) == APPLICATION
+        made = client.post(users, headers=as_administrator, json=new)
+        assert made.status_code == 200, made.text
+        deleted = client.delete(f"{users}{made.json()['id']}", headers=as_administrator)
+        renamed = client.patch(
+            f"{users}me", headers=as_sender, json={"full_name": "Ana Teste"}
+        )
+        refused = client.get(users, headers=as_sender)
+
+    assert [r.status_code for r in (deleted, renamed, refused)] == [200, 200, 403]
+    query = text(
+        "SELECT a.verb, t.actor_id FROM activity a "
+        "LEFT JOIN transaction t ON t.id = a.transaction_id "
+        "WHERE a.table_name = 'user' "
+        "AND coalesce(a.old_data ->> 'id', a.changed_data ->> 'id') = :id "
+        "ORDER BY a.id"
+    )
+    written = db.connection().execute(query, {"id": made.json()["id"]})
+    assert written.all() == [
+        ("insert", str(administrator.id)),
+        ("delete", str(administrator.id)),
+    ]
+    assert author_of(db, sender, "Ana Teste") == str(sender.id)
+    row = db.connection().execute(AUTHOR_OF_REFUSAL, {"id": sender.id})
+    assert row.scalar_one() == str(sender.id)
+
+
+def test_a_limit_is_changed_as_the_application_user(client: TestClient) -> None:
+    """A database of its own: the new version of the policy would stay behind."""
+    url = f"{settings.API_V1_STR}/policy-limits"
+    code = "APPROVAL_LIMIT_LEVEL_1"
+    query = text(
+        "SELECT DISTINCT a.table_name, a.verb, t.actor_id FROM activity a "
+        "LEFT JOIN transaction t ON t.id = a.transaction_id "
+        "WHERE a.id > :last ORDER BY 1"
+    )
+    with scratch_database() as database:
+        alembic(database, "upgrade", "head")
+        owner = create_engine(database)
+        with Session(owner) as session:
+            load_policies(session)
+            administrator, headers = create_person(session, Role.administrator)
+            person = str(administrator.id)
+            last = session.connection().execute(text("SELECT max(id) FROM activity"))
+            before = last.scalar_one()
+
+        with database_of_their_own(application_url(database)) as own:
+            assert logged_in_as(own) == APPLICATION
+            limits = client.get(url, headers=headers).json()
+            limit = next(row for row in limits if row["code"] == code)
+            sentence = limit["passage"]["text"].replace("10.000,00", "12.000,00")
+            body = {"code": code, "value": "12000", "sentence": sentence}
+            changed = client.put(url, headers=headers, json=body)
+
+        assert changed.status_code == 200, changed.text
+        with owner.connect() as connection:
+            written = connection.execute(query, {"last": before}).all()
+        owner.dispose()
+
+    assert written == [
+        ("policy", "insert", person),
+        ("policy_limit", "update", person),
+        ("policy_passage", "insert", person),
+    ]
