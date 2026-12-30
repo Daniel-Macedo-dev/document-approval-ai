@@ -11,11 +11,13 @@ import openpyxl
 import pytest
 from openpyxl.workbook import Workbook
 
+from app.core.config import settings
 from app.reading import Reading
 from app.reading.sheet import SheetHeader, read_header, read_sheet
 from app.statuses import RunStatus
 from app.truth import SheetColumns
 from tests.data import documents
+from tests.reading.conftest import FakeModel
 
 NAMES = list(documents.specs("delivery_sheets"))
 TITLES = ["Código", "Descrição", "Qtde entregue"]
@@ -86,16 +88,23 @@ def test_the_15_sheets_give_no_wrong_column_without_a_sign_of_doubt() -> None:
 
 @pytest.mark.parametrize("name", NAMES)
 def test_a_sheet_with_no_columns_given_is_read_with_the_proposed_ones(
-    name: str,
+    name: str, model: FakeModel
 ) -> None:
     content = documents.path(name).read_bytes()
+    model.reply = {"supplier_name": None}
 
     proposal = asyncio.run(read_sheet(content))
     confirmed = asyncio.run(read_sheet(content, documents.truth(name).columns))
 
     assert proposal.status == RunStatus.done
+    assert [call.status for call in proposal.model_calls] == ["ok"]
     fields = [*read_header(content).fields, *confirmed.fields]
-    assert proposal == confirmed.model_copy(update={"fields": fields})
+    asked = {
+        "model": settings.MODEL_NAME,
+        "prompt_version": "sheet-1",
+        "model_calls": proposal.model_calls,
+    }
+    assert proposal == confirmed.model_copy(update={"fields": fields, **asked})
 
 
 @pytest.mark.parametrize(
@@ -212,7 +221,10 @@ def test_a_group_title_does_not_complete_a_title_not_understood() -> None:
     assert found and found.description in (None, "B")
 
 
-def test_an_empty_column_under_a_merged_title_is_never_proposed() -> None:
+def test_an_empty_column_under_a_merged_title_is_never_proposed(
+    model: FakeModel,
+) -> None:
+    model.reply = {"supplier_name": None}
     made = book(
         ["Quantidade", None, "Material", None],
         ["Pedida", "Entregue", "Código", None],
