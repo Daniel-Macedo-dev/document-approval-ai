@@ -129,6 +129,9 @@ def test_a_page_with_no_visible_text_is_not_asked_and_not_counted(
         ("taxes", "1,00", "2,00"),
         ("discount", "1,00", "2,00"),
         ("total", "1.280,40", "1.320,40"),
+        # Another sign is another amount
+        ("total", "-10,00", "10,00"),
+        ("total", "10,00", "\u221210,00"),
     ],
 )
 def test_two_pages_that_give_different_values_leave_the_field_unclear(

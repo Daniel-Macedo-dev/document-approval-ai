@@ -32,7 +32,13 @@ def _join(answers: list[InvoiceAnswer]) -> tuple[InvoiceAnswer, set[str]]:
     for name in InvoiceAnswer.model_fields.keys() - set(_LISTS):
         given = [(getattr(answer, name) or "").strip() for answer in answers]
         values = [value for value in given if value]
-        if len({_key(name, value) for value in values}) > 1:
+        # `_key` drops the minus sign, which would make two amounts one
+        amount = name in ("freight", "other_charges", "taxes", "discount", "total")
+        compared = {
+            (amount and ("-" in value or "\u2212" in value), _key(name, value))
+            for value in values
+        }
+        if len(compared) > 1:
             doubted.add(name)
         joined[name] = values[0] if values and name not in doubted else None
     return InvoiceAnswer.model_validate(joined), doubted
