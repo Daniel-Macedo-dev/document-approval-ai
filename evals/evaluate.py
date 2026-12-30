@@ -1,11 +1,12 @@
 """Scores the saved model answers of the documents, and what the checks do with
-them, against the pass lines.
+them, against the pass lines and the accepted result.
 
 Run from the repository root: bash scripts/check.sh evals. It calls no model and
 needs no network. See docs/EVALUATION.md.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -22,7 +23,7 @@ from inspect_ai.scorer import Score, Scorer, Target, mean, scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
 from app.core.config import settings
-from app.reading import Reading, ReadingCall, recordings
+from app.reading import Reading, ReadingCall, answer, recordings
 from app.schemas.cases import ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
 from app.truth import TruthFile
@@ -33,6 +34,22 @@ GOOD = "good_documents_sent_to_a_person"
 PASS_LINES = Path(__file__).with_name("pass_lines.json")
 # The documents received: a kind has to measure those of its folder
 ARRIVAL = Path(__file__).parents[1] / "data" / "reference" / "arrival.json"
+# The last accepted result. A person copies it here: the command never writes it
+ACCEPTED = Path(__file__).with_name("accepted.json")
+ROOT = Path(__file__).parents[1]
+# The files that a result comes from, by their part of the fingerprints
+FILES = {
+    "reading_code": ("backend/app/reading/**/*.py", "backend/app/truth.py"),
+    "check_code": (
+        "backend/app/checks/**/*.py",
+        "backend/app/flow/facts.py",
+        "backend/app/flow/store.py",
+        "backend/app/statuses.py",
+        "backend/app/initial_data.py",
+    ),
+    "policy_text": ("docs/policies/*.md",),
+}
+ABSENT = object()  # a key that only one of two results has
 # The marks of a pass line. Any other key, such as a misspelled one, is a mistake
 MARKS = {"at_least_percent", "at_least", "at_most", "at_most_percent"}
 LINE_KEYS = MARKS | {"title", "measured", "of"}  # of goes with at_least
@@ -76,7 +93,13 @@ def measure_invoice(name: str) -> Outcome:
     try:
         kind, truth = measure_reading.truth_of(name)
         path = measure_reading.INVOICES / "truth" / f"{name}.json"
-        faults = TruthFile.model_validate_json(path.read_bytes()).planted_faults
+        file = TruthFile.model_validate_json(path.read_bytes())
+        faults, expected = file.planted_faults, file.expected_route
+        if bool(faults) != (expected == "waiting_review"):
+            problems.append(
+                f"planted_faults is {faults} but expected_route is {expected}"
+            )
+            faults = None  # whether it has a fault is not known
         if kind != DocumentType.invoice:
             problems.append("the truth file is not of an invoice")
     except Exception as error:
@@ -210,6 +233,9 @@ def judge(
         return {"status": "missed", "unknown_keys": unknown}
     if not line["measured"]:
         return {"status": "not measured"}
+    # These two are only published: a mark on them must not look like it holds
+    marks = sorted(line.keys() & (MARKS | {"of"}))
+    unused = {"status": "missed", "marks_not_compared": marks} if marks else {}
     if key == "silent_values":
         values = {
             f"{name}/{field}": {"value": text, "check": o.stops[field]}
@@ -217,7 +243,7 @@ def judge(
             for field, text in (entry.split(": ", 1) for entry in o.score.silent)
         }
         status = "published" if values else "none measured"
-        return {"status": status, "count": len(values), "values": values}
+        return {"status": status, "count": len(values), "values": values} | unused
     if key == "seconds":
         times = [o.latency_ms for o in outcomes.values() if o.latency_ms is not None]
         return {
@@ -225,7 +251,7 @@ def judge(
             "documents": len(times),
             "median": seconds(times, 50),
             "slowest_5_percent": seconds(times, 95),
-        }
+        } | unused
     # A line marked as measured that nothing counts has 0 of 0, so it is missed
     if key in (FAULTY, GOOD):
         right, of, misses = routed(key, outcomes)
@@ -248,15 +274,56 @@ def miscounted(block: dict[str, Any], folder: str, names: list[str]) -> str | No
     arrived = [row["document"] for row in json.loads(ARRIVAL.read_bytes())]
     listed = {e.removeprefix(folder) for e in arrived if e.startswith(folder)}
     extra = sorted(set(names) - listed)
-    wanted = block.get("documents", "no number")
-    if len(names) == wanted and not extra:
-        return None
     missing = sorted(listed - set(names))
+    wanted = block.get("documents", "no number")
+    if len(names) == wanted and not extra and not missing:
+        return None
     return (
         f"{len(names)} documents, the pass lines say {wanted}"
         f" (missing: {', '.join(missing) or 'none'};"
         f" not in arrival.json: {', '.join(extra) or 'none'})"
     )
+
+
+def sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def digest(value: Any) -> str:
+    return sha256(json.dumps(value, sort_keys=True).encode())
+
+
+def digest_files(root: Path, *patterns: str) -> str:
+    """Of paths and contents, so a renamed, added or removed file changes it."""
+    found = {
+        path.relative_to(root).as_posix(): sha256(path.read_bytes())
+        for pattern in patterns
+        for path in root.glob(pattern)
+    }
+    return digest(found)
+
+
+def fingerprints() -> dict[str, Any]:
+    """What a result is made from, so that a change of it is named."""
+    data = measure_reading.DATA
+    arrived = {row["document"] for row in json.loads(ARRIVAL.read_bytes())}
+    documents: dict[str, str] = {}
+    for key in arrived | {f"invoices/{name}" for name in invoices()}:
+        folder, name = key.split("/")
+        base = measure_reading.INVOICES if folder == "invoices" else data / folder
+        files = (f"pdf/{name}.*", f"xlsx/{name}.*", f"truth/{name}.json")
+        documents[key] = digest_files(base, *files)
+    for path in data.glob("reference/*.json"):
+        key = f"reference/{path.name}"
+        documents[key] = digest_files(data, key)
+    schema = answer.InvoiceAnswer.model_json_schema()
+    prompts = [answer.RULES, answer.QUESTION, answer.PROMPT_VERSION, schema]
+    parts = {part: digest_files(ROOT, *paths) for part, paths in FILES.items()}
+    return parts | {
+        "prompts": digest(prompts),
+        "model": digest([settings.MODEL_NAME, answer.OPTIONS]),
+        "documents": documents,
+    }
 
 
 def report(
@@ -287,6 +354,7 @@ def report(
     }
     result["documents"] = documents
     result["problems"] = problems
+    result["fingerprints"] = fingerprints()
     return result
 
 
@@ -305,6 +373,9 @@ def summarize(result: dict[str, Any]) -> int:
             if "median" in line:
                 counts = f" median {line['median']}, slowest 5% "
                 counts += f"{line['slowest_5_percent']}"
+            if "marks_not_compared" in line:
+                marks = ", ".join(line["marks_not_compared"])
+                counts += f", mark not compared: {marks}"
             sys.stdout.write(f"{prefix}{key}: {line['status']}{counts}\n")
             for name, value in line.get("values", {}).items():
                 text = f"{value['value']}; check: {value['check']}"
@@ -315,6 +386,40 @@ def summarize(result: dict[str, Any]) -> int:
         for problem in found:
             sys.stdout.write(f"problem {name}: {problem}\n")
     return int(missed or bool(result["problems"]))
+
+
+def differences(old: Any, new: Any, path: str = "") -> list[str]:
+    """One line for each leaf that differs: its dotted path and both values."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        return [
+            line
+            for key in sorted(old.keys() | new.keys())
+            for line in differences(
+                old.get(key, ABSENT),
+                new.get(key, ABSENT),
+                f"{path}.{key}" if path else key,
+            )
+        ]
+    if old == new:
+        return []
+    before, after = (
+        "missing" if value is ABSENT else json.dumps(value, ensure_ascii=False)
+        for value in (old, new)
+    )
+    return [f"{path}: {before} -> {after}"]
+
+
+def unaccepted(written: bytes) -> list[str]:
+    """Why the result just written is not the accepted one, byte for byte."""
+    try:
+        accepted = ACCEPTED.read_bytes()
+        if accepted == written:
+            return []
+        old = json.loads(accepted)
+    except (OSError, ValueError) as error:
+        return [f"accepted.json is missing or unreadable ({type(error).__name__})"]
+    found = differences(old, json.loads(written))
+    return found or ["accepted.json is not byte for byte what the command writes"]
 
 
 def main(argv: list[str]) -> int:
@@ -351,9 +456,19 @@ def main(argv: list[str]) -> int:
 
     result = report(documents, outcomes)
     text = json.dumps(result, sort_keys=True, indent=2, ensure_ascii=False)
-    temporary.write_bytes(f"{text}\n".encode())
+    written = f"{text}\n".encode()
+    temporary.write_bytes(written)
     os.replace(temporary, result_file)
-    return summarize(result)
+    code = summarize(result)
+    changes = unaccepted(written)
+    for change in changes:
+        sys.stdout.write(f"not the accepted result: {change}\n")
+    if changes:
+        sys.stdout.write(
+            "To accept this result, copy evals/out/result.json to"
+            " evals/accepted.json and commit it.\n"
+        )
+    return int(code or bool(changes))
 
 
 if __name__ == "__main__":
