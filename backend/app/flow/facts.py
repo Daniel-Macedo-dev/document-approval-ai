@@ -16,7 +16,7 @@ from app.checks.common import (
 )
 from app.checks.supplier import as_name, supplier_of_case
 from app.core.config import settings
-from app.flow import erp
+from app.flow import erp, layout
 from app.flow.store import as_reading, stored_reading
 from app.models import (
     ContractTerm,
@@ -24,7 +24,6 @@ from app.models import (
     ExtractedField,
     PolicyLimit,
     PolicyPassage,
-    SheetLayout,
     WorkCase,
 )
 from app.policies import _in_force
@@ -76,6 +75,16 @@ async def _payables(reading: Reading, supplier: str) -> list[checks.Payable]:
     return [checks.Payable.model_validate(p) for p in found]
 
 
+def _lines(reading: Reading) -> list[checks.OtherLine]:
+    return [
+        checks.OtherLine(
+            item=read(reading, f"lines.{n}.item", str)[0],
+            quantity=read(reading, f"lines.{n}.quantity", as_decimal)[0],
+        )
+        for n in line_numbers(reading)
+    ]
+
+
 def _other_case(
     case: WorkCase,
     document: Document,
@@ -102,14 +111,25 @@ def _other_case(
         amendment_number=read(reading, "amendment_number", as_amendment_number)[0],
         order_numbers=[number for number in numbers if number],
         total=read(reading, "total", as_decimal)[0],
-        lines=[
-            checks.OtherLine(
-                item=read(reading, f"lines.{n}.item", str)[0],
-                quantity=read(reading, f"lines.{n}.quantity", as_decimal)[0],
-            )
-            for n in line_numbers(reading)
-        ],
+        lines=_lines(reading),
     )
+
+
+async def _count_confirmed_sheets(
+    session: Session, cases: list[checks.OtherCase], order: str | None
+) -> None:
+    """A delivery sheet has lines only as read with its confirmed columns, never
+    the stored ones. Only the files of the sheets of this order are opened.
+    """
+    sheets = [c for c in cases if c.type == DocumentType.delivery_sheet]
+    for sheet in sheets:
+        sheet.lines = []
+    named = [c for c in sheets if order and order in map(as_number, c.order_numbers)]
+    known = layout.layouts(session, {c.supplier_cnpj or "" for c in named})
+    for sheet in named:
+        cnpj = sheet.supplier_cnpj or ""
+        if found := await layout.confirmed_reading(known, sheet.fingerprint, cnpj):
+            sheet.lines = _lines(found)
 
 
 def _other_cases(
@@ -151,22 +171,20 @@ def _contract_terms(session: Session, supplier: str) -> list[checks.ContractTerm
     ]
 
 
-def _columns_confirmed(session: Session, supplier: str, reading: Reading) -> bool:
-    """A reading has no column titles, so a layout is known by its column letters."""
-    cells = {
-        (field.name.rsplit(".")[-1], field.cell.rstrip("0123456789"))
-        for field in reading.fields
-        if field.cell and field.name.startswith("lines.")
-    }
-    if not {"item", "quantity"} <= {name for name, _ in cells}:
-        return False
-    layouts = session.exec(
-        select(SheetLayout).where(SheetLayout.supplier_cnpj == supplier)
-    )
-    return any(
-        all(layout.columns.get(name) == letter for name, letter in cells)
-        for layout in layouts
-    )
+async def _sheet_reading(
+    session: Session, stored: Reading, fingerprint: str, supplier: str
+) -> tuple[Reading, bool]:
+    """The reading of a delivery sheet that is checked, and whether its columns are
+    confirmed. Unconfirmed, it has no line, so no quantity reaches a check.
+    """
+    above = [f for f in stored.fields if not f.name.startswith("lines.")]
+    known = layout.layouts(session, [supplier])
+    found = await layout.confirmed_reading(known, fingerprint, supplier)
+    if found is None:
+        return stored.model_copy(update={"fields": above}), False
+    header = layout.header_of(fingerprint)
+    above = above or (header.fields if header else [])
+    return found.model_copy(update={"fields": above + found.fields}), True
 
 
 def _passages(session: Session) -> dict[tuple[str, str], uuid.UUID]:
@@ -197,6 +215,15 @@ async def gather(session: Session, case: WorkCase) -> checks.Facts:
         # A partial answer must never look like "not found"
         answered, supplier, order, receipts, payables = False, None, None, [], []
     cnpj = supplier.cnpj if supplier else ""
+    confirmed = False
+    if document.type == DocumentType.delivery_sheet:
+        reading, confirmed = await _sheet_reading(
+            session, reading, document.fingerprint, cnpj
+        )
+    others = _other_cases(session, case, supplier)
+    await _count_confirmed_sheets(
+        session, others, read(reading, "order_number", as_number)[0]
+    )
     return checks.Facts(
         case_id=case.id,
         type=document.type,
@@ -204,13 +231,13 @@ async def gather(session: Session, case: WorkCase) -> checks.Facts:
         fingerprint=document.fingerprint,
         buyer_cnpj=settings.BUYER_CNPJ,
         reading=reading,
-        columns_confirmed=_columns_confirmed(session, cnpj, reading),
+        columns_confirmed=confirmed,
         erp_answered=answered,
         supplier=supplier,
         order=order,
         receipts=receipts,
         payables=payables,
-        other_cases=_other_cases(session, case, supplier),
+        other_cases=others,
         contract_terms=_contract_terms(session, cnpj),
         # One row for each code: the value in force
         limits={x.code: x.value for x in session.exec(select(PolicyLimit))},

@@ -20,7 +20,7 @@ from app.statuses import DocumentType, Role
 from tests.checks import labelled, make
 from tests.flow import test_approve as approval
 from tests.flow.conftest import ErpCalls
-from tests.flow.make import stored_case
+from tests.flow.make import add_layout, stored_case
 from tests.flow.story import (
     Person,
     Readings,
@@ -121,10 +121,16 @@ def waiting_document(
 
 
 def waiting_sheet(sender: Person) -> str:
-    """Stored here, as no sheet can be uploaded yet; the real worker takes it on."""
-    reading = labelled.reading("delivery_sheets/ent-01")
+    """Stored here, as the reader gives no supplier of a sheet yet. Its columns are
+    confirmed, and the real worker takes it on.
+    """
+    entry = "delivery_sheets/ent-01"
+    reading = labelled.reading(entry)
+    content = labelled.file_of(entry).read_bytes()
     with Session(engine) as session:
-        case_id = stored_case(session, sender.id, reading, SHEET).id
+        add_layout(session, sender.id, VALE, content)
+        case = stored_case(session, sender.id, reading, SHEET, content=content)
+        case_id = case.id
     tasks.queue_case(case_id)
     run_jobs()
     assert sender.case(str(case_id))["status"] == "waiting_approval"
