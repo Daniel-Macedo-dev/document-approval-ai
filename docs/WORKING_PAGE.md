@@ -235,7 +235,7 @@ The ERP has its own database server (`erp-db`) and user, which the application's
 
 `order_number` may be null, in `create_payable` and in a payable, because an invoice without an order number can be approved.
 
-A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. The key is the supplier CNPJ plus the invoice number, and it alone makes sure there is one payable. An empty key, or an `amount` that is not positive with at most 2 decimals, is a tool error. `get_supplier` by name is null unless exactly one normalised name matches. Read and write use different keys; the server does not check them yet. An order never refuses a write: the server only logs a warning when the order of a new payable is not found or is of another supplier, or when a key that exists is sent with another supplier or amount. The server waits 3 s to connect to its database and cancels a statement after 5 s, so a write does not go on past that database limit. The client gives up after 10 s. When opening the session is slow, the write can still end after the client gave up; the same key makes that harmless.
+A `write_key` that already exists returns the same payable with `created` false, not an error, because a step that runs again depends on it. The key is the supplier CNPJ plus the invoice number, and it alone makes sure there is one payable. An empty key, or an `amount` that is not positive with at most 2 decimals, is a tool error. `get_supplier` by name is null unless exactly one normalised name matches. Every request needs `ERP_READ_KEY` or `ERP_WRITE_KEY` as a bearer token; without one the answer is HTTP 401. The read key lists and calls only the four reading tools; `create_payable` needs the write key. A refusal writes nothing and leaves one warning in the server log, without keys or arguments. An order never refuses a write: the server only logs a warning when the order of a new payable is not found or is of another supplier, or when a key that exists is sent with another supplier or amount. The server waits 3 s to connect to its database and cancels a statement after 5 s, so a write does not go on past that database limit. The client gives up after 10 s. When opening the session is slow, the write can still end after the client gave up; the same key makes that harmless.
 
 ### Reader and checks
 
@@ -249,7 +249,7 @@ A `write_key` that already exists returns the same payable with `created` false,
 
 ### Settings
 
-`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model: the answers and the vectors of the policy search come from `data/recordings`) and `FILES_DIR` (a volume for the API and the worker). See `.env.example`.
+`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model: the answers and the vectors of the policy search come from `data/recordings`) and `FILES_DIR` (a volume for the API and the worker). See `.env.example`. In Compose `ERP_WRITE_KEY` reaches only the `worker` and `erp` services. The ERP server does not start with an empty key or two equal keys.
 
 ### Truth file
 
