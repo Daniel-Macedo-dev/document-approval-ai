@@ -1078,7 +1078,7 @@ def numbers_under_no_title() -> bytes:
 
 
 def quantities_with_no_name() -> bytes:
-    """Holds the reading of the lines: the look for totals (`_is_total`).
+    """Many rows for the look for totals (`_is_total`) to go through.
 
     Under a header that code proposes, 16,000 rows have a quantity and no code
     or description. None is a total, and each is compared with the sum of all
@@ -1100,7 +1100,6 @@ def quantities_with_no_name() -> bytes:
         pytest.param(lambda: titles_of_one_text(2_000), id="2000-long-titles"),
         pytest.param(lambda: titles_of_one_text(5_000), id="5000-long-titles"),
         numbers_under_no_title,
-        quantities_with_no_name,
     ],
 )
 def test_a_small_sheet_that_would_hold_the_worker_is_refused(
@@ -1111,6 +1110,15 @@ def test_a_small_sheet_that_would_hold_the_worker_is_refused(
     assert len(content) < settings.UPLOAD_MAX_BYTES
 
     assert refusal(content, SHEET) == "too_large"
+
+
+def test_many_rows_with_only_a_quantity_no_longer_hold_the_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Room for a slow machine, and still far less than adding up again took
+    monkeypatch.setattr(settings, "OPENING_SECONDS", 20)
+
+    assert safety.check(quantities_with_no_name(), SHEET, "a.xlsx") == 1
 
 
 def test_the_workbook_is_loaded_no_more_often_than_the_reader_does(

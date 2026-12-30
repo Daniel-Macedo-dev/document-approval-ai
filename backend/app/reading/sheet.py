@@ -11,6 +11,7 @@ import io
 import re
 import unicodedata
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from decimal import Decimal
 from functools import reduce
 from typing import Any, NamedTuple
@@ -34,6 +35,7 @@ from app.reading.header import (
     counts,
     search,
 )
+from app.reading.orders import read_orders
 from app.reading.values import convert
 from app.schemas.cases import HiddenText, ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
@@ -44,7 +46,22 @@ openpyxl = importlib.import_module("openpyxl")
 _KEYS = FIELD_NAMES[DocumentType.delivery_sheet].lines
 _TOTAL = re.compile(r"(total|subtotal|sub-total|totais|soma)\b")
 _NOTES = {word for word in _OTHER if word.startswith("obs")}
-Quantities = list[Decimal | None]  # None: one that could not be read
+
+
+@dataclass
+class _Span:
+    """Lines one after another, added up as they come."""
+
+    total: Decimal = Decimal(0)  # of the quantities that could be read
+    count: int = 0
+    unknown: bool = False  # one could not be read: the sum is not known
+
+    def add(self, quantity: Decimal | None) -> None:
+        self.count += 1
+        if quantity is None:
+            self.unknown = True
+        else:
+            self.total += quantity
 
 
 class ColumnNotFound(ValueError):
@@ -57,13 +74,17 @@ class SheetHeader(BaseModel):
     supplier_name: ReadField  # code reads none: `read_sheet` asks the model
     number: ReadField
     order_number: ReadField
+    second_order: ReadField | None  # order_number.2, of a column of orders
     delivered_on: ReadField
     columns: SheetColumns | None  # None: nothing to propose
     header_fingerprint: str  # empty when no header was found, or none to reuse
 
     @property
     def fields(self) -> list[ReadField]:
-        return [self.supplier_name, self.number, self.order_number, self.delivered_on]
+        orders = [self.order_number]
+        if self.second_order:
+            orders.append(self.second_order)
+        return [self.supplier_name, self.number, *orders, self.delivered_on]
 
     @property
     def empty(self) -> list[str]:
@@ -237,7 +258,7 @@ def _starts_total(text: str) -> bool:
 
 
 def _is_total(
-    cells: dict[int, Cell], names: list[int], number: Decimal, spans: list[Quantities]
+    cells: dict[int, Cell], names: list[int], number: Decimal, spans: list[_Span]
 ) -> bool:
     """Whether the number of a row only repeats the sum of lines above it."""
     present = [column for column in names if column in cells]
@@ -249,9 +270,7 @@ def _is_total(
         return False
     least = 1 if worded else 2  # with no word, one lot like the last is a line
     return any(
-        len(span) >= least
-        and None not in span  # the sum is not known
-        and sum(quantity for quantity in span if quantity is not None) == number
+        span.count >= least and not span.unknown and span.total == number
         for span in spans
     )
 
@@ -303,8 +322,8 @@ def _fields(tab: Tab, columns: SheetColumns) -> list[ReadField]:
     for (row, column), cell in tab.shown.items():
         rows.setdefault(row, {})[column] = cell
     lines: list[int] = []
-    above: Quantities = []  # of the lines so far that have something there
-    since = 0  # in `above`, where the lines after the last total start
+    above = _Span()  # the lines so far that have something in the quantity column
+    since = _Span()  # those of them after the last total
     together = True
     titles = {
         (column, cell.text.casefold())
@@ -322,12 +341,12 @@ def _fields(tab: Tab, columns: SheetColumns) -> list[ReadField]:
             continue  # the header, printed again
         if filled := cells.get(places.get("quantity", 0)):
             number = _quantity(filled)
-            spans = [above, above[since:]]
-            if number is not None and _is_total(cells, names, number, spans):
-                since = len(above)
+            if number is not None and _is_total(cells, names, number, [above, since]):
+                since = _Span()
             else:
                 lines.append(row)
-                above.append(number)
+                above.add(number)
+                since.add(number)
         elif _is_unfilled_line(tab, row, cells, names, together):
             lines.append(row)
     return [
@@ -392,10 +411,14 @@ def _header(
         read_number(name, tab.shown, tab.merged, best, tab.page)
         for name in ("number", "order_number")
     )
+    order_number, second_order = read_orders(
+        order_number, tab.shown, best.header_rows, tab.page
+    )
     return SheetHeader(
         supplier_name=_not_read("supplier_name"),
         number=number,
         order_number=order_number,
+        second_order=second_order,
         delivered_on=read_delivered_on(tab.shown, tab.merged, best, tab.page),
         columns=best.columns,
         header_fingerprint=best.fingerprint,

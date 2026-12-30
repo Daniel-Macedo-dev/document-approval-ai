@@ -1,10 +1,10 @@
 """What reading a document gives.
 
 Invoices and delivery sheets are read, and of a contract its number, parties, validity
-dates and payment term, but no line yet. A delivery sheet is read by code, with the
-columns that code proposes; the model is asked only for a supplier name that code leaves
-missing, never for a quantity, and never when the columns are given. Amendments are not
-read yet.
+dates, payment term and price lines, but no clause of a line yet. A delivery sheet is
+read by code, with the columns that code proposes; the model is asked only for a supplier
+name, a sheet number, an order number or a delivery date that code leaves missing, never
+for a quantity, and never when the columns are given. Amendments are not read yet.
 """
 
 from typing import Literal

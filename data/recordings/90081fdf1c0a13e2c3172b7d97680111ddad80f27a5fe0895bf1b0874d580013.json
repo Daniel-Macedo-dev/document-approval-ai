@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n  \"number\": null,\n  \"supplier_name\": null,\n  \"supplier_cnpj\": null,\n  \"recipient_cnpj\": null,\n  \"issue_date\": null,\n  \"due_dates\": [],\n  \"order_numbers\": [],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"1.012,00\",\n  \"lines\": [\n    {\n      \"item\": \"FX-036\",\n      \"description\": \"Fixador especial série F, tam. 36\",\n      \"quantity\": \"10\",\n      \"unit_price\": \"1,48\",\n      \"line_total\": \"14,80\"\n    },\n    {\n      \"item\": \"FX-037\",\n      \"description\": \"Fixador especial série F, tam. 37\",\n      \"quantity\": \"20\",\n      \"unit_price\": \"1,51\",\n      \"line_total\": \"30,20\"\n    },\n    {\n      \"item\": \"FX-038\",\n      \"description\": \"Fixador especial série F, tam. 38\",\n      \"quantity\": \"30\",\n      \"unit_price\": \"1,54\",\n      \"line_total\": \"46,20\"\n    },\n    {\n      \"item\": \"FX-039\",\n      \"description\": \"Fixador especial série F, tam. 39\",\n      \"quantity\": \"40\",\n      \"unit_price\": \"1,57\",\n      \"line_total\": \"62,80\"\n    },\n    {\n      \"item\": \"FX-040\",\n      \"description\": \"Fixador especial série F, tam. 40\",\n      \"quantity\": \"10\",\n      \"unit_price\": \"1,60\",\n      \"line_total\": \"16,00\"\n    }\n  ]\n}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T03:03:09.1823484Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 5239578100,
+        "load_duration": 5499200,
+        "prompt_eval_count": 731,
+        "prompt_eval_duration": 273409000,
+        "eval_count": 465,
+        "eval_duration": 4863375000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n  \"number\": null,\n  \"supplier_name\": null,\n  \"supplier_cnpj\": null,\n  \"recipient_cnpj\": null,\n  \"issue_date\": null,\n  \"due_dates\": [],\n  \"order_numbers\": [],\n  \"freight\": null,\n  \"other_charges\": null,\n  \"taxes\": null,\n  \"discount\": null,\n  \"total\": \"1.012,00\",\n  \"lines\": [\n    {\n      \"item\": \"FX-036\",\n      \"description\": \"Fixador especial série F, tam. 36\",\n      \"quantity\": \"10\",\n      \"unit_price\": \"1,48\",\n      \"line_total\": \"14,80\"\n    },\n    {\n      \"item\": \"FX-037\",\n      \"description\": \"Fixador especial série F, tam. 37\",\n      \"quantity\": \"20\",\n      \"unit_price\": \"1,51\",\n      \"line_total\": \"30,20\"\n    },\n    {\n      \"item\": \"FX-038\",\n      \"description\": \"Fixador especial série F, tam. 38\",\n      \"quantity\": \"30\",\n      \"unit_price\": \"1,54\",\n      \"line_total\": \"46,20\"\n    },\n    {\n      \"item\": \"FX-039\",\n      \"description\": \"Fixador especial série F, tam. 39\",\n      \"quantity\": \"40\",\n      \"unit_price\": \"1,57\",\n      \"line_total\": \"62,80\"\n    },\n    {\n      \"item\": \"FX-040\",\n      \"description\": \"Fixador especial série F, tam. 40\",\n      \"quantity\": \"10\",\n      \"unit_price\": \"1,60\",\n      \"line_total\": \"16,00\"\n    }\n  ]\n}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T03:03:09.1823484Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 5239578100,
+            "load_duration": 5499200,
+            "prompt_eval_count": 731,
+            "prompt_eval_duration": 273409000,
+            "eval_count": 465,
+            "eval_duration": 4863375000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c4e6-b5fe-757e-992f-a1e79875516a-0",
+          "usage_metadata": {
+            "input_tokens": 731,
+            "output_tokens": 465,
+            "total_tokens": 1196
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
