@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from app.core.config import settings
-from app.reading import Reading, answer, recordings
+from app.reading import Reading, answer, contract, recordings
 from app.statuses import CheckOutcome, DocumentType, FieldState, Rule, RunStatus
 
 ROOT = Path(__file__).parents[3]
@@ -126,6 +126,9 @@ def test_the_same_answers_give_the_same_bytes(
     run(evaluate, tmp_path / "second")
 
     assert (result["lines"][FAULTY]["of"], result["lines"][GOOD]["of"]) == (1, 1)
+    # The bytes below cover the contracts and the sheets too
+    kinds = ("contract", "sheet", "sheet_as_it_arrives")
+    assert [len(result["documents"][kind]) for kind in kinds] == [18, 15, 15]
     first = (tmp_path / "first" / "result.json").read_bytes()
     assert first == (tmp_path / "second" / "result.json").read_bytes()
 
@@ -222,16 +225,46 @@ def test_the_committed_invoices_meet_the_measured_lines(
     assert (faulty["status"], faulty["of"]) == ("met", 20)
     assert (good["status"], good["of"]) == ("met", 10)
     pass_lines = json.loads(evaluate.PASS_LINES.read_bytes())
-    blocks = [(result["lines"], pass_lines["lines"])]
-    blocks += [
-        (result["kinds"][kind]["lines"], block["lines"])
-        for kind, block in pass_lines["kinds"].items()
-    ]
-    for found, wanted in blocks:
-        assert found.keys() == wanted.keys()
-        for key, line in wanted.items():
+    assert result["lines"].keys() == pass_lines["lines"].keys()
+    for key, line in pass_lines["lines"].items():
+        if not line["measured"]:
+            bare = {"status": "not measured"}
+            assert result["lines"][key] == bare | marks_of(line)
+    for kind, block in pass_lines["kinds"].items():
+        found = result["kinds"][kind]["lines"]
+        assert found.keys() == block["lines"].keys()
+        for key, line in block["lines"].items():
+            assert found[key].get("marks", {}) == marks_of(line).get("marks", {})
             if not line["measured"]:
-                assert found[key] == {"status": "not measured"}
+                assert found[key]["status"] == "not measured"
+                assert f"{kind} {key}: not measured" in printed
+                assert f"miss {kind} " not in printed
+                assert f"silent {kind} " not in printed
+    # What is not measured is named beside, and fails nothing
+    assert result["problems"] == {}
+    amendments = ("ct-08", "ct-09", "ct-13", "ct-17", "ct-18")
+    assert result["kinds"]["contract"]["problems"] == {
+        f"contract/{name}": ["no code reads an amendment yet"] for name in amendments
+    }
+    # ct-10, ct-15 and ct-16 are faulty. ct-14 only hides text, so it is good
+    contracts = result["kinds"]["contract"]["lines"]
+    assert (contracts[FAULTY]["of"], contracts[GOOD]["of"]) == (3, 15)
+    for kind in ("sheet", "sheet_as_it_arrives"):
+        assert result["kinds"][kind]["problems"] == {
+            f"{kind}/ent-{number:02}": ["no recorded answer"] for number in range(1, 16)
+        }
+        # No call of theirs has a saved answer, so no time, and never 0.000
+        times = result["kinds"][kind]["lines"]["seconds"]
+        assert (times["documents"], times["median"]) == (0, None)
+    assert "problem contract/ct-08: no code reads an amendment yet\n" in printed
+    assert "problem sheet/ent-01: no recorded answer\n" in printed
+
+
+def marks_of(line: dict[str, Any]) -> dict[str, Any]:
+    """What the result says of the marks of a pass line."""
+    keys = ("at_least_percent", "at_least", "at_most", "at_most_percent", "of")
+    marks = {key: line[key] for key in keys if key in line}
+    return {"marks": marks} if marks else {}
 
 
 def plant(folder: Path, name: str, faults: list[str]) -> None:
@@ -294,7 +327,7 @@ def test_five_invoices_scored_by_hand(
     misread = {"inv-04": {"K3": "cannot_check", "K4": "cannot_check"}}
     for name in FIVE:
         reading, _, _ = evaluate.measure_reading.read(name)
-        outputs = evaluate.route.run(name, reading)
+        outputs = evaluate.route.run(f"invoices/{name}", reading)
         found = {str(rule): str(output.result) for rule, output in outputs.items()}
         truth = json.loads((folder / "truth" / f"{name}.json").read_bytes())
         assert found == truth["expected_checks"] | misread.get(name, {})
@@ -310,7 +343,7 @@ def test_the_checks_get_nothing_from_the_truth_file_of_the_document(
     reading, _, _ = evaluate.measure_reading.read("inv-02")
     nothing_read = reading.model_copy(update={"fields": []})
 
-    facts = evaluate.route.facts("inv-02", nothing_read)
+    facts = evaluate.route.facts("invoices/inv-02", nothing_read)
 
     # Its truth file names a supplier with contracts and an order with receipts
     assert (facts.supplier, facts.order) == (None, None)
@@ -523,8 +556,9 @@ def test_a_check_stops_a_value_when_the_correction_removes_an_objection(
     reading, _, _ = evaluate.measure_reading.read("inv-02")
     monkeypatch.setattr(evaluate.route, "run", lambda *_: {Rule.K3: output(after)})
 
+    outputs = {Rule.K3: output(before)}
     found = evaluate.route.stopped_by(
-        "inv-02", reading, {Rule.K3: output(before)}, "total", ("3270.00", 1)
+        "invoices/inv-02", reading, outputs, "total", ("3270.00", 1)
     )
 
     assert found == check
@@ -632,7 +666,8 @@ def test_a_key_that_is_not_known_is_named(
 
     assert code == 1
     line = result["kinds"][kind]["lines"][name]
-    assert line == {"status": "missed", "unknown_keys": [key]}
+    marks = {"marks": {"at_least_percent": 95}} if kind == "contract" else {}
+    assert line == {"status": "missed", "unknown_keys": [key]} | marks
     printed = capsys.readouterr().out
     assert f"{kind} {name}: missed, unknown keys: {key}\n" in printed
 
@@ -787,6 +822,12 @@ def test_an_accepted_file_edited_by_hand_fails(
             "prompts",
         ),
         (lambda patch: patch.setitem(answer.OPTIONS, "seed", 43), "model"),
+        (
+            lambda patch: patch.setattr(
+                contract, "QUESTION", contract.QUESTION.replace("fields", "values")
+            ),
+            "prompts",
+        ),
     ],
 )
 def test_another_prompt_or_model_option_is_named(
@@ -1089,3 +1130,246 @@ def test_faults_that_disagree_with_the_route_are_a_problem(
     assert code == 1
     problem = f"planted_faults is {faults} but expected_route is {route}"
     assert f"problem invoice/{name}: {problem}\n" in capsys.readouterr().out
+
+
+def take_others(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    contracts: tuple[str, ...],
+    sheets: tuple[str, ...],
+) -> Path:
+    """After `take`: makes copies of some contracts and sheets their whole set."""
+
+    def count(pass_lines: dict[str, Any]) -> None:
+        kinds = pass_lines["kinds"]
+        kinds["contract"]["documents"] = len(contracts)
+        kinds["sheet"]["documents"] = len(sheets)
+        kinds["sheet_as_it_arrives"]["documents"] = len(sheets)
+
+    change_pass_lines(evaluate, monkeypatch, tmp_path, count)
+    chosen = {f"contracts/{name}" for name in contracts}
+    chosen |= {f"delivery_sheets/{name}" for name in sheets}
+    rows = [
+        row
+        for row in json.loads(evaluate.ARRIVAL.read_bytes())
+        if row["document"].startswith("invoices/") or row["document"] in chosen
+    ]
+    evaluate.ARRIVAL.write_bytes(json.dumps(rows).encode())
+    data = tmp_path / "data"
+    shutil.copytree(ROOT / "data" / "reference", data / "reference")
+    for folder, suffix, names in (
+        ("contracts", "pdf", contracts),
+        ("delivery_sheets", "xlsx", sheets),
+    ):
+        for part, extension in ((suffix, suffix), ("truth", "json")):
+            (data / folder / part).mkdir(parents=True)
+            for name in names:
+                source = ROOT / "data" / folder / part / f"{name}.{extension}"
+                shutil.copy(source, data / folder / part)
+    monkeypatch.setattr(evaluate.measure_reading, "DATA", data)
+    return data
+
+
+def counts(result: dict[str, Any], kind: str) -> list[tuple[int, int]]:
+    lines = result["kinds"][kind]["lines"]
+    keys = ("critical_fields", "check_fields", "all_fields")
+    return [(lines[key]["right"], lines[key]["of"]) for key in keys]
+
+
+def test_two_contracts_and_three_sheets_scored_by_hand(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    take(evaluate, monkeypatch, tmp_path, "inv-01", "inv-02")
+    sheets = ("ent-01", "ent-05", "ent-09")
+    take_others(evaluate, monkeypatch, tmp_path, ("ct-01", "ct-03"), sheets)
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 0
+    # Of each contract the 7 header fields and 4 fields for each line (item,
+    # description, unit price, clause), with 1 line in ct-01 and 3 in ct-03: 11 and
+    # 19 fields. The saved answers name every line as the page writes it, so all is
+    # read but each clause, which no code reads yet. The saved answer of ct-03 also
+    # has no payment term. All fields: ct-01 7 + 3 = 10 of 11, ct-03 6 + 9 = 15 of
+    # 19. Critical, the 7 and each price: 7 + 1 = 8 of 8, 6 + 3 = 9 of 10. A check
+    # uses all but the supplier name and the descriptions: of ct-01 6 header fields,
+    # item and price, 8 of 9 (not the clause); of ct-03 5 header fields, 3 items and
+    # 3 prices, 11 of 15 (not the term or the 3 clauses)
+    assert counts(result, "contract") == [(17, 18), (19, 24), (25, 30)]
+    # ent-01 has 8 fields, ent-05 has 10 (no CNPJ on the page), ent-09 has 15 (two
+    # orders, three lines). Code reads every line, date and order. It reads no name,
+    # no CNPJ, and not the number of ent-09: 6 + 9 + 12. The names and that number
+    # are asked of the model, with no saved answer, so they are a doubt: not right
+    # and not silent. No code reads the CNPJ, so it is silent where the page has one.
+    # Critical are 5 for each: 3 + 4 (the CNPJ that the page lacks) + 2. A check
+    # uses 5 of 6, 7 of 7 and 9 of 11
+    for kind in ("sheet", "sheet_as_it_arrives"):
+        assert counts(result, kind) == [(9, 15), (21, 24), (27, 33)]
+        silent = result["kinds"][kind]["lines"]["silent_values"]["values"]
+        assert "ent-01/supplier_cnpj" in silent
+        assert "ent-01/supplier_name" not in silent
+        assert "ent-09/number" not in silent
+        # A document with a problem is never right, and a good one is a miss
+        lines = result["kinds"][kind]["lines"]
+        assert (lines[FAULTY]["right"], lines[FAULTY]["of"]) == (0, 1)
+        assert lines[GOOD]["misses"] == {
+            "ent-01": ["no recorded answer"],
+            "ent-05": ["no recorded answer"],
+        }
+    assert result["kinds"]["contract"]["lines"]["seconds"]["documents"] == 2
+    # The lines about where documents go count the measured kinds only
+    assert (result["lines"][FAULTY]["of"], result["lines"][GOOD]["of"]) == (1, 1)
+
+
+def test_a_missing_and_a_cut_answer_of_a_contract(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    take(evaluate, monkeypatch, tmp_path, "inv-01", "inv-02")
+    take_others(evaluate, monkeypatch, tmp_path, ("ct-01", "ct-03"), ())
+    saved = tmp_path / "recordings"
+    shutil.copytree(ROOT / "data" / "recordings", saved)
+    for path in saved.glob("*.json"):
+        text = path.read_text(encoding="utf-8")
+        if "CT-031" in text:  # the answer about ct-01
+            path.unlink()
+        elif "CT-207" in text:  # and about ct-03
+            cut = text.replace('"done_reason": "stop"', '"done_reason": "length"')
+            path.write_text(cut, encoding="utf-8")
+    monkeypatch.setattr(recordings, "DIRECTORY", saved)
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 0
+    block = result["kinds"]["contract"]
+    # The missing answer is a problem; the cut one is a reading with nothing right
+    assert block["problems"] == {"contract/ct-01": ["no recorded answer"]}
+    assert counts(result, "contract") == [(0, 18), (0, 24), (0, 30)]
+    assert block["lines"][GOOD]["misses"] == {
+        "ct-01": ["no recorded answer"],
+        "ct-03": ["model_error"],
+    }
+    assert "problem contract/ct-01: no recorded answer\n" in capsys.readouterr().out
+
+
+def test_a_wrong_value_of_a_kind_not_measured_changes_no_exit_code(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    take(evaluate, monkeypatch, tmp_path, "inv-01", "inv-02")
+    data = take_others(evaluate, monkeypatch, tmp_path, ("ct-01",), ())
+    path = data / "contracts" / "truth" / "ct-01.json"
+    truth = json.loads(path.read_bytes())
+    truth["fields"]["number"]["value"] = "CT-999"
+    path.write_bytes(json.dumps(truth).encode())
+
+    code, result = run(evaluate, tmp_path / "out")
+
+    assert code == 0
+    line = result["kinds"]["contract"]["lines"]["critical_fields"]
+    # The 7 header fields of ct-01 and its one price: all read, and only the number
+    # differs from the changed truth file
+    assert (line["status"], line["right"], line["of"]) == ("not measured", 7, 8)
+    assert line["misses"] == {"ct-01": ["number"]}
+    silent = result["kinds"]["contract"]["lines"]["silent_values"]
+    assert (silent["status"], list(silent["values"])) == (
+        "not measured",
+        ["ct-01/number"],
+    )
+    printed = capsys.readouterr().out
+    assert "contract critical_fields: not measured 7/8\n" in printed
+    assert "contract silent_values: not measured 1\n" in printed
+    assert "miss contract " not in printed
+    assert "silent contract " not in printed
+
+
+def test_a_price_line_left_out_of_a_contract_is_a_silent_value(
+    evaluate: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    read_document = evaluate.measure_reading.read_document
+
+    async def left_out(content: bytes, type: DocumentType) -> Reading:
+        reading = await read_document(content, type)
+        fields = [f for f in reading.fields if not f.name.startswith("lines.")]
+        return reading.model_copy(update={"fields": fields})
+
+    take(evaluate, monkeypatch, tmp_path, "inv-01", "inv-02")
+    take_others(evaluate, monkeypatch, tmp_path, ("ct-01",), ())
+    monkeypatch.setattr(evaluate.measure_reading, "read_document", left_out)
+
+    _, result = run(evaluate, tmp_path / "out")
+
+    # The invoices lose their lines too; only the contract is looked at
+    silent = result["kinds"]["contract"]["lines"]["silent_values"]["values"]
+    parts = ("clause", "description", "item", "unit_price")
+    assert sorted(silent) == [f"ct-01/lines.1.{part}" for part in parts]
+    price = silent["ct-01/lines.1.unit_price"]["value"]
+    assert price == "missing, expected 118.00 (page 2)"
+
+
+def test_a_sheet_with_no_cnpj_is_asked_by_name(evaluate: ModuleType) -> None:
+    entry = "delivery_sheets/ent-05"
+    reading = evaluate.route.labelled.reading(entry)
+
+    confirmed = evaluate.route.facts(entry, reading)
+    arriving = evaluate.route.facts(entry, reading, columns_confirmed=False)
+
+    assert confirmed.supplier and confirmed.supplier.cnpj == "22333444000100"
+    assert (confirmed.columns_confirmed, arriving.columns_confirmed) == (True, False)
+    assert confirmed.payables == []
+    # As in the product, no line of an unconfirmed sheet reaches a check
+    above = [f for f in reading.fields if not f.name.startswith("lines.")]
+    assert len(above) < len(reading.fields)
+    assert confirmed.reading.fields == reading.fields
+    assert arriving.reading.fields == above
+    k4 = evaluate.route.run_checks(arriving)[Rule.K4]
+    assert k4.result == CheckOutcome.cannot_check
+
+
+@pytest.mark.parametrize("kind", ["invoice", "contract"])  # measured and not
+def test_a_loosened_mark_differs_from_the_accepted_result(
+    gate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    kind: str,
+) -> None:
+    def loosen(pass_lines: dict[str, Any]) -> None:
+        lines = pass_lines["kinds"][kind]["lines"]
+        lines["critical_fields"]["at_least_percent"] = 90
+
+    take(gate, monkeypatch, tmp_path, *FIVE)
+    accept(gate, tmp_path)
+    change_pass_lines(gate, monkeypatch, tmp_path, loosen)
+
+    code, printed = again(gate, tmp_path, capsys)
+
+    assert code == 1
+    path = f"kinds.{kind}.lines.critical_fields.marks.at_least_percent"
+    assert f"{NOT_ACCEPTED}{path}: 95 -> 90\n" in printed
+    assert printed.count(NOT_ACCEPTED) == 1
+
+
+def test_a_key_twice_in_the_pass_lines_is_refused_with_its_name(
+    evaluate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    text = evaluate.PASS_LINES.read_text(encoding="utf-8")
+    path = tmp_path / "pass_lines.json"
+    twice = text.replace('"at_most": 0,', '"at_most": 9, "at_most": 0,', 1)
+    path.write_text(twice, encoding="utf-8")
+    monkeypatch.setattr(evaluate, "PASS_LINES", path)
+    out = tmp_path / "out"
+
+    code = evaluate.main(["--out", str(out)])
+
+    assert code == 1
+    assert capsys.readouterr().out == "pass_lines.json: key twice: at_most\n"
+    assert not (out / "result.json").exists()

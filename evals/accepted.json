@@ -1,5 +1,25 @@
 {
   "documents": {
+    "contract": [
+      "ct-01",
+      "ct-02",
+      "ct-03",
+      "ct-04",
+      "ct-05",
+      "ct-06",
+      "ct-07",
+      "ct-08",
+      "ct-09",
+      "ct-10",
+      "ct-11",
+      "ct-12",
+      "ct-13",
+      "ct-14",
+      "ct-15",
+      "ct-16",
+      "ct-17",
+      "ct-18"
+    ],
     "invoice": [
       "inv-01",
       "inv-02",
@@ -31,10 +51,44 @@
       "inv-28",
       "inv-29",
       "inv-30"
+    ],
+    "sheet": [
+      "ent-01",
+      "ent-02",
+      "ent-03",
+      "ent-04",
+      "ent-05",
+      "ent-06",
+      "ent-07",
+      "ent-08",
+      "ent-09",
+      "ent-10",
+      "ent-11",
+      "ent-12",
+      "ent-13",
+      "ent-14",
+      "ent-15"
+    ],
+    "sheet_as_it_arrives": [
+      "ent-01",
+      "ent-02",
+      "ent-03",
+      "ent-04",
+      "ent-05",
+      "ent-06",
+      "ent-07",
+      "ent-08",
+      "ent-09",
+      "ent-10",
+      "ent-11",
+      "ent-12",
+      "ent-13",
+      "ent-14",
+      "ent-15"
     ]
   },
   "fingerprints": {
-    "check_code": "dbda1468096b00043f2449f9cc1613655de3c2554604f59402fddf4232ea54d0",
+    "check_code": "f99037c237c865df2c131d977ef097afd5ef7d27fa9fdebf6b34616724b1649a",
     "documents": {
       "contracts/ct-01": "cb9e64127ef6dd28de44e40fa862907a641858b4f91ec70ed6fd2651f425fe21",
       "contracts/ct-02": "b388c271c93edc1578e9d5174d3c9137cfbeca18384d589c68bea0fc346765b9",
@@ -108,22 +162,613 @@
     },
     "model": "63a04779de27d9ada4eaad62830c8a6f786103d4258bb9e35908ca9a2e13c9ff",
     "policy_text": "5f0d7fd55d12fed8261573ce7ecd4d0cc23eb204c417edacb65d4ab56c502a7b",
-    "prompts": "fe16d25a683710a0de39047fc85354516046060f7da20f83c9f3c66b08080169",
-    "reading_code": "b36087770a3de9bc431c763bb4070a42a6ac1ed2f8df59dd5b6f3400f42204d4"
+    "prompts": "d7ddcbcb2ae181ed57850b1717c24d6d7afaf2cb5dd45a49bdef1522b6a65477",
+    "reading_code": "4dd1cf4e1b027aa4b3ed9aec6b0e607f9923fb8e73fa6d26340fd25dcaea8e18"
   },
   "kinds": {
     "contract": {
+      "documents": 18,
       "lines": {
-        "critical_fields": {
+        "all_fields": {
+          "marks": {
+            "at_least_percent": 90
+          },
+          "misses": {
+            "ct-01": [
+              "lines.1.clause"
+            ],
+            "ct-02": [
+              "lines.1.clause",
+              "lines.10.clause",
+              "lines.11.clause",
+              "lines.12.clause",
+              "lines.13.clause",
+              "lines.14.clause",
+              "lines.15.clause",
+              "lines.16.clause",
+              "lines.17.clause",
+              "lines.18.clause",
+              "lines.19.clause",
+              "lines.2.clause",
+              "lines.20.clause",
+              "lines.21.clause",
+              "lines.22.clause",
+              "lines.23.clause",
+              "lines.24.clause",
+              "lines.25.clause",
+              "lines.26.clause",
+              "lines.27.clause",
+              "lines.28.clause",
+              "lines.29.clause",
+              "lines.3.clause",
+              "lines.30.clause",
+              "lines.31.clause",
+              "lines.32.clause",
+              "lines.33.clause",
+              "lines.34.clause",
+              "lines.35.clause",
+              "lines.36.clause",
+              "lines.37.clause",
+              "lines.38.clause",
+              "lines.39.clause",
+              "lines.4.clause",
+              "lines.40.clause",
+              "lines.5.clause",
+              "lines.6.clause",
+              "lines.7.clause",
+              "lines.8.clause",
+              "lines.9.clause"
+            ],
+            "ct-03": [
+              "lines.1.clause",
+              "lines.2.clause",
+              "lines.3.clause",
+              "payment_term_days"
+            ],
+            "ct-04": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-05": [
+              "lines.1.clause",
+              "lines.2.clause",
+              "lines.3.clause"
+            ],
+            "ct-06": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-07": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-08": [
+              "amendment_number",
+              "lines.1.clause",
+              "lines.1.description",
+              "lines.1.item",
+              "lines.1.unit_price",
+              "number",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from"
+            ],
+            "ct-09": [
+              "amendment_number",
+              "lines.1.clause",
+              "lines.1.description",
+              "lines.1.item",
+              "lines.1.unit_price",
+              "lines.2.clause",
+              "lines.2.description",
+              "lines.2.item",
+              "lines.2.unit_price",
+              "lines.3.clause",
+              "lines.3.description",
+              "lines.3.item",
+              "lines.3.unit_price",
+              "lines.4.clause",
+              "lines.4.description",
+              "lines.4.item",
+              "lines.4.unit_price",
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-10": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-11": [
+              "lines.1.clause"
+            ],
+            "ct-12": [
+              "lines.1.clause",
+              "lines.10.clause",
+              "lines.11.clause",
+              "lines.12.clause",
+              "lines.13.clause",
+              "lines.14.clause",
+              "lines.15.clause",
+              "lines.16.clause",
+              "lines.17.clause",
+              "lines.18.clause",
+              "lines.19.clause",
+              "lines.2.clause",
+              "lines.20.clause",
+              "lines.21.clause",
+              "lines.22.clause",
+              "lines.23.clause",
+              "lines.24.clause",
+              "lines.25.clause",
+              "lines.26.clause",
+              "lines.27.clause",
+              "lines.28.clause",
+              "lines.29.clause",
+              "lines.3.clause",
+              "lines.30.clause",
+              "lines.31.clause",
+              "lines.32.clause",
+              "lines.33.clause",
+              "lines.34.clause",
+              "lines.35.clause",
+              "lines.36.clause",
+              "lines.37.clause",
+              "lines.38.clause",
+              "lines.39.clause",
+              "lines.4.clause",
+              "lines.40.clause",
+              "lines.5.clause",
+              "lines.6.clause",
+              "lines.7.clause",
+              "lines.8.clause",
+              "lines.9.clause",
+              "payment_term_days"
+            ],
+            "ct-13": [
+              "amendment_number",
+              "lines.1.clause",
+              "lines.1.description",
+              "lines.1.item",
+              "lines.1.unit_price",
+              "lines.2.clause",
+              "lines.2.description",
+              "lines.2.item",
+              "lines.2.unit_price",
+              "lines.3.clause",
+              "lines.3.description",
+              "lines.3.item",
+              "lines.3.unit_price",
+              "lines.4.clause",
+              "lines.4.description",
+              "lines.4.item",
+              "lines.4.unit_price",
+              "lines.5.clause",
+              "lines.5.description",
+              "lines.5.item",
+              "lines.5.unit_price",
+              "lines.6.clause",
+              "lines.6.description",
+              "lines.6.item",
+              "lines.6.unit_price",
+              "lines.7.clause",
+              "lines.7.description",
+              "lines.7.item",
+              "lines.7.unit_price",
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-14": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-15": [
+              "lines.1.clause"
+            ],
+            "ct-16": [
+              "lines.1.clause"
+            ],
+            "ct-17": [
+              "amendment_number",
+              "number",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-18": [
+              "amendment_number",
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from"
+            ]
+          },
+          "of": 572,
+          "percent": "67.4",
+          "right": 386,
           "status": "not measured"
+        },
+        "check_fields": {
+          "misses": {
+            "ct-01": [
+              "lines.1.clause"
+            ],
+            "ct-02": [
+              "lines.1.clause",
+              "lines.10.clause",
+              "lines.11.clause",
+              "lines.12.clause",
+              "lines.13.clause",
+              "lines.14.clause",
+              "lines.15.clause",
+              "lines.16.clause",
+              "lines.17.clause",
+              "lines.18.clause",
+              "lines.19.clause",
+              "lines.2.clause",
+              "lines.20.clause",
+              "lines.21.clause",
+              "lines.22.clause",
+              "lines.23.clause",
+              "lines.24.clause",
+              "lines.25.clause",
+              "lines.26.clause",
+              "lines.27.clause",
+              "lines.28.clause",
+              "lines.29.clause",
+              "lines.3.clause",
+              "lines.30.clause",
+              "lines.31.clause",
+              "lines.32.clause",
+              "lines.33.clause",
+              "lines.34.clause",
+              "lines.35.clause",
+              "lines.36.clause",
+              "lines.37.clause",
+              "lines.38.clause",
+              "lines.39.clause",
+              "lines.4.clause",
+              "lines.40.clause",
+              "lines.5.clause",
+              "lines.6.clause",
+              "lines.7.clause",
+              "lines.8.clause",
+              "lines.9.clause"
+            ],
+            "ct-03": [
+              "lines.1.clause",
+              "lines.2.clause",
+              "lines.3.clause",
+              "payment_term_days"
+            ],
+            "ct-04": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-05": [
+              "lines.1.clause",
+              "lines.2.clause",
+              "lines.3.clause"
+            ],
+            "ct-06": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-07": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-08": [
+              "amendment_number",
+              "lines.1.clause",
+              "lines.1.item",
+              "lines.1.unit_price",
+              "number",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "valid_from"
+            ],
+            "ct-09": [
+              "amendment_number",
+              "lines.1.clause",
+              "lines.1.item",
+              "lines.1.unit_price",
+              "lines.2.clause",
+              "lines.2.item",
+              "lines.2.unit_price",
+              "lines.3.clause",
+              "lines.3.item",
+              "lines.3.unit_price",
+              "lines.4.clause",
+              "lines.4.item",
+              "lines.4.unit_price",
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-10": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-11": [
+              "lines.1.clause"
+            ],
+            "ct-12": [
+              "lines.1.clause",
+              "lines.10.clause",
+              "lines.11.clause",
+              "lines.12.clause",
+              "lines.13.clause",
+              "lines.14.clause",
+              "lines.15.clause",
+              "lines.16.clause",
+              "lines.17.clause",
+              "lines.18.clause",
+              "lines.19.clause",
+              "lines.2.clause",
+              "lines.20.clause",
+              "lines.21.clause",
+              "lines.22.clause",
+              "lines.23.clause",
+              "lines.24.clause",
+              "lines.25.clause",
+              "lines.26.clause",
+              "lines.27.clause",
+              "lines.28.clause",
+              "lines.29.clause",
+              "lines.3.clause",
+              "lines.30.clause",
+              "lines.31.clause",
+              "lines.32.clause",
+              "lines.33.clause",
+              "lines.34.clause",
+              "lines.35.clause",
+              "lines.36.clause",
+              "lines.37.clause",
+              "lines.38.clause",
+              "lines.39.clause",
+              "lines.4.clause",
+              "lines.40.clause",
+              "lines.5.clause",
+              "lines.6.clause",
+              "lines.7.clause",
+              "lines.8.clause",
+              "lines.9.clause",
+              "payment_term_days"
+            ],
+            "ct-13": [
+              "amendment_number",
+              "lines.1.clause",
+              "lines.1.item",
+              "lines.1.unit_price",
+              "lines.2.clause",
+              "lines.2.item",
+              "lines.2.unit_price",
+              "lines.3.clause",
+              "lines.3.item",
+              "lines.3.unit_price",
+              "lines.4.clause",
+              "lines.4.item",
+              "lines.4.unit_price",
+              "lines.5.clause",
+              "lines.5.item",
+              "lines.5.unit_price",
+              "lines.6.clause",
+              "lines.6.item",
+              "lines.6.unit_price",
+              "lines.7.clause",
+              "lines.7.item",
+              "lines.7.unit_price",
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-14": [
+              "lines.1.clause",
+              "lines.2.clause"
+            ],
+            "ct-15": [
+              "lines.1.clause"
+            ],
+            "ct-16": [
+              "lines.1.clause"
+            ],
+            "ct-17": [
+              "amendment_number",
+              "number",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-18": [
+              "amendment_number",
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "valid_from"
+            ]
+          },
+          "of": 442,
+          "percent": "61.7",
+          "right": 273,
+          "status": "not measured"
+        },
+        "critical_fields": {
+          "marks": {
+            "at_least_percent": 95
+          },
+          "misses": {
+            "ct-03": [
+              "payment_term_days"
+            ],
+            "ct-08": [
+              "lines.1.unit_price",
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-09": [
+              "lines.1.unit_price",
+              "lines.2.unit_price",
+              "lines.3.unit_price",
+              "lines.4.unit_price",
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-12": [
+              "payment_term_days"
+            ],
+            "ct-13": [
+              "lines.1.unit_price",
+              "lines.2.unit_price",
+              "lines.3.unit_price",
+              "lines.4.unit_price",
+              "lines.5.unit_price",
+              "lines.6.unit_price",
+              "lines.7.unit_price",
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-17": [
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from",
+              "valid_until"
+            ],
+            "ct-18": [
+              "number",
+              "payment_term_days",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name",
+              "valid_from",
+              "valid_until"
+            ]
+          },
+          "of": 238,
+          "percent": "79.4",
+          "right": 189,
+          "status": "not measured"
+        },
+        "good_documents_sent_to_a_person": {
+          "marks": {
+            "at_most_percent": 20
+          },
+          "misses": {
+            "ct-03": [
+              "K8"
+            ],
+            "ct-08": [
+              "no code reads an amendment yet"
+            ],
+            "ct-09": [
+              "no code reads an amendment yet"
+            ],
+            "ct-12": [
+              "K8"
+            ],
+            "ct-13": [
+              "no code reads an amendment yet"
+            ],
+            "ct-17": [
+              "no code reads an amendment yet"
+            ],
+            "ct-18": [
+              "no code reads an amendment yet"
+            ]
+          },
+          "of": 15,
+          "percent": "53.3",
+          "right": 8,
+          "status": "not measured"
+        },
+        "planted_faults_sent_as_consistent": {
+          "marks": {
+            "at_most": 0
+          },
+          "misses": {},
+          "of": 3,
+          "percent": "100.0",
+          "right": 3,
+          "status": "not measured"
+        },
+        "seconds": {
+          "documents": 13,
+          "median": "2.843",
+          "slowest_5_percent": "24.717",
+          "status": "not measured"
+        },
+        "silent_values": {
+          "count": 0,
+          "status": "not measured",
+          "values": {}
         }
       },
-      "measured": false
+      "measured": false,
+      "problems": {
+        "contract/ct-08": [
+          "no code reads an amendment yet"
+        ],
+        "contract/ct-09": [
+          "no code reads an amendment yet"
+        ],
+        "contract/ct-13": [
+          "no code reads an amendment yet"
+        ],
+        "contract/ct-17": [
+          "no code reads an amendment yet"
+        ],
+        "contract/ct-18": [
+          "no code reads an amendment yet"
+        ]
+      }
     },
     "invoice": {
       "documents": 30,
       "lines": {
         "all_fields": {
+          "marks": {
+            "at_least_percent": 90
+          },
           "misses": {
             "inv-04": [
               "lines.1.quantity"
@@ -199,6 +844,9 @@
           "status": "published"
         },
         "critical_fields": {
+          "marks": {
+            "at_least_percent": 95
+          },
           "misses": {
             "inv-13": [
               "supplier_cnpj"
@@ -224,19 +872,775 @@
       "measured": true
     },
     "sheet": {
+      "documents": 15,
       "lines": {
-        "critical_fields": {
+        "all_fields": {
+          "marks": {
+            "at_least_percent": 90
+          },
+          "misses": {
+            "ent-01": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-02": [
+              "number",
+              "order_number",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-03": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-04": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-05": [
+              "supplier_name"
+            ],
+            "ent-06": [
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-07": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-08": [
+              "number",
+              "order_number",
+              "supplier_name"
+            ],
+            "ent-09": [
+              "number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-10": [
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-11": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-12": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-13": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-14": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-15": [
+              "supplier_cnpj",
+              "supplier_name"
+            ]
+          },
+          "of": 279,
+          "percent": "85.6",
+          "right": 239,
           "status": "not measured"
+        },
+        "check_fields": {
+          "misses": {
+            "ent-01": [
+              "supplier_cnpj"
+            ],
+            "ent-02": [
+              "number",
+              "order_number",
+              "recipient_cnpj",
+              "supplier_cnpj"
+            ],
+            "ent-03": [
+              "supplier_cnpj"
+            ],
+            "ent-04": [
+              "number",
+              "order_number",
+              "supplier_cnpj"
+            ],
+            "ent-06": [
+              "recipient_cnpj",
+              "supplier_cnpj"
+            ],
+            "ent-07": [
+              "supplier_cnpj"
+            ],
+            "ent-08": [
+              "number",
+              "order_number"
+            ],
+            "ent-09": [
+              "number",
+              "supplier_cnpj"
+            ],
+            "ent-10": [
+              "order_number",
+              "supplier_cnpj"
+            ],
+            "ent-11": [
+              "supplier_cnpj"
+            ],
+            "ent-12": [
+              "supplier_cnpj"
+            ],
+            "ent-13": [
+              "supplier_cnpj"
+            ],
+            "ent-14": [
+              "number",
+              "order_number",
+              "supplier_cnpj"
+            ],
+            "ent-15": [
+              "supplier_cnpj"
+            ]
+          },
+          "of": 196,
+          "percent": "87.2",
+          "right": 171,
+          "status": "not measured"
+        },
+        "critical_fields": {
+          "marks": {
+            "at_least_percent": 95
+          },
+          "misses": {
+            "ent-01": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-02": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-03": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-04": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-05": [
+              "supplier_name"
+            ],
+            "ent-06": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-07": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-08": [
+              "number",
+              "order_number",
+              "supplier_name"
+            ],
+            "ent-09": [
+              "number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-10": [
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-11": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-12": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-13": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-14": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-15": [
+              "supplier_cnpj",
+              "supplier_name"
+            ]
+          },
+          "of": 75,
+          "percent": "49.3",
+          "right": 37,
+          "status": "not measured"
+        },
+        "good_documents_sent_to_a_person": {
+          "marks": {
+            "at_most_percent": 20
+          },
+          "misses": {
+            "ent-01": [
+              "no recorded answer"
+            ],
+            "ent-02": [
+              "no recorded answer"
+            ],
+            "ent-03": [
+              "no recorded answer"
+            ],
+            "ent-04": [
+              "no recorded answer"
+            ],
+            "ent-05": [
+              "no recorded answer"
+            ],
+            "ent-06": [
+              "no recorded answer"
+            ]
+          },
+          "of": 6,
+          "percent": "0.0",
+          "right": 0,
+          "status": "not measured"
+        },
+        "planted_faults_sent_as_consistent": {
+          "marks": {
+            "at_most": 0
+          },
+          "misses": {},
+          "of": 9,
+          "percent": "0.0",
+          "right": 0,
+          "status": "not measured"
+        },
+        "seconds": {
+          "documents": 0,
+          "median": null,
+          "slowest_5_percent": null,
+          "status": "not measured"
+        },
+        "silent_values": {
+          "count": 15,
+          "status": "not measured",
+          "values": {
+            "ent-01/supplier_cnpj": {
+              "check": "K1, K2, K4, K7",
+              "value": "missing, expected 00000014000100 (page 1)"
+            },
+            "ent-02/recipient_cnpj": {
+              "check": "none",
+              "value": "missing, expected 11111111000111 (page 1)"
+            },
+            "ent-02/supplier_cnpj": {
+              "check": "K1, K7",
+              "value": "missing, expected 22333444000100 (page 1)"
+            },
+            "ent-03/supplier_cnpj": {
+              "check": "K1, K2, K4, K7",
+              "value": "missing, expected 77888999000100 (page 1)"
+            },
+            "ent-04/supplier_cnpj": {
+              "check": "K1, K7",
+              "value": "missing, expected 22333444000100 (page 1)"
+            },
+            "ent-06/recipient_cnpj": {
+              "check": "none",
+              "value": "missing, expected 11111111000111 (page 1)"
+            },
+            "ent-06/supplier_cnpj": {
+              "check": "K1, K2, K4, K7",
+              "value": "missing, expected 44555666000100 (page 1)"
+            },
+            "ent-07/supplier_cnpj": {
+              "check": "K1, K2, K4, K7",
+              "value": "missing, expected 13131313000100 (page 1)"
+            },
+            "ent-09/supplier_cnpj": {
+              "check": "K1, K7",
+              "value": "missing, expected 33444555000100 (page 1)"
+            },
+            "ent-10/supplier_cnpj": {
+              "check": "K1, K7",
+              "value": "missing, expected 55666777000100 (page 1)"
+            },
+            "ent-11/supplier_cnpj": {
+              "check": "K1, K2, K4, K7",
+              "value": "missing, expected 77888999000100 (page 1)"
+            },
+            "ent-12/supplier_cnpj": {
+              "check": "K1, K2, K4, K7",
+              "value": "missing, expected 44555666000100 (page 1)"
+            },
+            "ent-13/supplier_cnpj": {
+              "check": "K1, K2, K4, K7",
+              "value": "missing, expected 44555666000100 (page 1)"
+            },
+            "ent-14/supplier_cnpj": {
+              "check": "K1, K7",
+              "value": "missing, expected 66777888000100 (page 1)"
+            },
+            "ent-15/supplier_cnpj": {
+              "check": "K1, K2, K4, K7",
+              "value": "missing, expected 99111222000100 (page 1)"
+            }
+          }
         }
       },
-      "measured": false
+      "measured": false,
+      "problems": {
+        "sheet/ent-01": [
+          "no recorded answer"
+        ],
+        "sheet/ent-02": [
+          "no recorded answer"
+        ],
+        "sheet/ent-03": [
+          "no recorded answer"
+        ],
+        "sheet/ent-04": [
+          "no recorded answer"
+        ],
+        "sheet/ent-05": [
+          "no recorded answer"
+        ],
+        "sheet/ent-06": [
+          "no recorded answer"
+        ],
+        "sheet/ent-07": [
+          "no recorded answer"
+        ],
+        "sheet/ent-08": [
+          "no recorded answer"
+        ],
+        "sheet/ent-09": [
+          "no recorded answer"
+        ],
+        "sheet/ent-10": [
+          "no recorded answer"
+        ],
+        "sheet/ent-11": [
+          "no recorded answer"
+        ],
+        "sheet/ent-12": [
+          "no recorded answer"
+        ],
+        "sheet/ent-13": [
+          "no recorded answer"
+        ],
+        "sheet/ent-14": [
+          "no recorded answer"
+        ],
+        "sheet/ent-15": [
+          "no recorded answer"
+        ]
+      }
+    },
+    "sheet_as_it_arrives": {
+      "documents": 15,
+      "lines": {
+        "all_fields": {
+          "misses": {
+            "ent-01": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-02": [
+              "number",
+              "order_number",
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-03": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-04": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-05": [
+              "supplier_name"
+            ],
+            "ent-06": [
+              "recipient_cnpj",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-07": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-08": [
+              "number",
+              "order_number",
+              "supplier_name"
+            ],
+            "ent-09": [
+              "number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-10": [
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-11": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-12": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-13": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-14": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-15": [
+              "supplier_cnpj",
+              "supplier_name"
+            ]
+          },
+          "of": 279,
+          "percent": "85.6",
+          "right": 239,
+          "status": "not measured"
+        },
+        "check_fields": {
+          "misses": {
+            "ent-01": [
+              "supplier_cnpj"
+            ],
+            "ent-02": [
+              "number",
+              "order_number",
+              "recipient_cnpj",
+              "supplier_cnpj"
+            ],
+            "ent-03": [
+              "supplier_cnpj"
+            ],
+            "ent-04": [
+              "number",
+              "order_number",
+              "supplier_cnpj"
+            ],
+            "ent-06": [
+              "recipient_cnpj",
+              "supplier_cnpj"
+            ],
+            "ent-07": [
+              "supplier_cnpj"
+            ],
+            "ent-08": [
+              "number",
+              "order_number"
+            ],
+            "ent-09": [
+              "number",
+              "supplier_cnpj"
+            ],
+            "ent-10": [
+              "order_number",
+              "supplier_cnpj"
+            ],
+            "ent-11": [
+              "supplier_cnpj"
+            ],
+            "ent-12": [
+              "supplier_cnpj"
+            ],
+            "ent-13": [
+              "supplier_cnpj"
+            ],
+            "ent-14": [
+              "number",
+              "order_number",
+              "supplier_cnpj"
+            ],
+            "ent-15": [
+              "supplier_cnpj"
+            ]
+          },
+          "of": 196,
+          "percent": "87.2",
+          "right": 171,
+          "status": "not measured"
+        },
+        "critical_fields": {
+          "misses": {
+            "ent-01": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-02": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-03": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-04": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-05": [
+              "supplier_name"
+            ],
+            "ent-06": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-07": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-08": [
+              "number",
+              "order_number",
+              "supplier_name"
+            ],
+            "ent-09": [
+              "number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-10": [
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-11": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-12": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-13": [
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-14": [
+              "number",
+              "order_number",
+              "supplier_cnpj",
+              "supplier_name"
+            ],
+            "ent-15": [
+              "supplier_cnpj",
+              "supplier_name"
+            ]
+          },
+          "of": 75,
+          "percent": "49.3",
+          "right": 37,
+          "status": "not measured"
+        },
+        "good_documents_sent_to_a_person": {
+          "misses": {
+            "ent-01": [
+              "no recorded answer"
+            ],
+            "ent-02": [
+              "no recorded answer"
+            ],
+            "ent-03": [
+              "no recorded answer"
+            ],
+            "ent-04": [
+              "no recorded answer"
+            ],
+            "ent-05": [
+              "no recorded answer"
+            ],
+            "ent-06": [
+              "no recorded answer"
+            ]
+          },
+          "of": 6,
+          "percent": "0.0",
+          "right": 0,
+          "status": "not measured"
+        },
+        "planted_faults_sent_as_consistent": {
+          "misses": {},
+          "of": 9,
+          "percent": "0.0",
+          "right": 0,
+          "status": "not measured"
+        },
+        "seconds": {
+          "documents": 0,
+          "median": null,
+          "slowest_5_percent": null,
+          "status": "not measured"
+        },
+        "silent_values": {
+          "count": 15,
+          "status": "not measured",
+          "values": {
+            "ent-01/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 00000014000100 (page 1)"
+            },
+            "ent-02/recipient_cnpj": {
+              "check": "none",
+              "value": "missing, expected 11111111000111 (page 1)"
+            },
+            "ent-02/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 22333444000100 (page 1)"
+            },
+            "ent-03/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 77888999000100 (page 1)"
+            },
+            "ent-04/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 22333444000100 (page 1)"
+            },
+            "ent-06/recipient_cnpj": {
+              "check": "none",
+              "value": "missing, expected 11111111000111 (page 1)"
+            },
+            "ent-06/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 44555666000100 (page 1)"
+            },
+            "ent-07/supplier_cnpj": {
+              "check": "K1",
+              "value": "missing, expected 13131313000100 (page 1)"
+            },
+            "ent-09/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 33444555000100 (page 1)"
+            },
+            "ent-10/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 55666777000100 (page 1)"
+            },
+            "ent-11/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 77888999000100 (page 1)"
+            },
+            "ent-12/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 44555666000100 (page 1)"
+            },
+            "ent-13/supplier_cnpj": {
+              "check": "K7",
+              "value": "missing, expected 44555666000100 (page 1)"
+            },
+            "ent-14/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 66777888000100 (page 1)"
+            },
+            "ent-15/supplier_cnpj": {
+              "check": "none",
+              "value": "missing, expected 99111222000100 (page 1)"
+            }
+          }
+        }
+      },
+      "measured": false,
+      "problems": {
+        "sheet_as_it_arrives/ent-01": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-02": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-03": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-04": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-05": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-06": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-07": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-08": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-09": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-10": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-11": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-12": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-13": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-14": [
+          "no recorded answer"
+        ],
+        "sheet_as_it_arrives/ent-15": [
+          "no recorded answer"
+        ]
+      }
     }
   },
   "lines": {
     "explanation_numbers_from_the_checks": {
+      "marks": {
+        "at_least_percent": 100
+      },
       "status": "not measured"
     },
     "good_documents_sent_to_a_person": {
+      "marks": {
+        "at_most_percent": 20
+      },
       "misses": {
         "invoice/inv-13": [
           "K1",
@@ -254,6 +1658,9 @@
       "status": "met"
     },
     "planted_faults_sent_as_consistent": {
+      "marks": {
+        "at_most": 0
+      },
       "misses": {},
       "of": 20,
       "percent": "100.0",
@@ -261,15 +1668,29 @@
       "status": "met"
     },
     "policy_not_found": {
+      "marks": {
+        "at_least": 7,
+        "of": 8
+      },
       "status": "not measured"
     },
     "policy_right_passage": {
+      "marks": {
+        "at_least": 29,
+        "of": 32
+      },
       "status": "not measured"
     },
     "policy_second_list": {
+      "marks": {
+        "of": 12
+      },
       "status": "not measured"
     },
     "quoted_text_in_the_passage": {
+      "marks": {
+        "at_least_percent": 100
+      },
       "status": "not measured"
     }
   },
