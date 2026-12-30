@@ -32,7 +32,7 @@ Sender, reviewer, approver (with a money limit), administrator (users, limits, p
 
 - Invoice: one payable in the ERP.
 - Contract: its prices become the rule for later invoices.
-- Delivery sheet: its quantities count as delivered; nothing is written to the ERP.
+- Delivery sheet: its quantities count as delivered, once a person has confirmed its columns; nothing is written to the ERP.
 
 ## Checks (code only)
 
@@ -207,7 +207,7 @@ The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`,
 
 ### Files that are refused
 
-The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. The worker does not read a sheet yet: its case goes to review with its checks not made.
+The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. The worker reads a sheet by code, with no model, under [the columns that must be confirmed](#columns-of-a-delivery-sheet).
 
 A refused file is answered 403 `unsafe_file`. It makes no case and it is not stored. An upload that the database cannot record, such as one whose account was deleted meanwhile, is answered 403 `not_allowed`, also with no case and no new file. `detail` of `unsafe_file` is one of:
 
@@ -261,9 +261,19 @@ A `write_key` that already exists returns the same payable with `created` false,
 - A check is a function `(Facts) -> CheckOutput` with no database and no network, one file each (`k1.py` to `k8.py`) in `app/checks`, and one line in `BUILT`. `Facts` holds the data of RULES.md Part 2. `CheckOutput` has the result and at least one finding.
 - K1 to K8 are written.
 - `app/flow/facts.py` gathers the `Facts` of a stored case. `app/flow/store.py` stores a reading and its check results as one run of the case, and gives the case its route. A check of the type that did not run is not a `pass`.
-- `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and waits there. After a `reject` or a `send_back` the graph ends. The approval of a contract or an amendment writes its `contract_term` rows in the transaction of the decision, so they exist once; an approved delivery sheet needs no row, as K4 counts its case. After an approval the graph moves an invoice to `posting`, writes one payable (weekend due dates are paid on Monday) and moves it to `posted`; if the ERP already holds another payable under that write key (other amount, payment date or order number), the worker logs an error and the case stays `posting`. The status of the case, not the last checkpoint, says where a run starts. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and those running for over 30 minutes, and queues a job for a case that has none and is `received`, `reading`, `checking`, `posting` or an `approved` invoice, and for one that is `rejected` or `sent_back`, or an `approved` contract, amendment or delivery sheet, until its graph has ended. So a write that the ERP did not answer is tried again, with the same key and data, until it succeeds. Before an approval, a failed job is retried five times, 10 seconds apart (an ERP that does not answer is a failure too), and then the case goes to `waiting_review`, with every check `cannot_check` unless only the ERP was away. An approved case never goes back to a person. Successful jobs are removed.
+- `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and waits there. After a `reject` or a `send_back` the graph ends. The approval of a contract or an amendment writes its `contract_term` rows in the transaction of the decision, so they exist once; an approved delivery sheet needs no row, as K4 counts its case, with the quantities of its [confirmed columns](#columns-of-a-delivery-sheet). After an approval the graph moves an invoice to `posting`, writes one payable (weekend due dates are paid on Monday) and moves it to `posted`; if the ERP already holds another payable under that write key (other amount, payment date or order number), the worker logs an error and the case stays `posting`. The status of the case, not the last checkpoint, says where a run starts. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and those running for over 30 minutes, and queues a job for a case that has none and is `received`, `reading`, `checking`, `posting` or an `approved` invoice, and for one that is `rejected` or `sent_back`, or an `approved` contract, amendment or delivery sheet, until its graph has ended. So a write that the ERP did not answer is tried again, with the same key and data, until it succeeds. Before an approval, a failed job is retried five times, 10 seconds apart (an ERP that does not answer is a failure too), and then the case goes to `waiting_review`, with every check `cannot_check` unless only the ERP was away. An approved case never goes back to a person. Successful jobs are removed.
 - `bash scripts/check.sh flow` kills workers in the middle of these steps, on real database and ERP containers (`backend/tests/kill`).
 - `app/flow/setup.py` makes the tables of the job queue and of the graph checkpoints at every start, after the migrations, as the owner of the database.
+
+### Columns of a delivery sheet
+
+No quantity of a delivery sheet counts before a person has confirmed where its columns are. A confirmed layout (`sheet_layout`) is known again by the supplier and the column titles of the file; a header with no fingerprint matches none.
+
+- Confirmed: the sheet is checked with those columns, and the lines that were checked replace the stored ones.
+- Not confirmed: the check gets no line, so K4 is `cannot_check` and the case goes to `waiting_review`. The stored lines stay those that code proposed. An approved sheet like this is a case with an unknown quantity, not one with none.
+- `sheet_columns` shows the confirmed columns with `confirmed` true, else the proposal of code with `confirmed` false, else null.
+
+Nothing in the product confirms columns yet: `PUT /cases/{id}/sheet-columns` is not built, so a layout row comes only from tests. The reader does not read the supplier's name or tax number of a sheet yet, so an uploaded sheet has no supplier.
 
 ### Settings
 
