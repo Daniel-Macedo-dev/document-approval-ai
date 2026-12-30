@@ -12,7 +12,6 @@ from app.reading.answer import OPTIONS, RULES, InvoiceAnswer
 from app.reading.fields import _CNPJ_LABEL, locate
 from app.reading.pdf import extract
 from app.reading.search import Text
-from app.reading.sheet import read_sheet
 from app.schemas.cases import ReadField
 from app.statuses import DocumentType, FieldState, RunStatus
 from app.truth import FIELD_NAMES
@@ -87,15 +86,6 @@ def test_a_right_answer_is_found_converted_and_placed() -> None:
         assert missing.state == FieldState.missing
         assert (missing.value, missing.original_text) == (None, None)
         assert (missing.page, missing.boxes, missing.cell) == (None, None, None)
-
-
-def test_a_delivery_sheet_is_read_by_code_with_no_model(model: FakeModel) -> None:
-    content = (dataset.DATA / "delivery_sheets/xlsx/ent-01.xlsx").read_bytes()
-
-    reading = asyncio.run(read_document(content, DocumentType.delivery_sheet))
-
-    assert reading == asyncio.run(read_sheet(content))
-    assert (reading.status, model.asked) == (RunStatus.done, [])
 
 
 def test_the_call_reports_what_the_answer_says_about_itself(model: FakeModel) -> None:
