@@ -45,6 +45,8 @@ services:
       FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER is not set, see .env.example}
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD is not set, see .env.example}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}@db:5432/app
+      # For the migrations, and for the tests that log in as approval_app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is not set, see .env.example}
       # The ERP tests start the ERP server here
       ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?ERP_DB_PASSWORD is not set, see .env.example}
 
