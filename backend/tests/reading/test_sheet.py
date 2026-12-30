@@ -596,6 +596,50 @@ def test_a_cell_above_the_header_does_not_say_what_the_quantity_column_is() -> N
     assert (reading.pages_received, reading.pages_read) == (2, 1)
 
 
+@pytest.mark.parametrize(
+    ("titles", "quantity", "ordered_title"),
+    [
+        (["Código", "Descrição", title], quantity, "Qtde pedida")
+        for title in ["Envio obs.", "Data de entrega", "Medida", "Obs. de envio", "Data"]
+        for quantity in [None, "a conferir"]
+    ]
+    + [(["Ref", "Artigo", "Volume real"], 5, "Pedido")],
+)
+def test_an_ordered_quantity_is_not_given_because_a_tab_was_passed_over(
+    titles: list[str], quantity: str | int | None, ordered_title: str
+) -> None:
+    made = book(["P-1", "Tubo", quantity], ["P-2", "Luva", quantity])
+    for letter, title in zip("ABC", titles, strict=True):
+        made.worksheets[0][f"{letter}1"] = title
+    ordered = made.create_sheet("Pedido")
+    ordered.append([*titles[:2], ordered_title])
+    ordered.append(["P-1", "Tubo", 10])
+    ordered.append(["P-2", "Luva", 20])
+
+    reading = reading_of(made, columns())
+
+    assert states(reading, "quantity") == [(FieldState.missing, None)] * 2
+    assert column(reading, "item") == [("A2", "P-1"), ("A3", "P-2")]
+    assert {f.page for f in reading.fields if f.name.endswith(".item")} == {2}
+    assert (reading.pages_received, reading.pages_read) == (2, 1)
+
+
+@pytest.mark.parametrize("note", [None, "Obs.", "Observação"])
+def test_a_confirmed_ordered_column_keeps_its_values(note: str | None) -> None:
+    made = book(["P-1", "Tubo", 10], ["P-2", "Luva", 20])
+    made.worksheets[0]["C1"] = "Qtde pedida"
+    if note:
+        notes = made.create_sheet("Notas")
+        notes.append([*HEADER[:2], note])
+        notes.append(["P-1", "Tubo", "conferir"])
+
+    reading = reading_of(made, columns())
+
+    tabs = 2 if note else 1
+    assert column(reading, "quantity") == [("C2", "10"), ("C3", "20")]
+    assert (reading.pages_received, reading.pages_read) == (tabs, tabs)
+
+
 @pytest.mark.parametrize("first", [True, False], ids=["first", "second"])
 @pytest.mark.parametrize("unreadable", ["doze", None], ids=["words", "blank"])
 def test_a_rival_under_the_same_unknown_titles_is_not_counted_as_read(
