@@ -1,0 +1,68 @@
+[
+  {
+    "lc": 1,
+    "type": "constructor",
+    "id": [
+      "langchain",
+      "schema",
+      "output",
+      "ChatGeneration"
+    ],
+    "kwargs": {
+      "text": "{\n\"text\": \"Na linha 2, o total informado, de R$ 550,00, difere do total calculado, de R$ 500,00. [POL-07, seção 3.2: uma pessoa precisa decidir.]\"}",
+      "generation_info": {
+        "model": "qwen3.5:4b",
+        "created_at": "2026-12-30T01:59:23.1425446Z",
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 1216653700,
+        "load_duration": 7499500,
+        "prompt_eval_count": 219,
+        "prompt_eval_duration": 159340000,
+        "eval_count": 63,
+        "eval_duration": 1023061000,
+        "logprobs": null,
+        "model_name": "qwen3.5:4b",
+        "model_provider": "ollama"
+      },
+      "type": "ChatGeneration",
+      "message": {
+        "lc": 1,
+        "type": "constructor",
+        "id": [
+          "langchain",
+          "schema",
+          "messages",
+          "AIMessage"
+        ],
+        "kwargs": {
+          "content": "{\n\"text\": \"Na linha 2, o total informado, de R$ 550,00, difere do total calculado, de R$ 500,00. [POL-07, seção 3.2: uma pessoa precisa decidir.]\"}",
+          "response_metadata": {
+            "model": "qwen3.5:4b",
+            "created_at": "2026-12-30T01:59:23.1425446Z",
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 1216653700,
+            "load_duration": 7499500,
+            "prompt_eval_count": 219,
+            "prompt_eval_duration": 159340000,
+            "eval_count": 63,
+            "eval_duration": 1023061000,
+            "logprobs": null,
+            "model_name": "qwen3.5:4b",
+            "model_provider": "ollama"
+          },
+          "type": "ai",
+          "id": "lc_run--01a2c4ac-643d-7127-abe1-b45738a39f15-0",
+          "usage_metadata": {
+            "input_tokens": 219,
+            "output_tokens": 63,
+            "total_tokens": 282
+          },
+          "tool_calls": [],
+          "invalid_tool_calls": []
+        }
+      }
+    }
+  }
+]
