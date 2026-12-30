@@ -40,9 +40,7 @@ def _below(cells: Mapping[At, Cell], header_rows: list[int]) -> list[tuple[At, C
     """The cells of the columns of orders, under the header rows, in reading order."""
     end = header_rows[-1]
     titles = {  # of each column, the lowest one
-        column: cell.text
-        for (row, column), cell in cells.items()
-        if row in header_rows
+        column: cell.text for (row, column), cell in cells.items() if row in header_rows
     }
     under = [
         (at, cell)
