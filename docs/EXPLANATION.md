@@ -24,9 +24,11 @@ A blank text gives `empty_text` alone. A text with more than 2000 characters, co
 
 ## What is written now
 
-Code writes the text; no model does yet. Every `fail` reason of K1, K2, K3, K6 and K7 has a sentence. The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text.
+Code writes the text, and the local model may write it in its place (see below). Every `fail` reason of K1, K2, K3, K6 and K7 has a sentence. The explanation of a case is `null` when every check passes, when any finding of a `fail` or `cannot_check` check has another reason (there is no partial text), or when the guard refuses the text of code.
 
-The text is in Portuguese, with 2 to 4 sentences. Its amounts come from the findings, and it repeats nothing that the document says, such as a name, an item, a CNPJ or an order number. The policy codes and sections are those of the cited passages.
+The text is in Portuguese, with 2 to 4 sentences. The one of code takes its amounts from the findings, and it repeats no text of the document, such as a name, an item, a CNPJ or an order number. The policy codes and sections are those of the cited passages.
+
+The rest of this section, up to "The model", is about the text of code.
 
 Without K6:
 
@@ -48,7 +50,25 @@ Both reasons of K7, the same file and the same number, have one clause: "outro d
 - With a finding of the same file, no finding that names a case by its number is cited. A finding of a payable stays (section 4.2 of POL-06).
 - For an earlier case, the sections that tell its status are replaced: 3.1 by 2.1, and 3.2 by 2.2.
 
-The step `explain` stores it in `run.explanation`, after the checks and the route are committed. It is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped (SQL `NULL`: not asked for these results). The step then runs again, as it does when the job of a case was lost after the checks: the recovery job, which runs every 10 seconds, queues it. When nothing can be said, the step stores `{}`, the case shows `null`, and it is not asked again. A step that fails on every attempt also ends with `{}`.
+### The model
+
+With `EXPLANATION_BY_MODEL=true` (off by default), the local model (`MODEL_NAME`) is asked to write the text of a case that code has a text for. It is told only what code writes from the findings, one finished sentence a line: each fact, followed by its policy code and sections in square brackets, and, when K6 is the only reason, the sentence with the difference, which has no brackets. No field of the document is sent as it was read: no name, item, order number, CNPJ or case number.
+
+The model is asked to copy every fact sentence, in order and without the brackets, and to end with one sentence of the rule, with the policy and sections of the last fact that has them. So, unlike the text of code, its text names one policy only. With four facts or more that makes more than four sentences, so the guard refuses the text and the one of code is shown.
+
+The model's text is shown, with `source` `model` and the passages of the text of code, only when the guard proves it. In every other case the text of code is shown:
+
+- the guard refuses it: the call's status is `refused by the guard:` with the codes, and the refused text is neither stored nor logged;
+- the model server is off, or the connection is lost;
+- the answer is cut, does not match its schema, or the model did not get the whole prompt;
+- the call takes more than 120 seconds;
+- with `MODEL_MODE=recorded`, there is no recorded answer.
+
+Each text that is stored has the call that made it in `model_call`, with the step `explanation`. A call whose text is not stored, because the case was decided, the results changed or another worker stored first, leaves no row. The command that records the answers is in [DATA.md](DATA.md).
+
+### Storing
+
+The step `explain` stores the text in `run.explanation`, after the checks and the route are committed. It makes the text with no lock on the case and no open transaction, so a slow model holds up no decision. It then locks the case and stores the text only if the case still waits, has no text yet and has the same findings; with other findings, the text is made again. The text is not part of the fingerprint of what a person saw, so a text that arrives late refuses no decision. When a result or a finding of the checks of the run changes, the stored text is dropped (SQL `NULL`: not asked for these results). The step then runs again, as it does when the job of a case was lost after the checks: the recovery job, which runs every 10 seconds, queues it. When nothing can be said, the step stores `{}`, the case shows `null`, and it is not asked again. A step that fails on every attempt also ends with `{}`.
 
 The guard refuses "R$ 0,00" and a percent of 0,00%, so a zero amount and a percent that rounds to zero are left out. A total of zero is said as "o total da nota é nulo".
 
