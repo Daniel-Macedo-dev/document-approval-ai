@@ -11,6 +11,7 @@ from app.explanation.guard import refusals
 from app.reading import ReadingCall
 from app.reading.answer import ask
 from app.schemas.cases import CaseCheck, Explanation
+from app.statuses import CheckOutcome
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,9 @@ def by_model(
     text = answer.text.replace("\x00", "").strip()  # the database cannot hold a NUL
     if heard is not None:
         heard.append(text)
-    if broken := refusals(text, checks, coded.passages):
+    # Proved against what the model was told: not what a check that passed holds
+    failed = [check for check in checks if check.result != CheckOutcome.pass_]
+    if broken := refusals(text, failed, coded.passages):
         call.status = f"refused by the guard: {', '.join(broken)}"
         logger.warning("%s: %s", STEP, call.status)  # never the refused text
         return coded, call

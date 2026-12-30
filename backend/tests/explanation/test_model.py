@@ -111,6 +111,24 @@ def test_a_text_that_the_guard_refuses_is_neither_shown_nor_logged(
         assert text not in caplog.text
 
 
+def test_a_section_that_only_a_passed_check_holds_is_not_cited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_model(monkeypatch, PROVED.replace("seção 3.2", "seção 2.2"))
+    (finding,) = CHECKS[0].findings
+    held = finding.model_copy(
+        update={"passage": passage("POL-07", "2.2", "O total é a soma das linhas.")}
+    )
+    passed = CaseCheck(rule=Rule.K3, result=CheckOutcome.pass_, findings=[held])
+    checks = [passed, k6()]
+    coded = told_by_code(checks)
+
+    told, call = model.by_model(checks, coded)
+
+    assert told == coded
+    assert "false_citation" in call.status
+
+
 def test_a_nul_character_never_reaches_the_database(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

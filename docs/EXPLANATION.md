@@ -56,7 +56,7 @@ With `EXPLANATION_BY_MODEL=true` (off by default), the local model (`MODEL_NAME`
 
 The model is asked to copy every fact sentence, in order and without the brackets, and to end with one sentence of the rule, with the policy and sections of the last fact that has them. So, unlike the text of code, its text names one policy only. With four facts or more that makes more than four sentences, so the guard refuses the text and the one of code is shown.
 
-The model's text is shown, with `source` `model` and the passages of the text of code, only when the guard proves it. In every other case the text of code is shown:
+The model's text is shown, with `source` `model` and the passages of the text of code, only when the guard proves it against the findings of the checks that did not pass, which are the ones the model is told of. In every other case the text of code is shown:
 
 - the guard refuses it: the call's status is `refused by the guard:` with the codes, and the refused text is neither stored nor logged;
 - the model server is off, or the connection is lost;
