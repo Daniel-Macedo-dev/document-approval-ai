@@ -161,7 +161,7 @@ The migration that makes the user sets its password. A later change of `APP_DB_P
 
 ### API
 
-All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}`, `GET /cases/{id}/history`, `POST /cases/{id}/decisions`, `GET /policy-limits` and `PUT /policy-limits` are built. An upload is checked before it is kept ([Files that are refused](#files-that-are-refused)), and a sender gets only their own file, `not_found` for the others. The rest answer 501 `not_implemented` to who may call them. Money leaves the API as text with two decimals.
+All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and the web client is generated from them. `POST /documents`, `GET /documents/{id}/file`, `GET /cases`, `GET /cases/{id}`, `GET /cases/{id}/history`, `POST /cases/{id}/decisions`, `PUT /cases/{id}/sheet-columns`, `GET /policy-limits` and `PUT /policy-limits` are built. An upload is checked before it is kept ([Files that are refused](#files-that-are-refused)), and a sender gets only their own file, `not_found` for the others. The rest answer 501 `not_implemented` to who may call them. Money leaves the API as text with two decimals.
 
 | Route | Who | Request | Answer |
 |---|---|---|---|
@@ -171,7 +171,7 @@ All addresses are under `/api/v1`. The shapes are in `backend/app/schemas`, and 
 | `GET /documents/{id}/file` | all | | the file |
 | `POST /cases/{id}/decisions` | reviewer, approver | `action`, `reason` (required for all but `approve`), `seen_fingerprint` | the case |
 | `GET /cases/{id}/history` | all | | a list, oldest first: `at`, `person`, `actor`, `event`, `from`, `to`, `action`, `reason` |
-| `PUT /cases/{id}/sheet-columns` | reviewer | `columns`, `seen_fingerprint`; later only on a delivery sheet in `waiting_review` | the case |
+| `PUT /cases/{id}/sheet-columns` | reviewer | `columns`, `seen_fingerprint`; only on a delivery sheet in `waiting_review` ([columns](#columns-of-a-delivery-sheet)) | the case |
 | `GET /metrics` | administrator, reviewer, approver | | `period`, `cases` by status, `model_calls` (`total`, `by_step`, `by_day`), `evaluations` |
 | `GET /policy-limits` | administrator | | a list of `code`, `value`, `passage` |
 | `PUT /policy-limits` | administrator | `code`, `value`, `sentence` (the new policy text, which contains the value) | `code`, `value`, `passage` |
@@ -273,7 +273,11 @@ No quantity of a delivery sheet counts before a person has confirmed where its c
 - Not confirmed: the check gets no line, so K4 is `cannot_check` and the case goes to `waiting_review`. The stored lines stay those that code proposed. An approved sheet like this is a case with an unknown quantity, not one with none.
 - `sheet_columns` shows the confirmed columns with `confirmed` true, else the proposal of code with `confirmed` false, else null.
 
-Nothing in the product confirms columns yet: `PUT /cases/{id}/sheet-columns` is not built, so a layout row comes only from tests. The reader does not read the supplier's tax number of a sheet, so the supplier of an uploaded sheet is found by the name that the model gives: the name must stand in a cell of the sheet, and exactly one supplier of the ERP must have it, compared without case, accents and repeated spaces. Otherwise the sheet has no supplier. With `MODEL_MODE=recorded` there is no recorded answer for a sheet, so the reading of one that needs the name is a `model_error`, with no supplier.
+A reviewer confirms the columns with `PUT /cases/{id}/sheet-columns`. For now only the columns that code proposes can be confirmed, exactly as proposed. The match is saved and the checks run again, so the case takes its new route: it stays in `waiting_review` when another check holds it, and goes to `waiting_approval` when all pass. When the ERP does not answer, or the new results cannot be made or saved, only the match is saved, and the case keeps its status and its old findings.
+
+A refused request saves no match. It answers `not_found` for an unknown case; `wrong_status` for another type of document, another status or a layout that is already confirmed; `data_changed` for an old `seen_fingerprint`; and `not_allowed` for someone who is not a reviewer, a sheet with no known supplier, a header with no fingerprint, other columns than the proposal or no proposal. A sheet with no known supplier can only be sent back or rejected.
+
+The reader does not read the supplier's tax number of a sheet, so the supplier of an uploaded sheet is found by the name that the model gives: the name must stand in a cell of the sheet, and exactly one supplier of the ERP must have it, compared without case, accents and repeated spaces. Otherwise the sheet has no supplier. With `MODEL_MODE=recorded` there is no recorded answer for a sheet, so the reading of one that needs the name is a `model_error`, with no supplier.
 
 ### Settings
 
