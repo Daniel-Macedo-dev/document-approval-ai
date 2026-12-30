@@ -163,6 +163,7 @@
     "passed": "Todas as conferências passaram. Aguarda aprovação.",
     "posted": "Lançado no contas a pagar.",
     "posting": "Aprovado, em lançamento no contas a pagar.",
+    "priceNotKept": "O preço tem mais casas decimais ou é maior do que o sistema consegue guardar, então uma pessoa precisa olhar",
     "reading_error": "Não foi possível ler o arquivo, e ele aguarda uma pessoa.",
     "rejected": "Rejeitado.",
     "sent_back": "Devolvido ao remetente.",

@@ -162,6 +162,7 @@
     "passed": "All checks passed. Waiting for approval.",
     "posted": "Posted to accounts payable.",
     "posting": "Approved, being posted to accounts payable.",
+    "priceNotKept": "The price has more decimals or is larger than the system can keep, so a person must look",
     "reading_error": "The file could not be read, and it waits for a person.",
     "rejected": "Rejected.",
     "sent_back": "Sent back to the sender.",
