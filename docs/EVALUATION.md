@@ -8,7 +8,7 @@ From the repository root:
 bash scripts/check.sh evals
 ```
 
-It scores the saved model answers of the documents against their truth files, and what the checks of the product do with those readings. It calls no model and its container has no network. It exits with 0 only when no line is missed, there is no problem and the result is the [accepted one](#the-accepted-result), and with 1 otherwise. It runs [Inspect AI](https://inspect.aisi.org.uk/) with one sample for each document and a scorer that compares by code.
+It scores the saved model answers of the documents against their truth files, and what the checks of the product do with those readings. It calls no model and its container has no network. It exits with 0 only when no line is missed, there is no problem and the result agrees with the [accepted one](#the-accepted-result), and with 1 otherwise. It runs [Inspect AI](https://inspect.aisi.org.uk/) with one sample for each document and a scorer that compares by code.
 
 ## The pass lines
 
@@ -74,7 +74,7 @@ A saved answer that was cut or does not match the schema is a normal reading wit
 
 ## The accepted result
 
-[`evals/accepted.json`](../evals/accepted.json) is the last accepted result: a byte for byte copy of a `result.json`, committed. After it writes the result, the command compares the two. **Any difference fails**, also when the new numbers are better or every pass line is met: a change of what is measured is always seen and accepted by a person. A file that is missing or cannot be read fails too, and so does one that was edited or reformatted by hand.
+[`evals/accepted.json`](../evals/accepted.json) is the last accepted result: a byte for byte copy of a `result.json`, committed. After it writes the result, the command compares the two. **Every difference fails, except in the two fingerprints of the code**, also when the new numbers are better or every pass line is met: a change of a count, a status, a named miss or a problem is always seen and accepted by a person. A file that is missing or cannot be read fails too, and so does one that was reformatted, that was edited by hand anywhere but in those two fingerprints, or that lacks one of them.
 
 Each difference is printed on one line, with its path in the result and both values, so that it names the changed part, the worse line and the document:
 
@@ -82,20 +82,22 @@ Each difference is printed on one line, with its path in the result and both val
 not the accepted result: kinds.invoice.lines.critical_fields.right: 178 -> 177
 ```
 
-The fingerprints are SHA-256 digests of what a result comes from, so that a change is named even when no number moves:
+The fingerprints are SHA-256 digests of what a result comes from:
 
-| Fingerprint | Of what |
-|---|---|
-| `prompts` | the rules, the question, the prompt version and the schema of the answer |
-| `model` | the model name and its options |
-| `reading_code` | `backend/app/reading` and `backend/app/truth.py` |
-| `check_code` | `backend/app/checks`, `flow/facts.py`, `flow/store.py`, `statuses.py` and `initial_data.py` |
-| `policy_text` | `docs/policies` |
-| `documents` | one for each document of `arrival.json` and each invoice (its PDF or workbook and its truth file), and one for each file of `data/reference` |
+| Fingerprint | Of what | Compared |
+|---|---|---|
+| `prompts` | the rules, the question, the prompt version and the schema of the answer | yes |
+| `model` | the model name and its options | yes |
+| `reading_code` | `backend/app/reading` and `backend/app/truth.py` | no |
+| `check_code` | `backend/app/checks`, `flow/facts.py`, `flow/store.py`, `statuses.py` and `initial_data.py` | no |
+| `policy_text` | `docs/policies` | yes |
+| `documents` | one for each document of `arrival.json` and each invoice (its PDF or workbook and its truth file), and one for each file of `data/reference` | yes |
 
-A digest of files covers their names and contents, so a renamed, added or removed file changes it.
+A digest of files covers their names and contents, so a renamed, added or removed file changes it. A compared fingerprint that differs is named and the command fails, even when no number moves.
 
-To accept a new result:
+The two fingerprints of the code are in the result for information only. A change of code that makes the score worse shows in the numbers, and Git already names a change of code. The limit: **a change of code that moves no number on the measured documents passes**, although it can read or check another document differently. In `accepted.json` these two are those of the accepted run, so they can be older than the code.
+
+A change of code that moves no number needs no new accepted result. To accept a new result:
 
 1. run `bash scripts/check.sh evals`;
 2. read the differences that it prints, and make sure that each one is expected;

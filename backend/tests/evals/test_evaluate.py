@@ -710,12 +710,23 @@ def test_with_no_accepted_file_the_run_fails_and_writes_none(
     assert not gate.ACCEPTED.exists()
 
 
+def write_as_the_command(path: Path, result: dict[str, Any]) -> None:
+    text = json.dumps(result, sort_keys=True, indent=2, ensure_ascii=False)
+    path.write_bytes(f"{text}\n".encode())
+
+
 def rewrite(path: Path, change: int) -> None:
     """Changes a number of an accepted result, keeping how the command writes it."""
     result = json.loads(path.read_bytes())
     result["kinds"]["invoice"]["lines"]["critical_fields"]["right"] += change
-    text = json.dumps(result, sort_keys=True, indent=2, ensure_ascii=False)
-    path.write_bytes(f"{text}\n".encode())
+    write_as_the_command(path, result)
+
+
+def drop(path: Path, part: str) -> None:
+    """Takes a fingerprint out of an accepted result."""
+    result = json.loads(path.read_bytes())
+    del result["fingerprints"][part]
+    write_as_the_command(path, result)
 
 
 def reformat(path: Path) -> None:
@@ -734,6 +745,15 @@ RIGHT = "kinds.invoice.lines.critical_fields.right: "
         (
             lambda path: path.write_bytes(b"{"),
             "accepted.json is missing or unreadable (JSONDecodeError)",
+        ),
+        # Not compared, but it has to be there
+        (
+            lambda path: drop(path, "reading_code"),
+            "fingerprints.reading_code: missing -> ",
+        ),
+        (
+            lambda path: drop(path, "check_code"),
+            "fingerprints.check_code: missing -> ",
         ),
     ],
 )
@@ -787,18 +807,52 @@ def test_another_prompt_or_model_option_is_named(
     assert f"{NOT_ACCEPTED}fingerprints.{part}: " in printed
 
 
+def copy_repository(
+    command: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Path:
+    """Takes the fingerprints of the code and the policies from a copy of them."""
+    repository = tmp_path / "repository"
+    for folder in ("backend/app", "docs/policies"):
+        shutil.copytree(ROOT / folder, repository / folder)
+    monkeypatch.setattr(command, "ROOT", repository)
+    return repository
+
+
+def add_a_line(path: Path) -> None:
+    with path.open("ab") as file:
+        file.write(b"\n")
+
+
+@pytest.mark.parametrize("name", ["POL-01.md", "POL-99.md"])  # the second is new
+def test_a_changed_file_is_named_by_its_part(
+    gate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+) -> None:
+    repository = copy_repository(gate, monkeypatch, tmp_path)
+    take(gate, monkeypatch, tmp_path, *FIVE)
+    accept(gate, tmp_path)
+    add_a_line(repository / "docs" / "policies" / name)
+
+    code, printed = again(gate, tmp_path, capsys)
+
+    assert code == 1
+    assert f"{NOT_ACCEPTED}fingerprints.policy_text: " in printed
+    assert printed.count(NOT_ACCEPTED) == 1
+
+
 @pytest.mark.parametrize(
     ("path", "part"),
     [
-        ("docs/policies/POL-01.md", "policy_text"),
-        ("docs/policies/POL-99.md", "policy_text"),  # a new file
         ("backend/app/reading/values.py", "reading_code"),
         ("backend/app/truth.py", "reading_code"),
         ("backend/app/checks/k3.py", "check_code"),
         ("backend/app/statuses.py", "check_code"),
     ],
 )
-def test_a_changed_file_is_named_by_its_part(
+def test_a_change_of_code_that_moves_no_number_passes(
     gate: ModuleType,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -806,20 +860,40 @@ def test_a_changed_file_is_named_by_its_part(
     path: str,
     part: str,
 ) -> None:
-    repository = tmp_path / "repository"
-    for folder in ("backend/app", "docs/policies"):
-        shutil.copytree(ROOT / folder, repository / folder)
-    monkeypatch.setattr(gate, "ROOT", repository)
+    repository = copy_repository(gate, monkeypatch, tmp_path)
     take(gate, monkeypatch, tmp_path, *FIVE)
     accept(gate, tmp_path)
-    with (repository / path).open("ab") as file:
-        file.write(b"\n")
+    add_a_line(repository / path)
+
+    code, printed = again(gate, tmp_path, capsys)
+
+    assert code == 0
+    assert NOT_ACCEPTED not in printed
+    # The result still says which code it comes from
+    result = json.loads((tmp_path / "again" / "result.json").read_bytes())
+    accepted = json.loads(gate.ACCEPTED.read_bytes())
+    assert result["fingerprints"][part] != accepted["fingerprints"][part]
+
+
+def test_a_number_is_named_without_the_code_that_changed(
+    gate: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repository = copy_repository(gate, monkeypatch, tmp_path)
+    take(gate, monkeypatch, tmp_path, *FIVE)
+    accept(gate, tmp_path)
+    add_a_line(repository / "backend" / "app" / "reading" / "values.py")
+    add_a_line(repository / "backend" / "app" / "checks" / "k3.py")
+    rewrite(gate.ACCEPTED, 1)
 
     code, printed = again(gate, tmp_path, capsys)
 
     assert code == 1
-    assert f"{NOT_ACCEPTED}fingerprints.{part}: " in printed
+    assert f"{NOT_ACCEPTED}{RIGHT}" in printed
     assert printed.count(NOT_ACCEPTED) == 1
+    assert "fingerprints." not in printed
 
 
 def test_exchanged_and_copied_documents_are_named(

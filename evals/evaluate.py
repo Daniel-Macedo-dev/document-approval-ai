@@ -49,6 +49,9 @@ FILES = {
     ),
     "policy_text": ("docs/policies/*.md",),
 }
+# In the result for information, and not compared with the accepted one: a worse
+# score shows in the numbers, and Git already names a change of code
+NOT_COMPARED = ("reading_code", "check_code")
 ABSENT = object()  # a key that only one of two results has
 # The marks of a pass line. Any other key, such as a misspelled one, is a mistake
 MARKS = {"at_least_percent", "at_least", "at_most", "at_most_percent"}
@@ -409,16 +412,26 @@ def differences(old: Any, new: Any, path: str = "") -> list[str]:
     return [f"{path}: {before} -> {after}"]
 
 
+def serialized(result: dict[str, Any]) -> bytes:
+    text = json.dumps(result, sort_keys=True, indent=2, ensure_ascii=False)
+    return f"{text}\n".encode()
+
+
 def unaccepted(written: bytes) -> list[str]:
-    """Why the result just written is not the accepted one, byte for byte."""
+    """Why the result just written is not the accepted one. It is compared byte for
+    byte, with the accepted file's digests of the code in the place of its own."""
     try:
         accepted = ACCEPTED.read_bytes()
-        if accepted == written:
-            return []
         old = json.loads(accepted)
     except (OSError, ValueError) as error:
         return [f"accepted.json is missing or unreadable ({type(error).__name__})"]
-    found = differences(old, json.loads(written))
+    new = json.loads(written)
+    theirs = old.get("fingerprints") if isinstance(old, dict) else None
+    if isinstance(theirs, dict):  # a digest that it lacks stays, and is a difference
+        new["fingerprints"] |= {k: theirs[k] for k in NOT_COMPARED if k in theirs}
+    if accepted == serialized(new):
+        return []
+    found = differences(old, new)
     return found or ["accepted.json is not byte for byte what the command writes"]
 
 
@@ -455,8 +468,7 @@ def main(argv: list[str]) -> int:
             return 1
 
     result = report(documents, outcomes)
-    text = json.dumps(result, sort_keys=True, indent=2, ensure_ascii=False)
-    written = f"{text}\n".encode()
+    written = serialized(result)
     temporary.write_bytes(written)
     os.replace(temporary, result_file)
     code = summarize(result)
