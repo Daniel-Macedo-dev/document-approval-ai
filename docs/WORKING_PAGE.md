@@ -207,7 +207,7 @@ The codes of the refusal shape are `not_allowed`, `above_limit`, `own_document`,
 
 ### Files that are refused
 
-The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. The worker reads a sheet by code, with no model, under [the columns that must be confirmed](#columns-of-a-delivery-sheet).
+The type of a file is decided by its content, never by its name or by the content type of the request. An `invoice`, a `contract` and an `amendment` must be a PDF; a `delivery_sheet` must be an xlsx. The worker reads a sheet by code. The model is asked only for a supplier name that code leaves missing, never for a quantity, and never when the columns are given. No quantity counts before [the columns are confirmed](#columns-of-a-delivery-sheet).
 
 A refused file is answered 403 `unsafe_file`. It makes no case and it is not stored. An upload that the database cannot record, such as one whose account was deleted meanwhile, is answered 403 `not_allowed`, also with no case and no new file. `detail` of `unsafe_file` is one of:
 
@@ -273,7 +273,7 @@ No quantity of a delivery sheet counts before a person has confirmed where its c
 - Not confirmed: the check gets no line, so K4 is `cannot_check` and the case goes to `waiting_review`. The stored lines stay those that code proposed. An approved sheet like this is a case with an unknown quantity, not one with none.
 - `sheet_columns` shows the confirmed columns with `confirmed` true, else the proposal of code with `confirmed` false, else null.
 
-Nothing in the product confirms columns yet: `PUT /cases/{id}/sheet-columns` is not built, so a layout row comes only from tests. The reader does not read the supplier's name or tax number of a sheet yet, so an uploaded sheet has no supplier.
+Nothing in the product confirms columns yet: `PUT /cases/{id}/sheet-columns` is not built, so a layout row comes only from tests. The reader does not read the supplier's tax number of a sheet, so the supplier of an uploaded sheet is found by the name that the model gives: the name must stand in a cell of the sheet, and exactly one supplier of the ERP must have it, compared without case, accents and repeated spaces. Otherwise the sheet has no supplier. With `MODEL_MODE=recorded` there is no recorded answer for a sheet, so the reading of one that needs the name is a `model_error`, with no supplier.
 
 ### Settings
 
