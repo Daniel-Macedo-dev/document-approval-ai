@@ -1,4 +1,3 @@
-# ruff: noqa: ARG001  (the arguments of the routes not built yet are the contract)
 import uuid
 from functools import partial
 from typing import Annotated
@@ -8,10 +7,11 @@ from fastapi.exceptions import RequestValidationError
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep, TokenDep, get_current_user, read_user
-from app.api.refusal import REFUSALS, RefusalRoute, Refused, not_built
+from app.api.refusal import REFUSALS, RefusalRoute, Refused
 from app.api.routes.history import read_case_history
 from app.decisions.approve import decide
 from app.decisions.rules import only_sent_by, visible
+from app.flow.confirm import confirm
 from app.flow.tasks import queue_case
 from app.flow.view import case_row, case_view, checks_of, supplier_names, with_erp
 from app.models import Document, User, WorkCase
@@ -123,9 +123,18 @@ router.add_api_route("/{id}/history", read_case_history, methods=["GET"])
 
 
 @router.put("/{id}/sheet-columns")
-def update_sheet_columns(id: uuid.UUID, body: SheetColumnsUpdate) -> Case:
+def update_sheet_columns(
+    id: uuid.UUID,
+    body: SheetColumnsUpdate,
+    session: SessionDep,
+    user: CurrentUser,
+    token: TokenDep,
+) -> Case:
     """
     Say where the lines of a sheet are. Later: only the reviewer, and only for a
     delivery sheet in waiting_review.
     """
-    not_built()
+    if refused := confirm(session, partial(read_user, session, token), id, body):
+        raise Refused(*refused)
+    queue_case(id)  # if this is lost, the periodic job queues it
+    return with_erp(case_view(session, session.get_one(WorkCase, id), user))

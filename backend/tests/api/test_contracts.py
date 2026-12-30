@@ -37,25 +37,14 @@ BUILT_ROUTES = {
     ("get", f"{API}/cases/{{id}}"),
     ("get", f"{API}/cases/{{id}}/history"),
     ("post", f"{API}/cases/{{id}}/decisions"),
+    ("put", f"{API}/cases/{{id}}/sheet-columns"),
 }
 # A valid request for every route that is not built yet
 SAMPLES: dict[tuple[str, str], dict[str, Any]] = {
-    ("put", f"{API}/cases/{{id}}/sheet-columns"): {
-        "json": {
-            "columns": {
-                "item": "A",
-                "description": "B",
-                "quantity": "C",
-                "header_rows": [1],
-            },
-            "seen_fingerprint": "abc",
-        }
-    },
     ("get", f"{API}/metrics"): {},
 }
 # Who may call each of them
 CALLERS: dict[tuple[str, str], tuple[Role, ...]] = {
-    ("put", f"{API}/cases/{{id}}/sheet-columns"): (Role.reviewer,),
     ("get", f"{API}/metrics"): (Role.reviewer, Role.approver, Role.administrator),
 }
 
