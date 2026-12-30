@@ -1,7 +1,8 @@
 """A delivery sheet, read by code from columns already named or proposed by code.
 
-A value always comes from its cell: no formula is run. Only the supplier name may be
-asked of a model (`sheet_name.py`). A hidden tab, row or column is hidden text and
+A value always comes from its cell: no formula is run. Only the supplier name, the
+sheet number, the order number and the delivery date may be asked of a model, when code
+leaves them missing (`sheet_name.py`). A hidden tab, row or column is hidden text and
 never a source.
 """
 
@@ -463,19 +464,21 @@ async def read_sheet(content: bytes, columns: SheetColumns | None = None) -> Rea
     """Raises ColumnNotFound for columns or header rows that the sheet does not have.
 
     Without `columns`, those that `read_header` proposes are read, after the
-    fields above the table; a proposal never raises. A supplier name that code then
-    leaves missing is asked of the model.
+    fields above the table; a proposal never raises. Those of these fields that code
+    then leaves missing are asked of the model, in one call.
 
     Bytes that are no workbook raise nothing: the status of the reading says it.
     """
     picked: list[tuple[Tab, int]] = []  # filled only when code proposes
     reading = await asyncio.to_thread(_read, content, columns, picked)
-    if not any(
-        field.name == "supplier_name" and field.state == FieldState.missing
+    asked = [  # of the fields above the table: with `columns` given there is none
+        field.name
         for field in reading.fields
-    ):
+        if field.state == FieldState.missing and not field.name.startswith("lines.")
+    ]
+    if not asked:
         return reading
     # Imported here: `safety.py` loads this module in a process with no settings
-    from app.reading.sheet_name import read_supplier_name
+    from app.reading.sheet_name import read_missing
 
-    return await read_supplier_name(reading, *picked[0])
+    return await read_missing(reading, asked, *picked[0])
