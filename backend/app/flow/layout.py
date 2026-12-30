@@ -44,7 +44,12 @@ def _confirmed(known: Layouts, fingerprint: str, supplier: str) -> SheetColumns 
     if header is None or not header.header_fingerprint:
         return None
     columns = known.get((supplier, header.header_fingerprint))
-    return None if columns is None else SheetColumns.model_validate(columns)
+    if columns is None or header.columns is None:
+        return None
+    # The letters of the layout. The rows are of this file: its header may stand
+    # elsewhere, and the stored rows would then drop its first lines
+    rows = header.columns.header_rows
+    return SheetColumns.model_validate(columns | {"header_rows": rows})
 
 
 async def confirmed_reading(
