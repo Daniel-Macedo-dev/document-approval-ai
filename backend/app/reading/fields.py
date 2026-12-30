@@ -115,6 +115,16 @@ def _rows(text: Text, lines: list[Line]) -> list[Row | None]:
             ),
             default=None,
         )
+        if anchor:  # its block reaches down to the last line of its description
+            low = text.lowest_baseline(anchor) - 0.5 * anchor.size
+            longer = [
+                p
+                for p in found["description"]
+                if _beside(p, anchor, text)
+                and text.lowest_baseline(p) < low
+                and "\t" not in text.text[slice(*p.span)]
+            ]
+            anchor = min(longer, key=text.lowest_baseline, default=anchor)
         anchors.append(anchor)
         last = anchor or last
     rows: list[Row | None] = []
@@ -425,36 +435,63 @@ def _heads_quantity(word: Word) -> bool:
     return re.sub(r"[^a-z]", "", word.text.lower()) in _QUANTITY_HEADS
 
 
-def _quantity_headers(row: Row, text: Text) -> list[float]:
+def _parts(word: Word) -> list[Word]:
+    """Two column names printed as one word, "CFOPQtde", as two words."""
+    if not _heads_quantity(word):
+        for at in range(len(word.chars) - 3, 2, -1):
+            parts = [Word(word.page, word.chars[:at]), Word(word.page, word.chars[at:])]
+            if word.chars[at].text[0].isupper() and any(map(_heads_quantity, parts)):
+                return parts
+    return [word]
+
+
+def _quantity_headers(row: Row, titles: list[Word]) -> list[float]:
     """The baselines of the headers of a quantity column over a line."""
     return [
         word.chars[0].y
-        for word in _near(row.anchor, text.words)
+        for word in _near(row.anchor, titles)
         if _heads_quantity(word)
         and word.chars[0].y > row.anchor.y + 0.5 * row.anchor.size
     ]
 
 
-def _under_quantity(place: Place, row: Row, text: Text) -> bool:
+def _under_quantity(place: Place, row: Row, text: Text, titles: list[Word]) -> bool:
     """Whether the column header over a place is that of the quantity. Also true
     on a page that shows no such header over the line."""
-    if not (over := _quantity_headers(row, text)):
+    if not (over := _quantity_headers(row, titles)):
         return True
     level = min(over)  # the header line, each of its words a column of its own
     line = [
         [word]
-        for word in text.words
+        for word in titles
         if abs(word.chars[0].y - level) <= 0.5 * place.size
         and not word.text.startswith("(")
     ]
-    head = _above(place, line, inf)  # one word, in a header of one word or more
-    return any(
-        head and head[0] in cell and any(map(_heads_quantity, cell))
-        for cell in text.cells
-    )
+    # one word, in a header of one word or more
+    if not (head := _above(place, line, inf)):
+        return False
+    cells = ([part for word in cell for part in _parts(word)] for cell in text.cells)
+    cell = next((cell for cell in cells if head[0] in cell), [])
+    if not (named := [word for word in cell if _heads_quantity(word)]):
+        return False
+    if head[0] in named:
+        return True
+    # A word left of that of the quantity names another column
+    if head[0].chars[0].box[0] < named[0].chars[0].box[0]:
+        return False
+    # One to its right may go on with it, but not over two numbers of the row
+    left, right = cell[0].chars[0].box[0], cell[-1].chars[-1].box[2]
+    under = [
+        word
+        for word in _start_numbers(row, text)
+        if word.chars[0].box[0] < right and word.chars[-1].box[2] > left
+    ]
+    return len(under) < 2
 
 
-def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
+def _line_places(
+    line: Line, row: Row | None, text: Text, titles: list[Word]
+) -> dict[str, Place]:
     """The place of each value of a line in its row, without those in doubt."""
     places = {
         name: [
@@ -480,22 +517,28 @@ def _line_places(line: Line, row: Row | None, text: Text) -> dict[str, Place]:
     if row:
         for n in _COLUMNS:
             places[n] = [p for p in places[n] if _beside(p, row.anchor, text)]
+    # A row number, a tax code or a size stands under another header: when some
+    # places of the quantity are under its own, only those count
+    under = [
+        p for p in places["quantity"] if row and _under_quantity(p, row, text, titles)
+    ]
+    places["quantity"] = under or places["quantity"]
     chosen = _columns(places)
-    # A row number, a tax code or a size stands under another header. Looked at
-    # after the order of the columns, which every place of the quantity tells on
-    if row and (qty := chosen.get("quantity")) and not _under_quantity(qty, row, text):
-        del chosen["quantity"]
+    # With none under it, looked at after the order of the columns, which every
+    # place of the quantity tells on
+    if not under and chosen.pop("quantity", None) is not None:
         places["quantity"] = []
-    misread = quantities and not places["quantity"]
     chosen |= {n: places[n][0] for n in ("item", "description") if places[n]}
     numbers = _start_numbers(row, text) if row else []
-    # With the quantity taken from the description, the model may be one column
-    # off: then a number is left over between its unit price and its line total
-    if misread and (price := chosen.get("unit_price")):
+    # With no quantity in its place, taken from the description or unknown on an
+    # item of more lines, the model may be one column off: then a number is left
+    # over between its unit price and its line total
+    deep = row and text.lowest_baseline(row.anchor) < row.anchor.y - row.anchor.size / 2
+    if not places["quantity"] and (price := chosen.get("unit_price")):
         total = chosen.get("line_total")
-        if total is None or any(
-            price.boxes[0][2] < word.chars[0].box[0] < total.x for word in numbers
-        ):
+        end = total.x if total else inf
+        spare = any(price.boxes[0][2] < word.chars[0].box[0] < end for word in numbers)
+        if (spare and (quantities or deep)) or (quantities and not total):
             del chosen["unit_price"]
     # A description that runs over a wide gap took the next cell with it, and
     # then quantity and unit price may be read one column off
@@ -529,12 +572,16 @@ def _covers(place: Place, word: Word) -> bool:
 
 
 def _left_over(
-    line: Line, row: Row | None, chosen: dict[str, Place], text: Text
+    line: Line,
+    row: Row | None,
+    chosen: dict[str, Place],
+    text: Text,
+    titles: list[Word],
 ) -> bool:
     """Whether the row of a table prints a number that no value of its line took,
     which may be one that the answer leaves out. Not so when a number that the
     answer does give is not printed there."""
-    if not row or not _quantity_headers(row, text):
+    if not row or not _quantity_headers(row, titles):
         return False
     if not all(
         any(_beside(p, row.anchor, text) for p in text.find(line[n], amount=True))
@@ -557,6 +604,18 @@ def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
         for line in answer.lines
     ]
     rows = _rows(text, lines)
+    described = [
+        place
+        for line, row in zip(lines, rows, strict=True)
+        for place in text.find(line["description"])
+        if row and row.holds(place, 1.5)
+    ]
+    titles = [  # the words that may name a column: none of a description
+        part
+        for word in text.words
+        if not any(_covers(place, word) for place in described)
+        for part in _parts(word)
+    ]
     lists = {"due_date": answer.due_dates, "order_number": answer.order_numbers}
     header: Line = {}
     settled: dict[str, Place | None] = {}  # places the answer alone does not give
@@ -581,8 +640,8 @@ def locate(answer: InvoiceAnswer, text: Text) -> list[ReadField]:
         for name, printed in header.items()
     ]
     for number, (line, row) in enumerate(zip(lines, rows, strict=True), start=1):
-        chosen = _line_places(line, row, text)
-        more = _left_over(line, row, chosen, text)
+        chosen = _line_places(line, row, text, titles)
+        more = _left_over(line, row, chosen, text, titles)
         fields += [
             _field(
                 f"lines.{number}.{n}", line[n], chosen.get(n), more and n in _COLUMNS

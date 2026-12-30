@@ -2027,6 +2027,163 @@ def test_a_due_date_that_the_answer_leaves_out_is_unclear(
     assert fields(reading)["due_date"].value is None
 
 
+def price_between(numbers_y: float) -> list[Write | Box]:
+    """An item of two lines, its price centred between them and its other numbers
+    at `numbers_y`, and the next item close under it."""
+    return [
+        *cells_at(656, (40, "DG-05"), (110, "Desengraxante")),
+        *cells_at(644, (110, "industrial 5 L")),
+        *cells_at(numbers_y, (300, "40")),
+        *cells_at(650, (390, "74,50")),
+        *cells_at(numbers_y, (480, "2.980,00")),
+        *cells_at(632, (40, "SL-18"), (110, "Solvente"), (300, "5")),
+        *cells_at(632, (390, "212,00"), (480, "1.060,00")),
+    ]
+
+
+BETWEEN = {"item": "DG-05", "description": "Desengraxante industrial 5 L"}
+
+
+# The other numbers beside the first line, centred, and beside the second
+@pytest.mark.parametrize("numbers_y", [656, 650, 644])
+def test_a_number_left_of_a_centred_price_is_not_the_unit_price(
+    model: FakeModel, numbers_y: float
+) -> None:
+    row = {"quantity": None, "unit_price": "40", "line_total": "2.980,00"}
+    model.reply = answer(lines=[BETWEEN | row])
+
+    reading = read(make_pdf(price_between(numbers_y)))
+
+    assert line_states(reading, "unit_price", "line_total") == ["unclear", "found"]
+
+
+def test_a_centred_price_is_found_and_so_is_the_next_item(model: FakeModel) -> None:
+    first = {"quantity": "40", "unit_price": "74,50", "line_total": "2.980,00"}
+    second = {
+        "item": "SL-18",
+        "description": "Solvente",
+        "quantity": "5",
+        "unit_price": "212,00",
+        "line_total": "1.060,00",
+    }
+    model.reply = answer(lines=[BETWEEN | first, second])
+
+    reading = read(make_pdf(price_between(650)))
+
+    names = (f"lines.{number}.{n}" for number in (1, 2) for n in NUMBERS)
+    assert state_of(reading, *names) == [FieldState.found] * 6
+
+
+def close_item(apart: float) -> list[Write | Box]:
+    """An item with its code and numbers level with the first of its two lines."""
+    return [
+        *cells_at(656, (40, "P-204"), (110, "Flange usinada")),
+        *cells_at(656 - apart, (110, "modelo pesado")),
+        *cells_at(656, *ROW),
+    ]
+
+
+FIRST_LEVEL = {"item": "P-204", "description": "Flange usinada modelo pesado", **RIGHT}
+
+
+@pytest.mark.parametrize("apart", [10, 9])
+@pytest.mark.parametrize("price", ["18,9000", "122,47"])
+def test_two_prices_in_the_block_of_an_item_are_not_found(
+    model: FakeModel, apart: float, price: str
+) -> None:
+    page = [*close_item(apart), *cells_at(656 - apart, (390, "122,47"))]
+    model.reply = answer(lines=[FIRST_LEVEL | {"unit_price": price}])
+
+    assert line_states(read(make_pdf(page)), "unit_price") == [FieldState.unclear]
+
+
+@pytest.mark.parametrize("apart", [10, 9])
+def test_one_price_in_the_block_of_an_item_is_found(
+    model: FakeModel, apart: float
+) -> None:
+    following = ((40, "AR-10"), (110, "Arruela lisa"), (300, "1.200"))
+    page = [
+        *close_item(apart),
+        *cells_at(644 - apart, *following, (390, "0,50"), (480, "600,00")),
+    ]
+    model.reply = answer(lines=[FIRST_LEVEL, line(2)[1]])
+
+    reading = read(make_pdf(page))
+
+    names = (f"lines.{number}.{n}" for number in (1, 2) for n in NUMBERS)
+    assert state_of(reading, *names) == [FieldState.found] * 6
+
+
+# The other name left and right of that of the quantity, apart and as one word
+@pytest.mark.parametrize(
+    ("head", "quantity_x", "code_x"),
+    [
+        ("CFOP Qtde", 295, 262),
+        ("CFOPQtde", 295, 262),
+        ("Qtde CFOP", 262, 286),
+        ("QtdeCFOP", 262, 286),
+    ],
+)
+@pytest.mark.parametrize(("given", "state"), [("36", "found"), ("5102", "unclear")])
+def test_a_number_under_a_name_close_to_the_quantity_is_no_quantity(
+    model: FakeModel, head: str, quantity_x: int, code_x: int, given: str, state: str
+) -> None:
+    page = [
+        *cells_at(700, (40, "Codigo"), (110, "Descricao"), (260, head)),
+        *cells_at(700, (390, "Unitario"), (480, "Total")),
+        *cells_at(680, (40, "P-204"), (110, "Flange")),
+        *cells_at(680, *sorted([(quantity_x, "36"), (code_x, "5102")])),
+        *cells_at(680, (390, "18,90"), (480, "680,40")),
+    ]
+    row = {"item": "P-204", "description": "Flange", "quantity": given}
+    model.reply = answer(lines=[row | {"unit_price": "18,90", "line_total": "680,40"}])
+
+    assert line_states(read(make_pdf(page)), "quantity") == [state]
+
+
+@pytest.mark.parametrize("word", ["quantidade", "qtd", "quant.", "medida"])
+def test_a_word_of_a_description_heads_no_column(model: FakeModel, word: str) -> None:
+    columns = (40, 110, 300, 390, 480)
+    rows = [
+        (700, ("Codigo", "Descricao", "Qtde", "Unitario", "Total")),
+        (680, ("P-204", f"Kit {word} variada", "36", "18,90", "680,40")),
+        (660, ("AR-10", "Arruela lisa", "12", "0,50", "6,00")),
+    ]
+    page = [
+        item
+        for y, cells in rows
+        for item in cells_at(y, *zip(columns, cells, strict=True))
+    ]
+    names = ("item", "description", *NUMBERS)
+    model.reply = answer(
+        lines=[dict(zip(names, cells, strict=True)) for _, cells in rows[1:]]
+    )
+
+    reading = read(make_pdf(page))
+
+    wanted = (f"lines.{number}.{n}" for number in (1, 2) for n in NUMBERS)
+    assert state_of(reading, *wanted) == [FieldState.found] * 6
+
+
+@pytest.mark.parametrize(
+    ("quantity", "price", "total"), [("1", "1", "1,00"), ("3", "2,00", "6,00")]
+)
+def test_a_quantity_that_the_row_number_repeats_is_found(
+    model: FakeModel, quantity: str, price: str, total: str
+) -> None:
+    columns = (10, 40, 110, 300, 390, 480)
+    heads = ("Item", "Codigo", "Descricao", "Qtde", "Unitario", "Total")
+    cells = ("1", "P-204", "Flange", quantity, price, total)
+    page = [
+        *cells_at(700, *zip(columns, heads, strict=True)),
+        *cells_at(680, *zip(columns, cells, strict=True)),
+    ]
+    row = {"item": "P-204", "description": "Flange", "quantity": quantity}
+    model.reply = answer(lines=[row | {"unit_price": price, "line_total": total}])
+
+    assert line_states(read(make_pdf(page)), *NUMBERS) == [FieldState.found] * 3
+
+
 # A label that has its value, and one that waits for the amount
 @pytest.mark.parametrize(
     ("label", "field"),
