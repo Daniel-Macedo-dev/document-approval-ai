@@ -8,6 +8,13 @@ import { decimal, percent, reais, useMissingName } from "./values"
 export function useReason() {
   const { t, i18n } = useTranslation("document")
   return (check: CaseCheck, finding: CaseFinding) => {
+    // Not a value read badly: only a price that cannot be kept comes with it
+    if (
+      finding.reason === "data_unclear" &&
+      finding.found.unit_price !== undefined
+    ) {
+      return t("why.priceNotKept")
+    }
     const key = `codes:reason.${finding.reason}`
     if (i18n.exists(key)) return t(key)
     // A part that could not be checked did not fail, even in a fail
