@@ -5,6 +5,19 @@
     "passed_other": "{{count}} checks passed",
     "title": "Checks"
   },
+  "columns": {
+    "confirm": "Confirm columns",
+    "confirmed": "Confirmed columns: code {{item}}, description {{description}}, quantity {{quantity}}.",
+    "confirming": "Confirming…",
+    "none": "no column",
+    "noQuantity": "The quantity column was not found. The sheet can be sent back or passed on with a reason.",
+    "noSupplier": "These columns cannot be confirmed because the supplier of the sheet is not known. The sheet can be sent back or rejected.",
+    "notAllowed": "These columns cannot be confirmed. Send the sheet back or pass it on with a reason.",
+    "proposed_one": "Proposed, not confirmed yet. Column titles read in row {{rows}}.",
+    "proposed_other": "Proposed, not confirmed yet. Column titles read in rows {{rows}}.",
+    "title": "Columns of this sheet",
+    "wrong": "A sheet with a wrong column is sent back with a reason."
+  },
   "contract": {
     "amendment": "amendment {{number}}",
     "clause": "clause {{clause}}",

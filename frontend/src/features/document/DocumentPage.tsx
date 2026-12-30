@@ -237,7 +237,12 @@ function CaseView({
     setSelection(checkSelection(check, data.fields))
   const isSheet = data.document.type === "delivery_sheet"
   const sheet = isSheet && (
-    <Sheet data={data} selection={selection} onSelect={setSelection} />
+    <Sheet
+      data={data}
+      fresh={load.fresh}
+      selection={selection}
+      onSelect={setSelection}
+    />
   )
 
   return (

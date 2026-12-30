@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { SheetColumns } from "./SheetColumns"
 import { fieldSelection, markedNames, type Selection } from "./selection"
 import { lineOf, ReadValue, StateMark, useFieldName } from "./values"
 
@@ -69,10 +70,12 @@ function Heading({ id, name }: { id: string; name: string }) {
 /** In place of the paper of a delivery sheet: the lines read, and their cells. */
 export function Sheet({
   data,
+  fresh,
   selection,
   onSelect,
 }: {
   data: Case
+  fresh: boolean
   selection?: Selection
   onSelect: (selection: Selection) => void
 }) {
@@ -143,6 +146,9 @@ export function Sheet({
           </div>
         ))}
       </dl>
+      {data.sheet_columns && (
+        <SheetColumns data={data} columns={data.sheet_columns} fresh={fresh} />
+      )}
       {lines.length ? (
         <Table aria-labelledby="sheet-title">
           <TableHeader>

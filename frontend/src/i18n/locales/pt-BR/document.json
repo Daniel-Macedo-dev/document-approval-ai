@@ -6,6 +6,20 @@
     "passed_other": "{{count}} conferências aprovadas",
     "title": "Conferências"
   },
+  "columns": {
+    "confirm": "Confirmar colunas",
+    "confirmed": "Colunas confirmadas: código {{item}}, descrição {{description}}, quantidade {{quantity}}.",
+    "confirming": "Confirmando…",
+    "none": "sem coluna",
+    "noQuantity": "A coluna da quantidade não foi encontrada. A planilha pode ser devolvida ou encaminhada com um motivo.",
+    "noSupplier": "Não é possível confirmar estas colunas porque o fornecedor da planilha não é conhecido. A planilha pode ser devolvida ou rejeitada.",
+    "notAllowed": "Estas colunas não podem ser confirmadas. Devolva a planilha ou encaminhe-a com um motivo.",
+    "proposed_one": "Proposta ainda não confirmada. Títulos das colunas lidos na linha {{rows}}.",
+    "proposed_many": "Proposta ainda não confirmada. Títulos das colunas lidos nas linhas {{rows}}.",
+    "proposed_other": "Proposta ainda não confirmada. Títulos das colunas lidos nas linhas {{rows}}.",
+    "title": "Colunas desta planilha",
+    "wrong": "Uma planilha com coluna errada é devolvida com um motivo."
+  },
   "contract": {
     "amendment": "aditivo {{number}}",
     "clause": "cláusula {{clause}}",

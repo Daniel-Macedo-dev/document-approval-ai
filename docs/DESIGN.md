@@ -79,6 +79,9 @@ A sheet is not a PDF, so the lines that were read stand where the paper would, w
 - A selected value or check marks its cells with the same bar and fill. The table scrolls to the first one; below 1024px the page does.
 - A value that was not read well is shown as printed, with its state.
 - The fields read keep only the header of the sheet.
+- Above the lines, "Columns of this sheet" says which letter was taken for code, description and quantity, as a proposal; once confirmed it is one line with no button. No letter can be typed: a sheet with a wrong column is sent back.
+- Only a reviewer confirms, once, a waiting sheet with a known supplier and a quantity column. The button is outline, so the decision bar keeps the one filled button.
+- What became of the press is said under the button, with an icon, and stays when the button goes.
 
 ## Decision
 

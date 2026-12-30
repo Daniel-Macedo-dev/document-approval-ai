@@ -2,7 +2,17 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
 import type { Case, Reason } from "../src/client"
-import { answers, paper812, paper819, serve, sheets } from "./answers/cases"
+import {
+  answers,
+  columnsConfirmed,
+  paper812,
+  paper819,
+  serve,
+  serveColumns,
+  sheets,
+  toConfirm,
+} from "./answers/cases"
+import { serveUser } from "./answers/upload"
 import { expectMarks } from "./utils/marks"
 
 const open = async (page: Page, answer: Case) => {
@@ -530,6 +540,116 @@ test("A delivery sheet marks the cells of a check, and gives its file only when 
   const before = await lines.textContent()
   await page.reload()
   await expect(lines).toHaveText(before!)
+})
+
+const columnsOf = (page: Page) =>
+  page.getByRole("region", { name: "Colunas desta planilha" })
+
+test("A reviewer confirms the columns with one request, however often pressed", async ({
+  page,
+}) => {
+  const now = { answer: toConfirm }
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const sent = await serveColumns(page, now, async (route) => {
+    await held
+    now.answer = columnsConfirmed
+    await route.fulfill({ json: now.answer })
+  })
+  await serveUser(page, "reviewer")
+  // Not "open", whose fixed answer would hide the one that changes
+  await page.goto(`/cases/${toConfirm.id}`)
+
+  const columns = columnsOf(page)
+  const confirm = columns.getByRole("button", { name: "Confirmar colunas" })
+  await expect(confirm).toBeVisible()
+  const { violations } = await new AxeBuilder({ page })
+    .include('section[aria-label="Colunas desta planilha"]')
+    .analyze()
+  expect(
+    violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`),
+  ).toEqual([])
+
+  await confirm.focus()
+  await page.keyboard.press("Enter")
+  await page.keyboard.press("Enter")
+  await expect(
+    columns.getByRole("button", { name: "Confirmando…" }),
+  ).toBeDisabled()
+  release()
+
+  await expect(columns.getByText(/^Colunas confirmadas/)).toHaveText(
+    "Colunas confirmadas: código A, descrição B, quantidade C.",
+  )
+  await expect(columns.getByText(/^Colunas confirmadas/)).toBeFocused()
+  await expect(columns.getByRole("button")).toHaveCount(0)
+  expect(sent).toEqual([
+    {
+      columns: {
+        item: "A",
+        description: "B",
+        quantity: "C",
+        header_rows: [9],
+      },
+      seen_fingerprint: "seen-1",
+    },
+  ])
+})
+
+test("The second of two reviewers sees the confirmed columns and the refusal", async ({
+  page,
+}) => {
+  const now = { answer: toConfirm }
+  const sent = await serveColumns(page, now, (route) => {
+    now.answer = columnsConfirmed
+    return route.fulfill({
+      status: 403,
+      json: { code: "data_changed", detail: "Invented" },
+    })
+  })
+  await serveUser(page, "reviewer")
+  await page.goto(`/cases/${toConfirm.id}`)
+
+  const columns = columnsOf(page)
+  await columns.getByRole("button", { name: "Confirmar colunas" }).dblclick()
+
+  await expect(columns.getByText(/^Colunas confirmadas/)).toBeVisible()
+  // The refusal, and nothing that claims it worked
+  await expect(columns.getByRole("alert")).toHaveText(
+    "Os dados mudaram. Confira os novos valores",
+  )
+  await expect(columns.getByRole("alert")).toBeFocused()
+  await expect(columns.getByRole("button")).toHaveCount(0)
+  expect(sent).toHaveLength(1)
+})
+
+test("A sender, or a sheet with no quantity column, gets no button to confirm", async ({
+  page,
+}) => {
+  await serveUser(page, "sender")
+  await open(page, sheets.waiting)
+  // The role has arrived: a button for it would be there
+  await expect(page.getByTestId("user-menu")).toContainText("Ana Exemplo")
+
+  const columns = columnsOf(page)
+  await expect(columns.locator("dd")).toHaveText(["A", "B", "C"])
+  await expect(columns.getByRole("button")).toHaveCount(0)
+
+  // Its reviewer, when no quantity column was found
+  await serveUser(page, "reviewer")
+  await open(page, {
+    ...toConfirm,
+    sheet_columns: { ...toConfirm.sheet_columns!, quantity: null },
+  })
+  await expect(page.getByTestId("user-menu")).toContainText("Ana Exemplo")
+  await expect(columns).toContainText(
+    "A coluna da quantidade não foi encontrada.",
+  )
+  await expect(columns.getByRole("button")).toHaveCount(0)
 })
 
 test("The blocked invoice has no serious accessibility violation", async ({
