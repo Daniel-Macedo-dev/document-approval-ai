@@ -23,7 +23,7 @@ from openpyxl.comments import Comment
 from openpyxl.workbook import Workbook
 
 from app.core.config import settings
-from app.reading import safety
+from app.reading import safety, sheet
 from app.statuses import DocumentType
 
 INVOICE = DocumentType.invoice
@@ -629,10 +629,13 @@ def listed_as(
 ZEROS = {"compress_size": 0, "file_size": 0, "CRC": 0}
 
 
-def junk_after_stream() -> bytes:
-    """A packed size that counts bytes after the end of the packed data."""
+def packed_true(flush: int = zlib.Z_FINISH, after: bytes = b"") -> bytes:
+    """A workbook with one more part, listed as the packed form of `true`.
+
+    Its size and checksum are true: only the packed stream can be wrong.
+    """
     squeeze = zlib.compressobj(wbits=-zlib.MAX_WBITS)
-    data = squeeze.compress(b"true") + squeeze.flush() + b"junk"
+    data = squeeze.compress(b"true") + squeeze.flush(flush) + after
     listed = {
         "compress_type": zipfile.ZIP_DEFLATED,
         "file_size": 4,
@@ -660,6 +663,102 @@ def main_type(value: str) -> bytes:
     """A workbook whose main part is said to be of this content type."""
     types = parts_of(workbook())[TYPES]
     return with_parts({TYPES: changed(types, f"{SHEETML}sheet.main+xml", value)})
+
+
+def without(content: bytes, part: str) -> bytes:
+    parts = parts_of(content)
+    del parts[part]
+    return package(parts)
+
+
+def replaced(content: bytes, part: str, data: bytes) -> bytes:
+    parts = parts_of(content)
+    assert part in parts
+    return package(parts | {part: data})
+
+
+def typed(types: bytes, part: str, content_type: str) -> bytes:
+    """The part of the types, with one more `Override`."""
+    added = f'<Override PartName="/{part}" ContentType="{content_type}"/></Types>'
+    return changed(types, "</Types>", added)
+
+
+def related(relations: bytes, kind: str, part: str) -> bytes:
+    """A list of relations, with one more to this part."""
+    added = f'<Relationship Id="rId99" Type="{OFFICE}/{kind}" Target="/{part}"/>'
+    return changed(relations, "</Relationships>", f"{added}</Relationships>")
+
+
+def missing_drawing() -> bytes:
+    kind = "application/vnd.openxmlformats-officedocument.drawing+xml"
+    types = parts_of(workbook())[TYPES]
+    return with_parts({TYPES: typed(types, "xl/drawings/drawing2.xml", kind)})
+
+
+def missing_printer_settings() -> bytes:
+    """The first tab has printer settings that the file lacks."""
+    part = "xl/printerSettings/printerSettings1.bin"
+    types = typed(parts_of(workbook())[TYPES], part, f"{SHEETML}printerSettings")
+    space = "http://schemas.openxmlformats.org/package/2006/relationships"
+    empty = f'<Relationships xmlns="{space}"></Relationships>'.encode()
+    relations = related(empty, "printerSettings", part)
+    return with_parts({TYPES: types, "xl/worksheets/_rels/sheet1.xml.rels": relations})
+
+
+def stale_tab() -> bytes:
+    """A type and a relation of a tab that is not there, and that no tab names."""
+    parts, part = parts_of(workbook()), "xl/worksheets/sheet9.xml"
+    types = typed(parts[TYPES], part, f"{SHEETML}worksheet+xml")
+    relations = related(parts[BOOK_RELS], "worksheet", part)
+    return with_parts({TYPES: types, BOOK_RELS: relations})
+
+
+def without_book() -> bytes:
+    """Neither the workbook that the root names nor its type."""
+    parts = parts_of(workbook())
+    del parts[BOOK]
+    parts[TYPES] = removed(parts[TYPES], r'<Override[^>]*"/xl/workbook\.xml"[^>]*/>')
+    return package(parts)
+
+
+def one_part_for_two_tabs() -> bytes:
+    """Two tabs on one part, and nothing left of the part of the second one."""
+    parts = parts_of(with_tabs(lambda tabs: tabs[1].set(ID, tabs[0].get(ID, ""))))
+    del parts["xl/worksheets/sheet2.xml"]
+    parts[TYPES] = removed(parts[TYPES], r'<Override[^>]*sheet2\.xml"[^>]*/>')
+    parts[BOOK_RELS] = removed(
+        parts[BOOK_RELS], r'<Relationship [^>]*sheet2\.xml"[^>]*/>'
+    )
+    return package(parts)
+
+
+def default_typed_beside_a_decoy() -> bytes:
+    """A main part typed by `Default`, with another where openpyxl would look."""
+    parts = parts_of(workbook(2))
+    types = removed(parts[TYPES], r'<Override[^>]*"/xl/workbook\.xml"[^>]*/>')
+    parts[TYPES] = changed(types, '"application/xml"', f'"{SHEETML}sheet.main+xml"')
+    parts["xl/book.xml"] = parts[BOOK]
+    parts["xl/_rels/book.xml.rels"] = parts[BOOK_RELS]
+    parts[ROOT_RELS] = changed(parts[ROOT_RELS], BOOK, "xl/book.xml")
+    return package(parts)
+
+
+def twice(part: str, pattern: str) -> bytes:
+    """A workbook whose part holds two times the element that fits the pattern."""
+    data = parts_of(workbook())[part]
+    again, count = re.subn(pattern.encode(), rb"\g<0>\g<0>", data)
+    assert count == 1
+    return with_parts({part: again})
+
+
+def after_junk() -> bytes:
+    """A workbook with bytes before its first part, and places that count them."""
+    buffer = io.BytesIO()
+    buffer.write(b"PK\x03\x04junk")
+    with zipfile.ZipFile(buffer, "w") as made:
+        for name, data in parts_of(workbook()).items():
+            made.writestr(name, data)
+    return buffer.getvalue()
 
 
 def rich_workbook() -> bytes:
@@ -716,6 +815,12 @@ def rich_workbook() -> bytes:
         pytest.param(
             lambda: extra_named(EXTRA, EXTRA, b"x"), 1, id="same-name-in-extra"
         ),
+        pytest.param(
+            lambda: without(workbook(2), "xl/theme/theme1.xml"), 2, id="no-theme"
+        ),
+        pytest.param(missing_drawing, 1, id="no-drawing"),
+        pytest.param(missing_printer_settings, 1, id="no-printer-settings"),
+        pytest.param(stale_tab, 1, id="stale-tab"),
     ],
 )
 def test_an_ordinary_workbook_is_accepted(
@@ -770,7 +875,42 @@ def test_an_ordinary_workbook_is_accepted(
             ),
             id="packed-size-short",
         ),
-        pytest.param(junk_after_stream, id="packed-size-long"),
+        pytest.param(lambda: packed_true(after=b"junk"), id="packed-size-long"),
+        pytest.param(lambda: packed_true(zlib.Z_SYNC_FLUSH), id="stream-never-ends"),
+        pytest.param(
+            lambda: listed_as(zipfile.ZIP_DEFLATED, b"held", {"CRC": 0}),
+            id="false-checksum-of-a-part-nobody-reads",
+        ),
+        pytest.param(after_junk, id="bytes-before-the-first-part"),
+        pytest.param(
+            lambda: replaced(workbook(), FIRST_TAB, b"<nothing/>"), id="tab-no-sheet"
+        ),
+        pytest.param(
+            lambda: replaced(
+                workbook(),
+                FIRST_TAB,
+                b'<worksheet xmlns="urn:other"><sheetData><row r="1">'
+                b'<c r="A1"><v>1</v></c></row></sheetData></worksheet>',
+            ),
+            id="tab-of-another-namespace",
+        ),
+        pytest.param(
+            lambda: replaced(
+                rich_workbook(), "xl/chartsheets/sheet1.xml", b"<nothing/>"
+            ),
+            id="chart-tab-no-sheet",
+        ),
+        pytest.param(without_book, id="workbook-missing"),
+        pytest.param(one_part_for_two_tabs, id="one-part-and-no-other"),
+        pytest.param(default_typed_beside_a_decoy, id="default-type-beside-a-decoy"),
+        pytest.param(
+            lambda: twice(BOOK_RELS, r'<Relationship [^>]*theme1\.xml"[^>]*/>'),
+            id="relation-id-twice",
+        ),
+        pytest.param(
+            lambda: twice(TYPES, r'<Override[^>]*theme1\.xml"[^>]*/>'),
+            id="override-twice",
+        ),
         pytest.param(
             lambda: extra_named(TYPES, "xl/other.xml", macro_types()),
             id="one-name-hidden-by-extra",
@@ -785,6 +925,16 @@ def test_a_workbook_that_lies_about_its_parts_is_damaged(
     build: Callable[[], bytes],
 ) -> None:
     assert refusal(build(), SHEET) == "damaged"
+
+
+def test_a_reader_that_leaves_a_tab_out_refuses_the_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = sheet._tabs
+    monkeypatch.setattr(sheet, "_tabs", lambda content: real(content)[:-1])
+
+    with pytest.raises(safety.Unsafe, match="damaged"):
+        safety.opened(workbook(2), SHEET, settings.UPLOAD_MAX_PAGES)
 
 
 @pytest.mark.parametrize(
