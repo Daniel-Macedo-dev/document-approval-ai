@@ -131,8 +131,8 @@ def update_sheet_columns(
     token: TokenDep,
 ) -> Case:
     """
-    Say where the lines of a sheet are. Later: only the reviewer, and only for a
-    delivery sheet in waiting_review.
+    Confirm, as the reviewer, the proposed columns of a delivery sheet that waits
+    for review, and run its checks again.
     """
     if refused := confirm(session, partial(read_user, session, token), id, body):
         raise Refused(*refused)
