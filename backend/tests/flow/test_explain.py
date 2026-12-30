@@ -1,10 +1,11 @@
 """The step that stores why a case waits, after its route."""
 
+import json
 import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from typing import NoReturn
+from typing import Any, NoReturn
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,13 +22,14 @@ from tests.flow import test_approve as approval
 from tests.flow.story import (
     Person,
     Readings,
+    a_pdf,
     reading_of,
     recover,
     run_jobs,
     sql,
 )
 from tests.flow.test_approve import failed, for_review, refused
-from tests.flow.test_decide import PAUSED, graph_of, order_total
+from tests.flow.test_decide import PAUSED, graph_of, jobs_of, order_total
 
 # The same queue, files, contracts and people as the tests of an approval
 libraries, clean = approval.libraries, approval.clean
@@ -40,6 +42,12 @@ TEXT = (
     "Vale a POL-07, seção 3.2: uma pessoa precisa decidir."
 )
 NO_TEXT = "SELECT explanation IS NULL FROM run"
+STORED = "SELECT explanation FROM run"
+# What is said of a case that K7 stopped, with the section of its rule
+SAME = (
+    "Outro documento parece ser o mesmo. "
+    "Vale a POL-06, seção {}: uma pessoa precisa decidir."
+)
 
 
 def above_the_order(sender: Person, readings: Readings) -> str:
@@ -107,8 +115,12 @@ def test_a_reason_with_no_sentence_leaves_the_case_without_a_text(
     }
     assert made == [None]  # the step ran
     assert case["explanation"] is None
-    assert sql(NO_TEXT) == [(True,)]
+    assert sql(STORED) == [({},)]  # asked, and nothing can be said
     assert graph_of(case_id) == PAUSED
+
+    recover()
+
+    assert jobs_of(case_id) == []  # it is not asked again
 
 
 @pytest.mark.usefixtures("erp")
@@ -264,6 +276,161 @@ def test_a_refused_decision_drops_the_text_of_the_older_amounts(
     assert refused(answer) == "data_changed"
     assert carla.case(case_id)["explanation"] is None
     assert sql(NO_TEXT) == [(True,)]
+
+    recover()  # the refusal queued no job
+    run_jobs()
+
+    assert carla.case(case_id)["explanation"]["text"] == (
+        "A soma cobrada no pedido é de R$ 5.900,00, acima do máximo de R$ 4.080,00. "
+        "A diferença para o total do pedido, de R$ 4.000,00, é de R$ 1.900,00 "
+        "(47,50%). Vale a POL-07, seção 3.2: uma pessoa precisa decidir."
+    )
+    assert graph_of(case_id) == PAUSED
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_waiting_case_whose_job_was_lost_gets_its_text(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = graph.explain
+    monkeypatch.setattr(graph, "explain", killed)
+    order_total(5000)
+    case_id = readings.send(ana, reading_of("inv-12"))
+    run_jobs()
+    monkeypatch.setattr(graph, "explain", real)
+    sql("DELETE FROM procrastinate_jobs")
+    # An old failed job is no reason to give up a case that has its route
+    sql(
+        "INSERT INTO procrastinate_jobs (queue_name, task_name, lock, status)"
+        " VALUES ('default', 'process_case', :id, 'failed')",
+        id=case_id,
+    )
+
+    recover()
+    assert jobs_of(case_id) == ["failed", "todo"]
+    run_jobs()
+
+    case = ana.case(case_id)
+    assert case["explanation"]["text"] == TEXT
+    assert failed(case) == {"K6": "total_above_tolerance"}
+    assert graph_of(case_id) == PAUSED
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_step_that_always_raises_stops_being_tried(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(graph, "explain", killed)
+    order_total(5000)
+    case_id = readings.send(ana, reading_of("inv-12"))
+    for _ in range(6):  # the first run of its job and the five retries
+        sql("UPDATE procrastinate_jobs SET scheduled_at = NULL")
+        run_jobs()
+
+    assert sql(STORED) == [({},)]
+    assert graph_of(case_id) == PAUSED
+    assert jobs_of(case_id) == ["failed"]
+    recover()
+    assert jobs_of(case_id) == ["failed"]  # and no new one
+    case = ana.case(case_id)
+    assert (case["status"], case["explanation"]) == ("waiting_review", None)
+    assert failed(case) == {"K6": "total_above_tolerance"}
+
+
+def k7_passage(case: dict[str, Any]) -> dict[str, Any]:
+    (k7,) = [check for check in case["checks"] if check["rule"] == "K7"]
+    (finding,) = k7["findings"]
+    passage: dict[str, Any] = finding["passage"]
+    return passage
+
+
+@pytest.mark.usefixtures("erp")
+def test_the_text_tells_a_sender_nothing_of_the_case_of_another(
+    readings: Readings, ana: Person, client: TestClient
+) -> None:
+    dora = Person(client, Role.sender)
+    first = readings.send(dora, reading_of("inv-12"))
+    run_jobs()
+    sql("UPDATE work_case SET status = 'rejected' WHERE id = :id", id=first)
+
+    case_id = for_review(ana, readings, reading_of("inv-12"))
+
+    case = ana.case(case_id)
+    assert failed(case) == {"K7": "same_number"}
+    passage = k7_passage(case)
+    assert passage["section"] == "2.2"
+    assert case["explanation"] == {
+        "text": SAME.format("2.2"),
+        "source": "code",
+        "passages": [passage],
+    }
+    told = json.dumps(case["explanation"])
+    for hidden in (first, "000819", "rejected"):
+        assert hidden not in told
+    # The stored text is the one of everybody, though the finding cites section 3.2
+    seen = Person(client, Role.reviewer).case(case_id)
+    assert k7_passage(seen)["section"] == "3.2"
+    assert seen["explanation"] == case["explanation"]
+
+
+@pytest.mark.usefixtures("erp")
+def test_the_same_file_again_does_not_tell_that_it_was_sent_back(
+    readings: Readings, ana: Person, client: TestClient
+) -> None:
+    dora = Person(client, Role.sender)
+    content = a_pdf()
+    readings.by_content[content] = reading_of("inv-12")
+    first = dora.upload(content).json()["case_id"]
+    run_jobs()
+    sql("UPDATE work_case SET status = 'sent_back' WHERE id = :id", id=first)
+
+    case_id = ana.upload(content).json()["case_id"]
+    run_jobs()
+
+    case = ana.case(case_id)
+    assert failed(case) == {"K7": "same_file"}
+    passage = k7_passage(case)
+    assert passage["section"] == "2.1"
+    assert case["explanation"] == {
+        "text": SAME.format("2.1"),
+        "source": "code",
+        "passages": [passage],
+    }
+    seen = Person(client, Role.reviewer).case(case_id)
+    assert k7_passage(seen)["section"] == "3.1"
+    assert seen["explanation"] == case["explanation"]
+
+
+@pytest.mark.usefixtures("erp")
+def test_a_second_run_keeps_the_one_text_of_a_duplicate(
+    readings: Readings, ana: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = readings.send(ana, reading_of("inv-12"))
+    run_jobs()
+    # Rejected, so that it counts for K7 and not in the sums of K4 and K6
+    sql("UPDATE work_case SET status = 'rejected' WHERE id = :id", id=first)
+    made = counted_texts(monkeypatch)
+    real = graph.explain_step
+
+    def cut_after_its_commit(state: graph.State) -> None:
+        real(state)
+        raise RuntimeError("cut off after its commit")
+
+    monkeypatch.setattr(graph, "explain_step", cut_after_its_commit)
+    case_id = readings.send(ana, reading_of("inv-12"))
+    run_jobs()  # the job is to be tried again, in a moment
+    monkeypatch.setattr(graph, "explain_step", real)
+    assert graph_of(case_id) == (0, ("explain",))
+    before = ana.case(case_id)
+
+    sql("UPDATE procrastinate_jobs SET scheduled_at = NULL")  # not in 10 seconds
+    run_jobs()
+
+    after = ana.case(case_id)
+    assert graph_of(case_id) == PAUSED
+    assert len(made) == 1
+    assert before["explanation"]["text"] == SAME.format("2.2")
+    assert after["explanation"] == before["explanation"]
 
 
 @pytest.mark.usefixtures("erp")

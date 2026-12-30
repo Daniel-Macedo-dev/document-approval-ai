@@ -34,7 +34,7 @@ from app.explanation import explain
 from app.flow import erp
 from app.flow.facts import gather
 from app.flow.store import record_checks, run_checks, save_reading, stored_reading
-from app.flow.view import case_checks
+from app.flow.view import case_checks, for_every_reader
 from app.models import Document, Run, WorkCase, get_datetime_utc
 from app.reading import Reading
 from app.statuses import CaseStatus, DocumentType, RunStatus, change_status
@@ -118,10 +118,11 @@ def explain_step(state: State) -> None:
         run = session.get_one(Run, case.current_run_id)
         if run.explanation is not None:
             return
-        if explanation := explain(case_checks(session, run.id)):
-            run.explanation = explanation.model_dump(mode="json")
-            session.add(run)
-            session.commit()
+        explanation = explain(for_every_reader(session, case_checks(session, run.id)))
+        # {} says that nothing can be said; NULL, that these results were not asked
+        run.explanation = explanation.model_dump(mode="json") if explanation else {}
+        session.add(run)
+        session.commit()
 
 
 def wait(state: State) -> None:
@@ -233,6 +234,9 @@ async def advance(case_id: uuid.UUID, *, retry_erp: bool = False) -> None:
     async with AsyncPostgresSaver.from_conn_string(settings.LIBPQ_URL) as saver:
         graph = build(saver, retry_erp=retry_erp)
         snapshot = await graph.aget_state(config)
+        # New results or a lost job leave no text, also when no step is left to run
+        if status in WAITING:
+            await asyncio.to_thread(explain_step, {"case_id": str(case_id)})
         if snapshot.interrupts and not approved and status not in TURNED_DOWN:
             return  # it waits for a person
         step: State | None = None  # None: run the step that was cut off again
