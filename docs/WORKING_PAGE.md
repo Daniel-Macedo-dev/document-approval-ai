@@ -143,7 +143,21 @@ The limits of the record:
 
 - The password hash is never recorded, so a change of password alone leaves no line.
 - A `TRUNCATE` leaves no line.
-- The application still connects as the owner of the database, so whoever has that access can change or delete the record. A separate database user is planned.
+- Whoever logs in as the owner of the database can still change or delete the record, or switch it off.
+
+### Database users
+
+The API and the worker log in as `approval_app`, with the password of `APP_DB_PASSWORD`. Only the `prestart` service logs in as the owner of the database (`postgres`, `POSTGRES_PASSWORD`): it runs the migrations, makes the tables of the job queue and of the graph checkpoints, and stores the first data and the vectors of the policy passages.
+
+`approval_app` owns nothing. It reads, inserts, updates and deletes rows of the application's tables, also of those that the owner makes later, except:
+
+- `activity`: it only reads. The database's trigger writes the lines.
+- `transaction`: it reads and inserts, and the database gives each new row the id of the transaction that writes it, so no row can name the author of a later change. It still says who the author of its own transaction is.
+- `alembic_version`: it only reads.
+
+It cannot empty a table with `TRUNCATE`, change or drop a table, function or trigger, or switch a trigger off.
+
+The migration that makes the user sets its password. A later change of `APP_DB_PASSWORD` does not change it: the owner has to run `ALTER ROLE approval_app PASSWORD`.
 
 ### API
 
@@ -221,7 +235,7 @@ A document with dense text can reach the time limit before the page limit, and i
 
 ### ERP tools
 
-The ERP has its own database server (`erp-db`) and user, which the application's database user cannot reach. Its MCP server (`erp`, streamable HTTP at `/mcp`) is the only way in. The API starts without it. Its tables are in [erp/schema.sql](../erp/schema.sql). Money and quantities are text; dates are `YYYY-MM-DD`. The tools answer from tables filled with `data/reference`. The client `app/flow/erp.py` raises `ErpUnavailable` when the ERP does not answer in time or a tool answers with an error.
+The ERP has its own database server (`erp-db`) and user, which the application's database users cannot reach. Its MCP server (`erp`, streamable HTTP at `/mcp`) is the only way in. The API starts without it. Its tables are in [erp/schema.sql](../erp/schema.sql). Money and quantities are text; dates are `YYYY-MM-DD`. The tools answer from tables filled with `data/reference`. The client `app/flow/erp.py` raises `ErpUnavailable` when the ERP does not answer in time or a tool answers with an error.
 
 | Tool | Answer |
 |---|---|
@@ -243,11 +257,11 @@ A `write_key` that already exists returns the same payable with `created` false,
 - `app/flow/facts.py` gathers the `Facts` of a stored case. `app/flow/store.py` stores a reading and its check results as one run of the case, and gives the case its route. A check of the type that did not run is not a `pass`.
 - `app/flow/graph.py` moves a case from `received` to `waiting_approval` or `waiting_review` and waits there. After a `reject` or a `send_back` the graph ends. The approval of a contract or an amendment writes its `contract_term` rows in the transaction of the decision, so they exist once; an approved delivery sheet needs no row, as K4 counts its case. After an approval the graph moves an invoice to `posting`, writes one payable (weekend due dates are paid on Monday) and moves it to `posted`; if the ERP already holds another payable under that write key (other amount, payment date or order number), the worker logs an error and the case stays `posting`. The status of the case, not the last checkpoint, says where a run starts. The `worker` service runs it as a Procrastinate job, one at a time per case. A periodic job queues again the jobs of a dead worker and those running for over 30 minutes, and queues a job for a case that has none and is `received`, `reading`, `checking`, `posting` or an `approved` invoice, and for one that is `rejected` or `sent_back`, or an `approved` contract, amendment or delivery sheet, until its graph has ended. So a write that the ERP did not answer is tried again, with the same key and data, until it succeeds. Before an approval, a failed job is retried five times, 10 seconds apart (an ERP that does not answer is a failure too), and then the case goes to `waiting_review`, with every check `cannot_check` unless only the ERP was away. An approved case never goes back to a person. Successful jobs are removed.
 - `bash scripts/check.sh flow` kills workers in the middle of these steps, on real database and ERP containers (`backend/tests/kill`).
-- `app/flow/setup.py` makes the tables of the job queue and of the graph checkpoints at every start, after the migrations.
+- `app/flow/setup.py` makes the tables of the job queue and of the graph checkpoints at every start, after the migrations, as the owner of the database.
 
 ### Settings
 
-`ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model: the answers and the vectors of the policy search come from `data/recordings`) and `FILES_DIR` (a volume for the API and the worker). See `.env.example`.
+`APP_DB_PASSWORD` (see "Database users"), `ERP_URL`, `ERP_READ_KEY`, `ERP_WRITE_KEY`, `ERP_DB_PASSWORD`, `BUYER_CNPJ`, `OLLAMA_URL`, `MODEL_NAME`, `MODEL_MODE` (`live`, or `recorded`, the default, which never calls a model: the answers and the vectors of the policy search come from `data/recordings`) and `FILES_DIR` (a volume for the API and the worker). See `.env.example`.
 
 ### Truth file
 
