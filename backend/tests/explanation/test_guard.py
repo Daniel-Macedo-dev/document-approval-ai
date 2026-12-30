@@ -148,6 +148,21 @@ def test_a_true_explanation_is_proved(text: str) -> None:
     assert judge(text) == []
 
 
+def test_the_phrase_about_another_document_is_proved() -> None:
+    assert judge("Outro documento parece ser o mesmo.") == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "O preço cobrado é o mesmo do contrato.",
+        "Não é verdade que outro documento parece ser o mesmo.",
+    ],
+)
+def test_the_words_of_that_phrase_are_not_free(text: str) -> None:
+    assert judge(text) == [Refusal.approval_statement]
+
+
 @pytest.mark.parametrize(
     "text",
     [

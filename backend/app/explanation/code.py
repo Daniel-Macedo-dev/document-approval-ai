@@ -69,6 +69,8 @@ def _from_the_order(finding: CaseFinding) -> str:
 
 
 _ORDER = "o pedido citado no documento"
+# Names no case, number, status or date: every reader of a case gets the same text
+_DUPLICATE = "outro documento parece ser o mesmo"
 
 # The reasons that have a sentence, each with its clause
 _SENTENCES: dict[Reason, Callable[[CaseFinding], str]] = {
@@ -94,6 +96,8 @@ _SENTENCES: dict[Reason, Callable[[CaseFinding], str]] = {
     Reason.negative_value: _negative_value,
     Reason.total_not_above_zero: _total_not_above_zero,
     Reason.total_above_tolerance: _charged,
+    Reason.same_file: lambda _: _DUPLICATE,
+    Reason.same_number: lambda _: _DUPLICATE,
 }
 
 # Said with no figure and no count when more than one finding has the reason
@@ -142,6 +146,11 @@ def _rule(policy: str, sections: str) -> str:
     return f"Vale a {policy}, {sections}: uma pessoa precisa decidir."
 
 
+def _in_one_sentence(told: list[tuple[str, str, str]]) -> str:
+    facts = "; ".join(f"pela {code}, {where}, {what}" for code, where, what in told)
+    return f"{_capital(facts)}."
+
+
 def _text(findings: list[CaseFinding]) -> str:
     """K6 compares, so its clause is a sentence alone, followed by its rule."""
     above = [f for f in findings if f.reason == Reason.total_above_tolerance]
@@ -151,8 +160,9 @@ def _text(findings: list[CaseFinding]) -> str:
         rule = _rule(above[0].passage.policy_code, _sections(above))
         if not told:
             return f"{charged}{_from_the_order(above[0])}. {rule}"
-        facts = "; ".join(f"pela {code}, {where}, {what}" for code, where, what in told)
-        return f"{_capital(facts)}. {charged}. {rule}"
+        return f"{_in_one_sentence(told)} {charged}. {rule}"
+    if len(told) > 3:  # a sentence for each would give five: the limit is four
+        return f"{_in_one_sentence(told)} Uma pessoa precisa decidir."
     if len(told) != 1:
         several = [f"Pela {code}, {where}, {what}." for code, where, what in told]
         return " ".join([*several, "Uma pessoa precisa decidir."])
