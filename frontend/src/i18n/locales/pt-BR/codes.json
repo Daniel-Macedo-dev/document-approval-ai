@@ -43,7 +43,7 @@
     "above_limit": "O total passa do seu limite de aprovação",
     "data_changed": "Os dados mudaram. Confira os novos valores",
     "erp_unavailable": "O ERP não respondeu. Tente novamente",
-    "has_history": "Este usuário tem histórico e não pode ser excluído",
+    "has_history": "Este usuário tem histórico e não pode ser excluído. Desative a conta.",
     "not_allowed": "Você não tem permissão para esta ação",
     "not_found": "Documento não encontrado",
     "not_implemented": "Esta função ainda não está pronta",
