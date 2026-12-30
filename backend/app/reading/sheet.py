@@ -19,9 +19,11 @@ from pydantic import BaseModel
 from app.reading import Reading
 from app.reading.above import read_delivered_on
 from app.reading.header import (
+    _DELIVERED,
     _FILLER,
     _ORDERED,
     _OTHER,
+    _SENT,
     At,
     Cell,
     Layout,
@@ -413,7 +415,11 @@ def _read(content: bytes, columns: SheetColumns | None) -> Reading:
         lines = _fields(fit[0], columns)
         # What was ordered is not given as delivered because a tab was passed over
         if _ORDERED & _title_words(fit[0], columns) and any(
-            _may_deliver(tab, columns) and not _ORDERED & _title_words(tab, columns)
+            _may_deliver(tab, columns)
+            and (
+                not _ORDERED & (title := _title_words(tab, columns))
+                or title & (_DELIVERED | _SENT)
+            )
             for tab in fit[1:]
         ):
             lines = [

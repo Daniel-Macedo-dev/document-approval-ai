@@ -630,6 +630,33 @@ def test_an_ordered_quantity_is_not_given_because_a_tab_was_passed_over(
     assert (reading.pages_received, reading.pages_read) == (2, 1)
 
 
+@pytest.mark.parametrize("ordered_first", [True, False], ids=["first", "blank-first"])
+@pytest.mark.parametrize(
+    "title", ["Qtde recebida NF", "Entregue do pedido", "Enviado NF"]
+)
+def test_an_order_word_in_a_delivery_title_does_not_pass_the_tab_over(
+    title: str, ordered_first: bool
+) -> None:
+    ordered = ("Qtd pedida", 10, 20)
+    tables: list[tuple[str, int | None, int | None]] = (
+        [ordered, (title, 5, 6)] if ordered_first else [(title, None, None), ordered]
+    )
+    made = openpyxl.Workbook()
+    made.remove(made.worksheets[0])
+    for heading, one, two in tables:
+        tab = made.create_sheet()
+        tab.append([*HEADER[:2], heading])
+        tab.append(["P-1", "Tubo", one])
+        tab.append(["P-2", "Luva", two])
+
+    reading = reading_of(made, columns())
+
+    page = 1 if ordered_first else 2  # of the ordered tab, the one that is read
+    assert {f.page for f in reading.fields if f.name.endswith(".item")} == {page}
+    assert states(reading, "quantity") == [(FieldState.missing, None)] * 2
+    assert (reading.pages_received, reading.pages_read) == (2, 1)
+
+
 @pytest.mark.parametrize("note", [None, "Obs.", "Observação"])
 def test_a_confirmed_ordered_column_keeps_its_values(note: str | None) -> None:
     made = book(["P-1", "Tubo", 10], ["P-2", "Luva", 20])
