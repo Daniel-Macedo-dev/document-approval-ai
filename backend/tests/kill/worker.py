@@ -11,6 +11,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 from app import reading
 from app.flow import erp, graph, tasks
 from app.reading import Reading, ReadingCall, sheet_name
@@ -43,8 +45,8 @@ async def read_document(content: bytes, type: DocumentType) -> Reading:
 
 
 async def ask_name(
-    *_args: Any, **_kwargs: Any
-) -> tuple[sheet_name.SheetNameAnswer, ReadingCall]:
+    _text: str, schema: type[BaseModel], **_kwargs: Any
+) -> tuple[BaseModel, ReadingCall]:
     """The model's answer to the one question of a sheet: none is recorded."""
     call = ReadingCall(
         step="read_sheet",
@@ -54,7 +56,8 @@ async def ask_name(
         latency_ms=0,
         status="ok",
     )
-    return sheet_name.SheetNameAnswer(supplier_name=VALE_NAME), call
+    answer = dict.fromkeys(schema.model_fields) | {"supplier_name": VALE_NAME}
+    return schema.model_validate(answer), call
 
 
 real_check = graph.check
