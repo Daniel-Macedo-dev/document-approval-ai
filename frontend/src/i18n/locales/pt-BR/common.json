@@ -78,6 +78,7 @@
     "badPassword": "Senha atual incorreta",
     "emailTaken": "Já existe um usuário com este e-mail",
     "inactive": "Usuário inativo",
+    "noAnswer": "O servidor não respondeu. Confira antes de tentar de novo.",
     "noPermission": "Você não tem permissão para esta ação",
     "samePassword": "A nova senha não pode ser igual à atual",
     "unknown": "Não foi possível concluir. Tente novamente.",

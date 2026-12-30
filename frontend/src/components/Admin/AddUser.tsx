@@ -84,6 +84,8 @@ const AddUser = () => {
 
   const mutation = useMutation({
     mutationFn: (data: UserCreate) => UsersService.createUser({ body: data }),
+    // Sent now or failed now: never kept to be sent later
+    networkMode: "always",
     onSuccess: () => {
       showSuccessToast(t("created"))
       form.reset()
@@ -236,7 +238,15 @@ const AddUser = () => {
                   {t("common:button.cancel")}
                 </Button>
               </DialogClose>
-              <LoadingButton type="submit" loading={mutation.isPending}>
+              <LoadingButton
+                type="submit"
+                loading={mutation.isPending}
+                // Not the second click of a double click: the button may not
+                // be disabled yet, or be enabled again
+                onClick={(event) => {
+                  if (event.detail > 1) event.preventDefault()
+                }}
+              >
                 {t("common:button.save")}
               </LoadingButton>
             </DialogFooter>

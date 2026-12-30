@@ -3,7 +3,11 @@ import { z } from "zod"
 
 // Messages are functions, so they follow the language in use when a form is
 // checked
-export const emailField = () => z.email({ error: () => t("validation.email") })
+// As long as the server takes an address (backend/app/models.py)
+export const emailField = () =>
+  z
+    .email({ error: () => t("validation.email") })
+    .max(255, { error: () => t("validation.maxLength", { max: 255 }) })
 
 export const passwordField = () =>
   z

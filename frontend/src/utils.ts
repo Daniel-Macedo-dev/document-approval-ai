@@ -20,6 +20,8 @@ const serverMessages: Record<string, () => string> = {
 }
 
 function extractErrorMessage(err: Error): string {
+  // The request may or may not have arrived, so nothing is said about that
+  if (err instanceof AxiosError && !err.response) return t("server.noAnswer")
   const detail =
     err instanceof AxiosError ? (err.response?.data as any)?.detail : null
   return serverMessages[detail]?.() ?? t("server.unknown")
