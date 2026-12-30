@@ -493,11 +493,37 @@ def test_the_fingerprint_is_made_of_the_column_titles_only() -> None:
     ids=["changed", "added", "swapped", "moved"],
 )
 def test_another_column_title_gives_another_fingerprint(titles: list[Any]) -> None:
-    first = header_of(TITLES, ["P-1", "Tubo", 5])
+    line: list[Any] = ["P-1", "Tubo", 5]
+    first = header_of(TITLES, line)
 
-    other = header_of(titles, ["P-1", "Tubo", 5])
+    # Moved titles take their line with them
+    other = header_of(titles, [None, *line] if titles[0] is None else line)
 
     assert other.header_fingerprint not in ("", first.header_fingerprint)
+
+
+@pytest.mark.parametrize("above", [["Pedido", "Entrega"], ["Entrega", "Pedido"]])
+def test_two_equal_titles_leave_no_fingerprint(above: list[str]) -> None:
+    header = header_of(
+        [None, None, *above],
+        ["Código", "Descrição", "Qtde", "Qtde"],
+        ["P-1", "Tubo", 100, 60],
+    )
+
+    assert header.header_fingerprint == ""
+
+
+@pytest.mark.parametrize("below", [["Pedida", "Entregue"], ["Entregue", "Pedida"]])
+def test_a_column_with_no_title_beside_a_quantity_leaves_no_fingerprint(
+    below: list[str],
+) -> None:
+    header = header_of(
+        ["Código", "Descrição", "Quantidade"],
+        [None, None, *below],
+        ["P-1", "Tubo", 100, 60],
+    )
+
+    assert header.header_fingerprint == ""
 
 
 def test_sheets_of_one_header_share_a_fingerprint_and_a_changed_one_does_not() -> None:
