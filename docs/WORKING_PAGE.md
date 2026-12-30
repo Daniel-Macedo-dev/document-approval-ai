@@ -1,6 +1,6 @@
 # Working page
 
-This page describes the planned product. The document features are not all built yet: today the application has login, user administration by an administrator, settings, the path of a file from the upload to the point where a person must decide, the list of cases and the view of one case, the history of a case, and the decisions to approve, with the payable of an invoice, to reject, to send back and to pass a case on to an approver. The other addresses and shapes exist, and they answer "not implemented"; the ERP tools answer.
+This page describes the planned product. The document features are not all built yet: today the application has login, user administration by an administrator, settings, the path of a file from the upload to the point where a person must decide, the list of cases and the view of one case, the history of a case, the confirmation of the columns of a delivery sheet, and the decisions to approve, with the payable of an invoice, to reject, to send back and to pass a case on to an approver. The other addresses and shapes exist, and they answer "not implemented"; the ERP tools answer.
 
 The rules in detail are in [RULES.md](RULES.md) and the policies in [policies](policies).
 
@@ -53,7 +53,7 @@ The parts of the platform agree on these. Code follows them, and a change to the
 
 ### Tables
 
-The models define these tables, except `activity` and `transaction`, which come from PostgreSQL-Audit. Only the upload, the steps up to a person's decision, the decisions and refused calls fill the tables of the models so far; database triggers fill `activity` (see "Record of changes").
+The models define these tables, except `activity` and `transaction`, which come from PostgreSQL-Audit. Only the upload, the steps up to a person's decision, the confirmation of columns, the decisions and refused calls fill the tables of the models so far; database triggers fill `activity` (see "Record of changes").
 
 | Table | Fields |
 |---|---|
@@ -277,7 +277,7 @@ A reviewer confirms the columns with `PUT /cases/{id}/sheet-columns`. For now on
 
 A refused request saves no match. It answers `not_found` for an unknown case; `wrong_status` for another type of document, another status or a layout that is already confirmed; `data_changed` for an old `seen_fingerprint`; and `not_allowed` for someone who is not a reviewer, a sheet with no known supplier, a header with no fingerprint, other columns than the proposal or no proposal. A sheet with no known supplier can only be sent back or rejected.
 
-The reader does not read the supplier's tax number of a sheet, so the supplier of an uploaded sheet is found by the name that the model gives: the name must stand in a cell of the sheet, and exactly one supplier of the ERP must have it, compared without case, accents and repeated spaces. Otherwise the sheet has no supplier. With `MODEL_MODE=recorded` there is no recorded answer for a sheet, so the reading of one that needs the name is a `model_error`, with no supplier.
+The reader does not read the supplier's tax number of a sheet, so the supplier of an uploaded sheet is found by the name that the model gives: the name must stand in a cell of the sheet, and exactly one supplier of the ERP must have it, compared without case, accents and repeated spaces. Otherwise the sheet has no supplier. With `MODEL_MODE=recorded`, the delivery sheets of the test data have recorded answers. Another sheet that needs the model has none, so its reading is a `model_error`, with no supplier.
 
 ### Settings
 

@@ -19,7 +19,9 @@ This is a portfolio project. All its data is invented: no real company or person
 - Checks them by code, and shows the numbers and the policy section behind each check.
 - A person decides on the page: approve, reject, send back or pass to an approver. All but approve need a reason. Only an approved invoice becomes a payable in a test ERP, once.
 
-While a case waits, its page shows the explanation that code writes: why it waits, with the policy and section. Through the API, each case also tells who did what, and when.
+For a delivery sheet of a new layout, a reviewer confirms the columns that code proposes, once. The check of quantities then runs on the same page. No quantity counts before that.
+
+While a case waits, its page shows the explanation that code writes: why it waits, with the policy and section. The page of a case shows who did what, and when.
 
 In the story of the test data, invoice 000812 is stopped. Its price is 5% above the contract, and its page hides an order to approve it. Invoice 000819, of the same purchase order, is approved by a person and posted to the test ERP once.
 
@@ -56,22 +58,15 @@ Also tested: forbidden direct calls to the running backend and ERP change nothin
 
 ## What 1.0 does not do
 
-- It does not read amendments. One that is sent goes to review, with its checks marked as not made.
-- A price read from a contract has its page, but no clause.
-- Contracts were measured and miss their marks for critical fields, all fields and good documents held: see [the table](#does-it-work).
-- The CNPJ of the supplier and of the buyer is not read from a delivery sheet. The supplier is found by its name.
-- The number or order of a delivery sheet written inside a sentence is not taken. The sheet waits and a person decides.
-- Wrong columns of a sheet cannot be corrected: the sheet is sent back. The page does not show the spreadsheet beside the values.
-- A second order number in an unusual place of a sheet can be missed.
-- A delivery sheet with many thousand lines is read fast. The checks that follow, for it and every later document, become slow.
-- Code writes the text that explains a case. A version written by the model exists and is switched off.
-- There is no Metrics page: its route answers "not built".
-- In an invoice of several pages, the model can leave out one whole page. Nothing on the screen says so, and a subtotal can then stand as the total.
-- With a contract laid out unlike the test contracts, the model may give an older contract number, or the other party's CNPJ, shown as sure.
-- A sentence that changes all prices at once, such as a general discount, is not noticed.
-- Hidden text is caught when it is white, very small or off the page, not otherwise. There is no OCR.
-- No screen searches the policies.
-- It was not tested with documents made to attack it, nor examined on documents never seen.
+- **Invoices:** in an invoice of several pages, the model can leave out one whole page. Nothing on the screen says so, and a subtotal can then stand as the total.
+- **Contracts in another layout:** the model can show an older contract number or the other party's CNPJ as sure. A change of all prices in one sentence, such as a general discount, is not noticed.
+- **Contracts and amendments:** amendments are not read and go to review, with their checks marked as not made. A price has its page, but no clause. The marks for contracts are missed ([see the table](#does-it-work)).
+- **Sheet columns:** a wrong column proposal cannot be corrected. The sheet is sent back, rejected or passed on with a reason. A confirmation cannot be undone or replaced, and holds for later sheets of that supplier with the same titles.
+- **Sheet values:** the CNPJ is not read, and a number or order inside a sentence is not taken (see [why marks are missed](#does-it-work)). A second order number in an unusual place can be missed.
+- **Sheet page and size:** the page shows the lines read and the download, not the whole spreadsheet beside the letters. A sheet with many thousand lines makes the later checks of every document slow.
+- **Hidden text:** caught when white, very small or off the page, not otherwise. There is no OCR.
+- **Not built:** there is no Metrics page and no screen to search the policies. Code writes the text that explains a case, in Portuguese. The version written by the model is switched off.
+- **Not tested:** no documents made to attack it, and no exam on documents never seen.
 
 ## How it is built
 
@@ -89,6 +84,7 @@ flowchart TD
     check --> person{A person decides}
     person -->|approves a contract| rules
     person -->|approves an invoice| pay[Code writes the payable]
+    person -->|confirms the columns of a new sheet layout, once| check
     pay -->|write key, once| erp
 ```
 
@@ -103,7 +99,7 @@ It runs on FastAPI, React, PostgreSQL and LangGraph, with a simulated ERP reache
 - [Put the ERP behind an MCP server with two keys](docs/decisions/0003-erp-behind-mcp-with-two-keys.md)
 - [Pause the flow of a case for a person](docs/decisions/0004-pause-the-flow-for-a-person.md)
 - [Test with recorded answers of the model](docs/decisions/0005-recorded-answers-in-ci.md)
-- [A person confirms the columns of a sheet once](docs/decisions/0006-confirm-the-columns-of-a-sheet-once.md) (partly built)
+- [A person confirms the columns of a sheet once](docs/decisions/0006-confirm-the-columns-of-a-sheet-once.md)
 
 The rules of the checks are in [docs/RULES.md](docs/RULES.md).
 

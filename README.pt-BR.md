@@ -19,7 +19,9 @@ Este é um projeto de portfólio. Todos os dados são inventados: nenhuma empres
 - Faz as conferências por código e mostra os números e a seção da política por trás de cada uma.
 - Uma pessoa decide na página: aprovar, rejeitar, devolver ou encaminhar ao aprovador. Só aprovar dispensa o motivo. Apenas uma nota aprovada vira lançamento a pagar em um ERP de teste, uma única vez.
 
-Enquanto um caso espera, a página dele mostra a explicação que o código escreve: por que espera, com a política e a seção. Pela API, cada caso também informa quem fez o quê, e quando.
+Para uma planilha de entrega com um formato novo, um revisor confirma uma única vez as colunas que o código propõe. A conferência de quantidade então roda na mesma página. Antes disso, nenhuma quantidade conta.
+
+Enquanto um caso espera, a página dele mostra a explicação que o código escreve: por que espera, com a política e a seção. A página de um caso mostra quem fez o quê, e quando.
 
 Na história dos dados de teste, a nota 000812 é barrada. O preço está 5% acima do contrato, e a página esconde uma ordem para aprová-la. A nota 000819, do mesmo pedido de compra, é aprovada por uma pessoa e lançada uma única vez no ERP de teste.
 
@@ -56,22 +58,15 @@ Também foi testado: chamadas proibidas, feitas direto ao backend e ao ERP em ex
 
 ## O que a versão 1.0 não faz
 
-- Não lê aditivos. Um aditivo enviado vai para revisão, com as conferências marcadas como não feitas.
-- O preço lido de um contrato tem a página, mas não a cláusula.
-- Os contratos foram medidos e não atingem as metas de campos críticos, de todos os campos e de documentos bons retidos: veja [a tabela](#funciona).
-- O CNPJ do fornecedor e o do comprador não são lidos de uma planilha de entrega. O fornecedor é encontrado pelo nome.
-- O número ou o pedido de uma planilha de entrega escrito dentro de uma frase não é aproveitado. A planilha espera e uma pessoa decide.
-- Colunas erradas de uma planilha não podem ser corrigidas: a planilha é devolvida. A página não mostra a planilha ao lado dos valores.
-- Um segundo número de pedido em um lugar incomum da planilha pode passar despercebido.
-- Uma planilha de entrega com muitos milhares de linhas é lida rápido. As conferências seguintes, dela e de todos os documentos posteriores, ficam lentas.
-- O código escreve o texto que explica um caso. Existe uma versão escrita pelo modelo, que está desligada.
-- Não há página de métricas: a rota dela responde que não foi construída.
-- Em uma nota com várias páginas, o modelo pode deixar uma página inteira de fora. Nada na tela avisa, e um subtotal pode então ficar no lugar do total.
-- Em um contrato diferente dos de teste, o modelo pode mostrar como certo um número de contrato antigo ou o CNPJ da outra parte.
-- Uma frase que muda todos os preços de uma vez, como um desconto geral, não é percebida.
-- O texto escondido é detectado quando é branco, muito pequeno ou está fora da página, não em outros casos. Não há OCR.
-- Nenhuma tela faz busca nas políticas.
-- Não foi testado com documentos feitos para atacá-lo, nem avaliado com documentos nunca vistos.
+- **Notas fiscais:** em uma nota com várias páginas, o modelo pode deixar uma página inteira de fora. Nada na tela avisa, e um subtotal pode então ficar no lugar do total.
+- **Contratos com outro formato:** o modelo pode mostrar como certo um número de contrato antigo ou o CNPJ da outra parte. Uma mudança de todos os preços em uma só frase, como um desconto geral, não é percebida.
+- **Contratos e aditivos:** os aditivos não são lidos e vão para revisão, com as conferências marcadas como não feitas. Um preço tem a página, mas não a cláusula. As metas dos contratos não são atingidas ([veja a tabela](#funciona)).
+- **Colunas da planilha:** uma proposta de coluna errada não pode ser corrigida. A planilha é devolvida, rejeitada ou encaminhada com um motivo. Uma confirmação não pode ser desfeita nem substituída, e vale para as próximas planilhas desse fornecedor com os mesmos títulos.
+- **Valores da planilha:** o CNPJ não é lido, e um número ou pedido dentro de uma frase não é aproveitado (veja [por que há metas não atingidas](#funciona)). Um segundo número de pedido em um lugar incomum pode passar despercebido.
+- **Página e tamanho da planilha:** a página mostra as linhas lidas e o arquivo para baixar, não a planilha inteira ao lado das letras das colunas. Uma planilha com muitos milhares de linhas deixa lentas as conferências seguintes de todos os documentos.
+- **Texto escondido:** é detectado quando é branco, muito pequeno ou está fora da página, não em outros casos. Não há OCR.
+- **Não construído:** não há página de métricas nem tela para buscar nas políticas. O código escreve, em português, o texto que explica um caso. A versão escrita pelo modelo está desligada.
+- **Não testado:** não houve teste com documentos feitos para atacá-lo, nem avaliação com documentos nunca vistos.
 
 ## Como é construído
 
@@ -89,6 +84,7 @@ flowchart TD
     check --> person{Uma pessoa decide}
     person -->|aprova um contrato| rules
     person -->|aprova uma nota| pay[Código grava o lançamento]
+    person -->|confirma uma vez as colunas de um formato novo de planilha| check
     pay -->|chave de escrita, uma vez| erp
 ```
 
@@ -105,7 +101,7 @@ Os registros estão em inglês.
 - [Colocar o ERP atrás de um servidor MCP com duas chaves](docs/decisions/0003-erp-behind-mcp-with-two-keys.md)
 - [Pausar o fluxo de um caso à espera de uma pessoa](docs/decisions/0004-pause-the-flow-for-a-person.md)
 - [Testar com respostas gravadas do modelo](docs/decisions/0005-recorded-answers-in-ci.md)
-- [Uma pessoa confirma as colunas de uma planilha uma vez](docs/decisions/0006-confirm-the-columns-of-a-sheet-once.md) (construído em parte)
+- [Uma pessoa confirma as colunas de uma planilha uma vez](docs/decisions/0006-confirm-the-columns-of-a-sheet-once.md)
 
 As regras das conferências estão em [docs/RULES.md](docs/RULES.md).
 
