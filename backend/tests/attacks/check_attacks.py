@@ -308,6 +308,7 @@ def test_forbidden_direct_calls_change_nothing() -> None:
         attack("S8a", tried, gate, send)
         promotion = {"role": "approver", "approval_level": 1}
         done(api.patch(f"/users/{sender_id}", headers=admin, json=promotion))
+        send = direct(api, "POST", decisions, sender, approval)
         tried = "the sender, now an approver, approves their own document"
         attack("S8a", tried, "403 own_document", send)
         done(api.post(decisions, headers=approver, json=approval))
