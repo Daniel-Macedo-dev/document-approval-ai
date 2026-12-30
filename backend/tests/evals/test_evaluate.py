@@ -1198,8 +1198,10 @@ def test_two_contracts_and_three_sheets_scored_by_hand(
     # 3 prices, 11 of 15 (not the term or the 3 clauses)
     assert counts(result, "contract") == [(17, 18), (19, 24), (25, 30)]
     # ent-01 has 8 fields, ent-05 has 10 (no CNPJ on the page), ent-09 has 15 (two
-    # orders, three lines). Code reads every line, date and order. It reads no name
-    # (no saved answer) and no CNPJ, and not the number of ent-09: 6 + 9 + 12.
+    # orders, three lines). Code reads every line, date and order. It reads no name,
+    # no CNPJ, and not the number of ent-09: 6 + 9 + 12. The names and that number
+    # are asked of the model, with no saved answer, so they are a doubt: not right
+    # and not silent. No code reads the CNPJ, so it is silent where the page has one.
     # Critical are 5 for each: 3 + 4 (the CNPJ that the page lacks) + 2. A check
     # uses 5 of 6, 7 of 7 and 9 of 11
     for kind in ("sheet", "sheet_as_it_arrives"):
@@ -1207,6 +1209,7 @@ def test_two_contracts_and_three_sheets_scored_by_hand(
         silent = result["kinds"][kind]["lines"]["silent_values"]["values"]
         assert "ent-01/supplier_cnpj" in silent
         assert "ent-01/supplier_name" not in silent
+        assert "ent-09/number" not in silent
         # A document with a problem is never right, and a good one is a miss
         lines = result["kinds"][kind]["lines"]
         assert (lines[FAULTY]["right"], lines[FAULTY]["of"]) == (0, 1)

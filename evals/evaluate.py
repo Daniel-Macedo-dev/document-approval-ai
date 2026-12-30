@@ -139,7 +139,7 @@ def contract_reading(name: str) -> Scored:
 def sheet_reading(name: str, confirmed: bool) -> Scored:
     """As the file arrives; or, `confirmed`, as after a person confirms the columns of
     its truth file: the header fields of that first reading, which may ask the model
-    for the supplier name, and the lines read from those columns."""
+    for those that code leaves missing, and the lines read from those columns."""
     kind = DocumentType.delivery_sheet
     folder = measure_reading.folder_of(kind)
     content = (folder / "xlsx" / f"{name}.xlsx").read_bytes()
@@ -164,8 +164,12 @@ def sheet_reading(name: str, confirmed: bool) -> Scored:
     _, truth = measure_reading.truth_of(name, kind)
     got = got_of(reading)
     unsaved = asked == [NO_ANSWER]
-    if unsaved:  # the name was not asked: a doubt, not an omission with no doubt
-        got["supplier_name"] = (FieldState.unclear, None, None)
+    if unsaved:  # what was asked is a doubt, not an omission with no doubt
+        got |= {
+            key: (FieldState.unclear, None, None)
+            for key, (state, _, _) in got.items()
+            if state == FieldState.missing and not key.startswith("lines.")
+        }
     done = unsaved or reading.status == RunStatus.done
     return reading, measure_reading.score(got, truth, done, SHEET_CRITICAL)
 
