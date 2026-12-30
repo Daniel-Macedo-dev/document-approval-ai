@@ -158,6 +158,99 @@ def _party(role: str, text: str) -> tuple[_Shown, _Shown]:
     return name, (cnpjs, about_cnpj, named)
 
 
+def _form(words: str) -> re.Pattern[str]:
+    """A closed form: these words, over lines of one page, that start a sentence."""
+    return re.compile(r"(?<![^\n\f\t.:\d] )" + words.replace(" ", r"[^\S\f]+"))
+
+
+_DAY = r"\d{2}/\d{2}/\d{4}"
+_VALIDITY = _form(
+    rf"Este contrato vigora de (?P<first>{_DAY}) a (?P<last>{_DAY})"
+    r"(?:, incluídos o primeiro e o último dia)?\.(?!\S)"
+)
+# A term in days, maybe also in words, and what it may say it is counted from
+_TERM = r"(?P<days>0|[1-9]\d{0,2})(?: \((?P<words>[^()\f]*)\))? dias"
+_ISSUED = r"(?: contados da (?:sua )?emissão)?"
+_PAYMENT = _form(rf"O pagamento de cada nota fiscal vence em {_TERM}{_ISSUED}\.(?!\S)")
+_UNITS = (
+    "um dois três quatro cinco seis sete oito nove dez onze doze treze quatorze "
+    "quinze dezesseis dezessete dezoito dezenove"
+).split()
+_TENS = "vinte trinta quarenta cinquenta sessenta setenta oitenta noventa".split()
+_HUNDREDS = (
+    "cento duzentos trezentos quatrocentos quinhentos seiscentos setecentos "
+    "oitocentos novecentos"
+).split()
+# Where a sentence ends: a point before a new one or a clause number, or a form
+_END = re.compile(r"\0|\.(?=\s*\Z|\s+(?:[A-ZÀ-Þ]|\d+\.\d))")
+# What speaks of validity and of payment, and what gives each a value: a date in
+# any writing, a period or a line to fill in
+_VALID = re.compile(r"(?i:\b(?:vig(?:or|e|ê|ind)\w*|v[aá]lid\w*))")
+_PAYS = re.compile(r"(?i:\b(?:pag(?!in)\w*|ven[cç]\w*|vcto))")
+_WHEN = (
+    r"\d ?/ ?\d|\d[.-]\d{1,2}[.-]\d\d|\b(?:19|20)\d\d\b|__|\bdias?\b|\bm[eê]s(?:es)?\b"
+    r"|\b(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro"
+    r"|novembro|dezembro)\b"
+)
+_VALID_FOR = re.compile(rf"(?i:{_WHEN}|\banos?\b|\bindeterminad)")
+_DUE_AT = re.compile(rf"(?i:{_WHEN}|à\s+vista)")
+# What names payment and yet shows no term: the sentence that leaves it to another
+# document, and a heading
+_NO_TERM = re.compile(
+    r"O\s+vencimento\s+de\s+cada\s+nota\s+fiscal\s+será\s+o\s+combinado\s+entre\s+"
+    r"as\s+partes\s+em\s+documento\s+à\s+parte\."
+    r"|(?<![^\n\f\t])(?i:(?:cláusula [^\n\f\t]{1,10}? [\u2013\u2014-] )?pagamento)(?![^\n\f\t])"
+)
+
+
+def _in_words(number: int) -> str:
+    """A number from 1 to 999 in Portuguese words."""
+    if number == 100:
+        return "cem"
+    hundreds, rest = divmod(number, 100)
+    parts = [_HUNDREDS[hundreds - 1]] if hundreds else []
+    if rest >= 20:
+        tens, rest = divmod(rest, 10)
+        parts.append(_TENS[tens - 2])
+    if rest:
+        parts.append(_UNITS[rest - 1])
+    return " e ".join(parts)
+
+
+def _agrees(term: re.Match[str]) -> bool:
+    """Whether the words of a term, when written, say its number."""
+    if (words := term["words"]) is None:
+        return True
+    said = " ".join(words.lower().split()).replace("catorze", "quatorze")
+    return said == _in_words(int(term["days"]))
+
+
+def _doubts(
+    form: re.Pattern[str], about: re.Pattern[str], value: re.Pattern[str], text: str
+) -> list[str]:
+    """The sentences outside the form that speak of it and hold a value."""
+    sentences = _END.split(form.sub("\0", text))
+    return [s for s in sentences if about.search(s) and value.search(s)]
+
+
+def _validity(text: str) -> tuple[_Shown, _Shown]:
+    """What the page shows of the first day of the validity, and of the last."""
+    forms = list(_VALIDITY.finditer(text))
+    others = _doubts(_VALIDITY, _VALID, _VALID_FOR, text)
+    named = bool(_VALID.search(text))
+    first = [(form["first"], form.start("first")) for form in forms]
+    last = [(form["last"], form.start("last")) for form in forms]
+    return (first, others, named), (last, others, named)
+
+
+def _payment(text: str) -> _Shown:
+    forms = list(_PAYMENT.finditer(text))
+    values = [(form["days"], form.start("days")) for form in forms if _agrees(form)]
+    others = [form[0] for form in forms if not _agrees(form)]
+    others += _doubts(_PAYMENT, _PAYS, _DUE_AT, text)
+    return values, others, bool(_PAYS.search(_NO_TERM.sub(" ", text)))
+
+
 def _key(name: str, value: str) -> str:
     """The same for two writings of one value."""
     if name.endswith("_cnpj"):
@@ -205,24 +298,39 @@ def _no_value(name: str) -> ReadField:
     )
 
 
+def _read_term(printed: str, shown: _Shown, text: Text) -> ReadField:
+    """The value is the number of days; the text stays as the answer gives it."""
+    term = re.fullmatch(_TERM + _ISSUED, printed)
+    if not term or not _agrees(term):
+        return _no_value("payment_term_days")
+    field = _read("payment_term_days", term["days"], shown, text)
+    if field.value is None:
+        return field
+    return field.model_copy(update={"original_text": printed})
+
+
 def _locate(answer: ContractAnswer, text: Text) -> list[ReadField]:
     supplier_name, supplier_cnpj = _party("CONTRATADA", text.text)
     recipient_cnpj = _party("CONTRATANTE", text.text)[1]
+    valid_from, valid_until = _validity(text.text)
     shown = {
         "number": _title(text.text),
         "supplier_name": _unowned(supplier_name, recipient_cnpj, text.text),
         "supplier_cnpj": _unowned(supplier_cnpj, recipient_cnpj, text.text),
         "recipient_cnpj": _unowned(recipient_cnpj, supplier_cnpj, text.text),
+        "valid_from": valid_from,
+        "valid_until": valid_until,
+        "payment_term_days": _payment(text.text),
     }
     fields = []
     for name in FIELD_NAMES[DocumentType.contract].header:
-        if name not in shown:  # not read yet: in doubt, whatever the model says
-            fields.append(_no_value(name))
-            continue
         printed = _clean(getattr(answer, name))
         if printed and printed.casefold() == "null":  # a JSON null written as text
             printed = None
-        fields.append(_read(name, printed, shown[name], text))
+        if name == "payment_term_days" and printed:
+            fields.append(_read_term(printed, shown[name], text))
+        else:
+            fields.append(_read(name, printed, shown[name], text))
     return fields
 
 
