@@ -56,4 +56,4 @@ To write the test durations that split the backend tests again, run `BACKEND_DUR
 - [docs/DESIGN.md](docs/DESIGN.md): the look of the screens, its tokens and what we do not do.
 - [docs/FLOW.md](docs/FLOW.md): the flow of a case, as LangGraph draws it.
 - [docs/decisions](docs/decisions): the decision records.
-- [README.pt-BR.md](README.pt-BR.md): the README in Portuguese. It holds the same facts as [README.md](README.md), so change both together.
+- [README.md](README.md): the README in Portuguese. It holds the same facts as [README.en.md](README.en.md), so change both together. The limits are in [docs/LIMITS.md](docs/LIMITS.md).
