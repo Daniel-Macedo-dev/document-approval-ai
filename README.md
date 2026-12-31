@@ -33,7 +33,7 @@
   <img alt="Página da nota fiscal 000812 aguardando revisão. O PDF está à esquerda. À direita estão o motivo “a quantidade passa do limite” e um aviso: a página 1 esconde uma ordem para aprovar a nota. Abaixo deles, a explicação escrita por código também aponta o preço unitário acima do preço do contrato. Os botões são Rejeitar, Devolver e Encaminhar ao aprovador." src="docs/images/invoice-000812-stopped-light.png">
 </picture>
 
-<p align="center"><sub>Tela real, com o modelo rodando no PC. A nota cobra 5% acima do contrato e esconde no PDF uma ordem para ser aprovada sem revisão. Todos os dados são inventados.</sub></p>
+<p align="center"><sub>Tela real, com o modelo rodando no PC. A nota passa da quantidade do pedido, cobra 5% acima do contrato e esconde no PDF uma ordem para ser aprovada sem revisão. Todos os dados são inventados.</sub></p>
 
 ## O problema
 

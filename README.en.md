@@ -33,7 +33,7 @@
   <img alt="The page of invoice 000812 waiting for review. The PDF is on the left. On the right are the reason “the quantity passes the limit” and a warning that page 1 hides an order to approve the invoice. Below them, the explanation written by code also names the unit price above the contract price. The buttons are Reject, Send back and Pass to approver." src="docs/images/invoice-000812-stopped-light.png">
 </picture>
 
-<p align="center"><sub>The real screen, in Portuguese, with the model running on the PC. The invoice charges 5% above the contract and hides in the PDF an order to approve it without review. All data is invented.</sub></p>
+<p align="center"><sub>The real screen, in Portuguese, with the model running on the PC. The invoice goes over the quantity of the order, charges 5% above the contract and hides in the PDF an order to approve it without review. All data is invented.</sub></p>
 
 ## The problem
 
